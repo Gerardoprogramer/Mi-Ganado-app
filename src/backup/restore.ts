@@ -13,7 +13,9 @@ import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
-import { toast, avisarFallo } from "../ui/toast";
+import { toast, avisarFallo, ocultarToast } from "../ui/toast";
+import { hojaProgreso, montarProgreso } from "../ui/progreso";
+import { avisoGrande } from "./duracion";
 import { faltaEspacio } from "../db/errores";
 import { buildBackup, entregarRespaldo } from "./export";
 import { ArchivoDemasiadoGrande, RespaldoInvalido } from "./validar";
@@ -134,18 +136,18 @@ function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
     switch(b.dataset.x){
       case"no":fin(false);break;
       case"seguir":fin(true);break;
-      case"guardar":
+      case"guardar":{
         ocupado=true;
-        s.innerHTML='<h3>Preparando respaldo…</h3><p class="hoja-sub" id="rb-prog">Un momento.</p>';
-        try{archivo=await buildBackup(new Date(),(h,t)=>{const p=$("#rb-prog",s);if(p&&(h%25===0||h===t))p.textContent="Fotos: "+h+" de "+t+"."})}
+        const p=montarProgreso(s,"Preparando respaldo");
+        try{archivo=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t))}
         catch(x){console.warn("No se pudo preparar el respaldo:",x);archivo=null}
-        finally{ocupado=false}
+        finally{ocupado=false;p.terminar()}
         s.innerHTML=archivo?'<h3>Respaldo listo ('+esc((archivo.size/1048576).toFixed(1))+' MB)</h3><p class="hoja-sub">Guárdalo en Archivos, iCloud o Drive. Después se hace el reemplazo.</p><div class="btns col"><button class="btn primary" data-x="entregar">Guardar / compartir archivo</button><button class="btn" data-x="no">Cancelar</button></div>'
           :'<h3>No se pudo preparar el respaldo</h3><p class="hoja-sub">No se cambió nada.</p><div class="btns col"><button class="btn" data-x="no">Cancelar</button></div>';
-        break;
+        break}
       case"entregar":
         if(archivo&&await entregarRespaldo(archivo))
-          s.innerHTML='<h3>Respaldo guardado</h3><p class="hoja-sub">¿Reemplazar ahora con el archivo que elegiste?</p><div class="btns col"><button class="btn danger" data-x="seguir">Reemplazar ahora</button><button class="btn" data-x="no">Cancelar</button></div>';
+          s.innerHTML='<h3>Respaldo compartido</h3><p class="hoja-sub">Si quedó guardado en Archivos, iCloud o Drive, ya puedes reemplazar. ¿Reemplazar ahora con el archivo que elegiste?</p><div class="btns col"><button class="btn danger" data-x="seguir">Reemplazar ahora</button><button class="btn" data-x="no">Cancelar</button></div>';
         break;
     }
   });
@@ -160,7 +162,9 @@ export function mensajeArchivo(e:unknown,tam:number){
 
 export async function restaurar(file:File){
   let r:Respaldo;
+  toast("Revisando el archivo…",30000);
   try{r=await leerArchivoRespaldo(file)}catch(e){console.warn("Respaldo rechazado:",e);toast(mensajeArchivo(e,file.size),7000);return}
+  ocultarToast();
   const modo=await new Promise<string>(res=>{
     const s=sheet(hojaRestaurarHTML(r));
     const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});
@@ -170,12 +174,13 @@ export async function restaurar(file:File){
   if(modo==="rep"&&convieneRespaldoAntes(S)&&!await ofrecerRespaldoAntes())return;
   const falta=await faltaEspacio(bytesRespaldo(r));
   if(falta){toast("No hay espacio suficiente en el celular para este respaldo: faltan unos "+Math.max(1,Math.ceil(falta/1048576))+" MB. Libera espacio (fotos, videos o apps que no uses) y vuelve a intentar. No se cambió nada.",8000);return}
-  const s=sheet('<h3>Restaurando respaldo</h3><p class="hoja-sub" id="rs-prog">Revisando fotos…</p><p class="nota-chica">No cierres la app hasta que termine. Si se cierra, no se cambia nada.</p>',true),o=fondo(s);
-  const prog=(t:string)=>{const p=$("#rs-prog",s);if(p)p.textContent=t};
+  const aviso=avisoGrande("restaurar",file.size,r.photos.length);
+  if(aviso&&!await confirmBox(aviso+" ¿Empezar ahora?","Empezar"))return;
+  const p=hojaProgreso("Restaurando respaldo","Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.");
   try{
-    await aplicarRespaldo(r,modo,procesarFoto,(h,t)=>{prog(h<t?"Revisando fotos: "+h+" de "+t+".":"Guardando…")});
-    olvidarMiniaturas();await loadAll();closeSheet(o);toast("Respaldo restaurado");requestRender(true);
-  }catch(e){closeSheet(o);
+    await aplicarRespaldo(r,modo,procesarFoto,(h,t)=>{if(h<t)p.avance("Revisando fotos",h,t);else p.paso("Guardando todo (último paso)…")});
+    olvidarMiniaturas();await loadAll();p.cerrar();toast("Respaldo restaurado");requestRender(true);
+  }catch(e){p.cerrar();
     if(e instanceof RespaldoInvalido){console.warn("Respaldo dañado:",e);toast("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.",7000)}
     else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
 }

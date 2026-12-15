@@ -9,7 +9,9 @@ import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfano
 import { S, ui, loadAll, requestRender } from "./state";
 import { byId } from "./model/queries";
 import { go, currentId } from "./nav";
-import { buildBackup, markBackup, descargar, entregarRespaldo } from "./backup/export";
+import { buildBackup, markBackup, descargar, entregarRespaldo, bytesUsados } from "./backup/export";
+import { avisoGrande } from "./backup/duracion";
+import { hojaProgreso } from "./ui/progreso";
 import { eventSheet } from "./sheets/event";
 import { photoSheet } from "./sheets/photo";
 import { remSheet } from "./sheets/reminder";
@@ -44,10 +46,15 @@ export function initActions(){
       case"del-animal":if(await confirmBox("¿Eliminar este animal con todas sus fotos y registros?","Eliminar",true)){
         try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
         await loadAll();toast("Animal eliminado");go("")}break;
-      case"bk-prepare":{const out=$("#bkout");out.innerHTML='<p>Preparando…</p>';
-        try{ui.bk=await buildBackup(new Date(),(h,t)=>{if(h%25===0||h===t)out.innerHTML='<p>Preparando… '+h+" de "+t+" fotos</p>"});const mb=(ui.bk.size/1048576).toFixed(1);
+      case"bk-prepare":{const out=$("#bkout");
+        const aviso=avisoGrande("crear",await bytesUsados(),S.photos.length);
+        if(aviso&&!await confirmBox(aviso+" ¿Preparar el respaldo?","Preparar"))break;
+        out.innerHTML="";ui.bk=null;
+        const p=hojaProgreso("Preparando respaldo");
+        try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const mb=(ui.bk.size/1048576).toFixed(1);
           out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
-        catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}break}
+        catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
+        finally{p.cerrar()}break}
       case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;
