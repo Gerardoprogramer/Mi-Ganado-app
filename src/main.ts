@@ -6,7 +6,7 @@ import { $ } from "./lib/dom";
 import { tabs } from "./views/tabs";
 import { avisoBaseHTML } from "./views/aviso";
 import { initPhotoInputs } from "./photos/intake";
-import { initRestoreInput } from "./backup/restore";
+import { initRestoreInput, vaciarEtapa } from "./backup/restore";
 import { initActions } from "./actions";
 import { initRouter, startRouter } from "./router";
 import { registerSW } from "./pwa";
@@ -22,6 +22,8 @@ initRouter();
   try{
     setDB(await openDB(()=>{$("#app").innerHTML=avisoBaseHTML("bloqueada");tabs(null)}));
     await loadAll();
+    // Si la app se cerró a mitad de una restauración, quedan fotos en `etapa`: se descartan (los datos no se tocaron).
+    try{await vaciarEtapa()}catch(e){console.warn("No se pudo vaciar la etapa:",e)}
   }catch(e){console.warn("No se pudo abrir la base:",e);db?.close();setDB(null);setFalloBase(e instanceof NoSeAbrio?e.motivo:"error")}
   startRouter();
   try{if(db&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}

@@ -82,16 +82,20 @@ export interface Tablas {
   events: Evento;
   reminders: Recordatorio;
   meta: Meta;
+  etapa: FilaEtapa;
 }
 export type Tabla = keyof Tablas;
 
-/** Foto dentro del archivo de respaldo: solo la completa, como data URL. */
-export interface FotoRespaldo {
+/** Datos de una foto en el respaldo (sin la imagen). */
+export interface FotoMeta {
   id: string;
   animalId: string;
   fecha: Fecha;
   nota: string;
   creado: number;
+}
+/** Foto dentro del archivo de respaldo v1: solo la completa, como data URL. */
+export interface FotoRespaldo extends FotoMeta {
   data: string;
 }
 
@@ -104,6 +108,27 @@ export interface RespaldoV1 {
   events: Evento[];
   reminders: Recordatorio[];
   photos: FotoRespaldo[];
+}
+
+/**
+ * `datos.json` del respaldo v2 (archivo .zip). Las fotos van aparte, una por archivo,
+ * como `fotos/<id>.jpg` (la foto completa).
+ */
+export interface DatosV2 {
+  app: "mi-ganado";
+  version: 2;
+  fecha: string;
+  animals: Animal[];
+  events: Evento[];
+  reminders: Recordatorio[];
+  photos: FotoMeta[];
+}
+
+/** Fila de la tabla `etapa`: una foto del respaldo ya revisada y recodificada, esperando el paso final. */
+export interface FilaEtapa {
+  id: string;
+  foto: Foto;
+  full: Blob;
 }
 
 /** Foto ya redimensionada, antes de guardarse. */

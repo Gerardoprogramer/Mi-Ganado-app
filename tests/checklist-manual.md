@@ -5,7 +5,7 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 
 ## Datos de prueba
 
-- [ ] Respaldo → Restaurar → elegir `tests/fixtures/respaldo-v1.json` → «Reemplazar todo».
+- [ ] Respaldo → Restaurar → elegir `tests/fixtures/respaldo-v2.zip` → «Reemplazar todo».
 - [ ] La lista muestra «1 animal en finca». Con el filtro «Todos» salen 3: Arete 1234 (en finca), Arete 55 (vendido) y Pinta (muerta).
 
 ## Hato
@@ -31,9 +31,12 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 
 ## Respaldo
 
-- [ ] Preparar respaldo → Guardar/compartir (iPhone: «Guardar en Archivos») y Descargar.
+- [ ] Preparar respaldo → Guardar/compartir (iPhone: «Guardar en Archivos») y Descargar. El archivo se llama `mi-ganado-respaldo-AAAA-MM-DD.zip`.
 - [ ] Restaurar con «Reemplazar todo» y con «Combinar».
-- [ ] Archivo que no es respaldo: mensaje «Ese archivo no es un respaldo de Mi Ganado».
+- [ ] «Reemplazar todo» con datos y sin respaldo de hoy pregunta «¿Guardar primero un respaldo?»; «Guardar respaldo primero» deja guardar el archivo y después reemplaza.
+- [ ] Restaurar un respaldo `.json` de antes (`tests/fixtures/respaldo-v1.json`).
+- [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
+- [ ] Archivo que no es respaldo (una foto, un PDF): mensaje «Ese archivo no es un respaldo de Mi Ganado».
 - [ ] Borrar todos los datos pide doble confirmación.
 
 ## PWA

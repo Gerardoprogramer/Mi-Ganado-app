@@ -51,6 +51,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Solo para las pruebas: el respaldo ZIP congelado (tests/fixtures/respaldo-v2.zip) se importa con ?inline.
+  assetsInclude: ["**/*.zip"],
   test: {
     environment: "node",
     setupFiles: ["tests/setup.ts"],

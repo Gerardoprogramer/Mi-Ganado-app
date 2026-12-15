@@ -1,8 +1,8 @@
-// Validación estricta del archivo de respaldo (formato v1, ver CLAUDE.md).
+// Validación estricta del archivo de respaldo (v1 JSON y datos.json del v2 en ZIP, ver CLAUDE.md).
 // Cada fila se vuelve a armar campo por campo, en el mismo orden en que la app la guarda:
 // los campos que no conocemos (incluido "__proto__") se descartan y un tipo incorrecto
 // rechaza el archivo entero. Así nada raro llega a IndexedDB ni al HTML.
-import type { Animal, Evento, FotoRespaldo, Recordatorio, RespaldoV1 } from "../model/types";
+import type { Animal, DatosV2, Evento, FotoMeta, FotoRespaldo, Recordatorio, RespaldoV1 } from "../model/types";
 import { TIPOS } from "../model/constants";
 import { parse, ymd } from "../lib/dates";
 
@@ -13,8 +13,12 @@ export class RespaldoInvalido extends Error { override name = "RespaldoInvalido"
 export class ArchivoDemasiadoGrande extends RespaldoInvalido { override name = "ArchivoDemasiadoGrande"; }
 
 // Topes contra archivos gigantes (B-2). Un respaldo real de 1000 fotos ronda 300 MB.
-/** Tamaño máximo del archivo, en bytes: se revisa antes de leerlo. */
+/** Tamaño máximo del archivo JSON (v1), en bytes: se revisa antes de leerlo (se lee entero en memoria). */
 export const MAX_ARCHIVO = 500 * 1024 * 1024;
+/** Tamaño máximo de datos.json dentro del ZIP (v2). */
+export const MAX_DATOS = 64 * 1024 * 1024;
+/** Tamaño máximo de cada foto dentro del ZIP (v2), en bytes. */
+export const MAX_FOTO_BYTES = 15 * 1024 * 1024;
 /** Filas máximas por tabla. */
 export const MAX_FILAS = 20000;
 /** Largo máximo de la data URL de una foto (unos 15 MB de JPEG). */
@@ -88,7 +92,7 @@ function recordatorio(v: unknown, r: string): Recordatorio {
     creado: numero(o.creado, r + ".creado"),
   };
 }
-function foto(v: unknown, r: string): FotoRespaldo {
+function fotoMeta(v: unknown, r: string): FotoMeta {
   const o = objeto(v, r);
   return {
     id: id(o.id, r + ".id"),
@@ -97,6 +101,12 @@ function foto(v: unknown, r: string): FotoRespaldo {
     // Igual que antes: nota y creado podían faltar.
     nota: o.nota === undefined ? "" : texto(o.nota, r + ".nota", MEDIO),
     creado: o.creado === undefined ? Date.now() : numero(o.creado, r + ".creado"),
+  };
+}
+function foto(v: unknown, r: string): FotoRespaldo {
+  const o = objeto(v, r);
+  return {
+    ...fotoMeta(o, r),
     data: typeof o.data !== "string" ? fallo(r + ".data", "la foto no es una data URL")
       : o.data.length > MAX_FOTO ? fallo(r + ".data", "la foto es demasiado grande")
       : DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL de JPEG"),
@@ -128,5 +138,21 @@ export function validarRespaldo(v: unknown): RespaldoV1 {
     events: o.events === undefined ? [] : filas(o.events, "events", evento),
     reminders: o.reminders === undefined ? [] : filas(o.reminders, "reminders", recordatorio),
     photos: filas(o.photos, "photos", foto),
+  };
+}
+
+/** Revisa el datos.json de un respaldo v2 (ZIP). Las fotos se revisan aparte, al leerlas. */
+export function validarDatosV2(v: unknown): DatosV2 {
+  const o = objeto(v, "datos");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  if (o.version !== 2) fallo("version", "versión no soportada");
+  return {
+    app: "mi-ganado",
+    version: 2,
+    fecha: texto(o.fecha, "fecha", 40),
+    animals: filas(o.animals, "animals", animal),
+    events: filas(o.events, "events", evento),
+    reminders: filas(o.reminders, "reminders", recordatorio),
+    photos: filas(o.photos, "photos", fotoMeta),
   };
 }

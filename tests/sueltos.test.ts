@@ -6,7 +6,7 @@ import { loadAll } from "../src/state";
 import { buildBackup } from "../src/backup/export";
 import { sueltosHTML } from "../src/views/ajustes";
 import { baseNueva } from "./helpers";
-import type { Animal, RespaldoV1 } from "../src/model/types";
+import { leerArchivoRespaldo } from "../src/backup/restore";
 
 const nada = { full: [], photos: [], events: [], reminders: [] };
 
@@ -29,10 +29,10 @@ test("avisa las fotos antiguas que se conservaron solo en tamaño pequeño", () 
 });
 
 test("exploit: una foto sin foto completa entra al respaldo con su miniatura (antes se perdía)", async () => {
-  await put("animals", { id: "a1", arete: "1" } as Animal);
+  await put("animals", { id: "a1", creado: 1, portadaId: null, arete: "1", nombre: "", areteOficial: "", sexo: "H", raza: "", nacimiento: "", madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: "", estadoNota: "", notas: "" });
   await put("photos", { id: "p1", animalId: "a1", fecha: "2026-01-01", nota: "", creado: 1, thumb: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])], { type: "image/jpeg" }) });
   await loadAll();
-  const r: RespaldoV1 = JSON.parse(await (await buildBackup()).text());
+  const r = await leerArchivoRespaldo(await buildBackup());
   expect(r.photos.map(p => p.id)).toEqual(["p1"]);
-  expect(r.photos[0].data).toBe("data:image/jpeg;base64,/9j/AQ==");
+  expect([...new Uint8Array(await (await r.leerFoto("p1")).arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 1]);
 });
