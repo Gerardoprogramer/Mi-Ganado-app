@@ -3,6 +3,7 @@ import { enTransaccion } from "../db/idb";
 import { fmt } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
+import { olvidarMiniaturas } from "../photos/urls";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast, avisarFallo } from "../ui/toast";
@@ -102,7 +103,7 @@ export async function restaurar(file:File){
   toast("Restaurando… esto puede tardar");
   try{
     await aplicarRespaldo(data,modo);
-    await loadAll();toast("Respaldo restaurado");requestRender(true);
+    olvidarMiniaturas();await loadAll();toast("Respaldo restaurado");requestRender(true);
   }catch(e){avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
 }
 export function initRestoreInput(){

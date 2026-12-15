@@ -1,3 +1,4 @@
+import { soltarBorrador } from "./photos/urls";
 import { $, closestFrom, leerForm } from "./lib/dom";
 import type { Animal, Estado, Sexo } from "./model/types";
 import { uid } from "./lib/text";
@@ -74,7 +75,7 @@ export function initActions(){
     const btn=form.querySelector<HTMLButtonElement>('button[type="submit"]');if(guardando)return;guardando=true;if(btn)btn.disabled=true;
     try{
       const g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[]);
-      ui.draft=null;await loadAll();toast("Guardado");go("animal-"+g.id);
+      ui.draft=null;soltarBorrador();await loadAll();toast("Guardado");go("animal-"+g.id);
     }catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.")}
     finally{guardando=false;if(btn)btn.disabled=false}
   });

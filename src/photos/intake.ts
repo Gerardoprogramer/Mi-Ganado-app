@@ -1,3 +1,4 @@
+import { borradorURL } from "./urls";
 import { $, esc } from "../lib/dom";
 import { today, ymd } from "../lib/dates";
 import { agregarFotos, type FotoNueva } from "../db/repo";
@@ -13,7 +14,7 @@ async function recibirFotos(files:File[],camara:boolean){
   try{
     if(t.type==="draft"){
       for(const f of files){ui.draft!.photos.push({...(await procesarFoto(f)),fecha:today()})}
-      const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(URL.createObjectURL(p.thumb))+'">').join("");
+      const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
       toast(files.length>1?"Fotos agregadas":"Foto agregada");return;
     }
     const a=byId(t.id);if(!a)return;

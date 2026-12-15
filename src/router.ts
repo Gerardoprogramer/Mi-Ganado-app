@@ -1,3 +1,4 @@
+import { soltarBorrador } from "./photos/urls";
 import { $ } from "./lib/dom";
 import { db } from "./db/idb";
 import { ui, onRender } from "./state";
@@ -31,7 +32,7 @@ export function initRouter(){
   window.addEventListener("hashchange",()=>{
     if(lastHash==="")ui.scroll=window.scrollY;
     lastHash=location.hash.slice(1);
-    if(!/^editar-|^nuevo$/.test(lastHash))ui.draft=null;
+    if(!/^editar-|^nuevo$/.test(lastHash)){ui.draft=null;soltarBorrador()}
     render();
   });
 }

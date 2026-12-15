@@ -40,7 +40,7 @@ export function renderList(){
 export function animalCard(a:Animal){
   const c=coverOf(a),pn=S.reminders.filter(r=>r.animalId===a.id&&!r.hecho).length,late=S.reminders.some(r=>r.animalId===a.id&&!r.hecho&&r.fecha<=today());
   const m=[SEXO[a.sexo],edad(a.nacimiento),a.potrero].filter(Boolean).join(" · ");
-  return'<a class="card animal" href="#animal-'+esc(a.id)+'">'+(c?'<img class="thumb" alt="" src="'+esc(thumbURL(c))+'">':'<div class="thumb">'+ph_svg+"</div>")+
+  return'<a class="card animal" href="#animal-'+esc(a.id)+'">'+(c?'<img class="thumb" alt="" loading="lazy" decoding="async" src="'+esc(thumbURL(c))+'">':'<div class="thumb">'+ph_svg+"</div>")+
   '<div class="info"><div class="t">'+esc(nombreA(a))+"</div>"+(a.nombre&&a.arete?'<div class="n">'+esc(a.nombre)+"</div>":"")+'<div class="m">'+esc(m)+(a.estado!=="finca"?" · "+(a.estado==="vendido"?"Vendido":"Muerto"):"")+"</div></div>"+
   (pn?'<span class="badge '+(late?"red":"")+'">'+pn+"</span>":"")+"</a>";
 }
