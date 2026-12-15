@@ -16,10 +16,10 @@ const contar = async () => ({ animals: (await filas("animals")).length, photos: 
 beforeEach(baseNueva);
 
 test("guarda el animal, sus fotos (miniatura y completa) y pone de portada la primera", async () => {
-  const g = await guardarAnimal(animal(), [foto("1"), foto("2")]);
+  const g = await guardarAnimal(animal(), [{ ...foto("1"), nota: "primera" }, foto("2")]);
   expect(await contar()).toEqual({ animals: 1, photos: 2, full: 2 });
   const fotos = await filas("photos");
-  expect(g.portadaId).toBe(fotos.find(p => p.thumb.size === 5)!.id);
+  expect(g.portadaId).toBe(fotos.find(p => p.nota === "primera")!.id);
   expect((await filas("animals"))[0].portadaId).toBe(g.portadaId);
   expect((await filas("full")).map(f => f.id).sort()).toEqual(fotos.map(p => p.id).sort());
 });

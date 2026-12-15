@@ -1,9 +1,10 @@
-import { getAll, getOne, put, del } from "../db/idb";
+import { getOne, put } from "../db/idb";
+import { borrarFoto } from "../db/repo";
 import { fmt, edad } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { byId, photosOf } from "../model/queries";
 import { thumbURL } from "../photos/urls";
-import { S, requestRender } from "../state";
+import { loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
 import { toast } from "./toast";
 import type { Foto } from "../model/types";
@@ -36,8 +37,9 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
         s.addEventListener("click",x=>{if(closestFrom(x,'[data-x="c"]'))closeSheet(o)});
         $("form",s).addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(x.target as HTMLFormElement);
           p.fecha=d.fecha;p.nota=d.nota.trim();await put("photos",p);closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
-      case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){await del("photos",p.id);await del("full",p.id);if(a.portadaId===p.id){a.portadaId=null;await put("animals",a)}
-          S.photos=await getAll("photos");close();requestRender(true);const nx=ph[idx>0?idx-1:1];if(nx)openLightbox(aid,nx.id)}break}
+      case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
+          try{await borrarFoto(a,p.id)}catch(x){console.warn("No se pudo borrar la foto:",x);toast("No se pudo borrar la foto. No se cambió nada.");break}
+          await loadAll();close();requestRender(true);const nx=ph[idx>0?idx-1:1];if(nx)openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});
 }

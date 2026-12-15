@@ -2,7 +2,7 @@ import { put, enTransaccion } from "./idb";
 import { S } from "../state";
 import { byId } from "../model/queries";
 import { uid } from "../lib/text";
-import type { Animal, Foto, FotoCompleta, FotoProcesada } from "../model/types";
+import type { Animal, Evento, Foto, FotoCompleta, FotoProcesada, Recordatorio } from "../model/types";
 
 /** Foto ya procesada (completa y miniatura), lista para guardar. */
 export type FotoNueva=FotoProcesada&{fecha:string;nota?:string};
@@ -51,8 +51,48 @@ export const esCambioPotrero=(...tipos:(string|undefined)[])=>tipos.includes(CAM
  * el valor anterior a los cambios no se guarda en ningún lado.
  */
 export async function sincronizarPotrero(animalId:string){
-  const a=byId(animalId);if(!a)return;
-  const ultimo=S.events.filter(e=>e.animalId===animalId&&e.tipo===CAMBIO_POTRERO&&e.potrero)
+  const a=byId(animalId),p=potreroSegunHistorial(animalId,S.events);
+  if(a&&p!==null&&a.potrero!==p){a.potrero=p;await put("animals",a)}
+}
+/** Potrero del "Cambio de potrero" más reciente de `events` para el animal (por fecha y hora de creación), o null si no hay. */
+export function potreroSegunHistorial(animalId:string,events:Evento[]){
+  const ultimo=events.filter(e=>e.animalId===animalId&&e.tipo===CAMBIO_POTRERO&&e.potrero)
     .sort((x,y)=>y.fecha.localeCompare(x.fecha)||y.creado-x.creado)[0];
-  if(ultimo&&a.potrero!==ultimo.potrero){a.potrero=ultimo.potrero;await put("animals",a)}
+  return ultimo?ultimo.potrero:null;
+}
+/** Copia del animal con el potrero que dice `events`, o null si no hay que cambiarlo. */
+function conPotrero(animalId:string,events:Evento[]):Animal|null{
+  const a=byId(animalId),p=potreroSegunHistorial(animalId,events);
+  return a&&p!==null&&a.potrero!==p?{...a,potrero:p}:null;
+}
+
+// Cada acción del usuario es una sola transacción: si se corta a mitad, no queda nada a medias.
+// Después de cada una hay que recargar S (loadAll), porque estas funciones no lo tocan.
+
+/** Agrega fotos a un animal; si no tenía portada, la primera nueva pasa a serlo. Devuelve los ids nuevos. */
+export async function agregarFotos(a:Animal,fotos:FotoNueva[]){
+  const filas=filasFotos(a.id,fotos),portada=!a.portadaId&&filas.length?{...a,portadaId:filas[0].foto.id}:null;
+  await enTransaccion(["animals","photos","full"],w=>{
+    for(const f of filas){w.put("photos",f.foto);w.put("full",f.full)}
+    if(portada)w.put("animals",portada);
+  });
+  return filas.map(f=>f.foto.id);
+}
+/** Borra una foto (miniatura y completa) y, si era la portada, la quita del animal. */
+export function borrarFoto(a:Animal,fotoId:string){
+  const sinPortada=a.portadaId===fotoId?{...a,portadaId:null}:null;
+  return enTransaccion(["photos","full","animals"],w=>{w.del("photos",fotoId);w.del("full",fotoId);if(sinPortada)w.put("animals",sinPortada)});
+}
+/**
+ * Guarda un registro (nuevo o editado), el recordatorio de "repetir" si hay, y el potrero del animal
+ * si cambia por un "Cambio de potrero" (antes o después de editar).
+ */
+export function guardarRegistro(rec:Evento,rem:Recordatorio|null,tipoAnterior?:string){
+  const a=esCambioPotrero(rec.tipo,tipoAnterior)?conPotrero(rec.animalId,[...S.events.filter(e=>e.id!==rec.id),rec]):null;
+  return enTransaccion(["events","reminders","animals"],w=>{w.put("events",rec);if(rem)w.put("reminders",rem);if(a)w.put("animals",a)});
+}
+/** Borra un registro y, si era un cambio de potrero, deja el potrero del cambio anterior. */
+export function borrarRegistro(ev:Evento){
+  const a=esCambioPotrero(ev.tipo)?conPotrero(ev.animalId,S.events.filter(e=>e.id!==ev.id)):null;
+  return enTransaccion(["events","animals"],w=>{w.del("events",ev.id);if(a)w.put("animals",a)});
 }
