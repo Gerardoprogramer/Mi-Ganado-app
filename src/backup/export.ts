@@ -7,7 +7,8 @@ import { S } from "../state";
 const b2d=(b:Blob)=>new Promise<string>((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result as string);f.onerror=()=>j(f.error);f.readAsDataURL(b)});
 export async function buildBackup(){
   const photos:FotoRespaldo[]=[];
-  for(const p of S.photos){const f=await getOne("full",p.id);if(f)photos.push({id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota,creado:p.creado,data:await b2d(f.blob)})}
+  // Si a una foto le falta la completa, va la miniatura: mejor chica que perdida.
+  for(const p of S.photos){const f=await getOne("full",p.id),b=f?f.blob:p.thumb;if(b)photos.push({id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota,creado:p.creado,data:await b2d(b)})}
   const data:RespaldoV1={app:"mi-ganado",version:1,fecha:new Date().toISOString(),animals:S.animals,events:S.events,reminders:S.reminders,photos};
   return new File([JSON.stringify(data)],"mi-ganado-respaldo-"+today()+".json",{type:"application/json"});
 }

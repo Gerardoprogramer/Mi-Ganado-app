@@ -5,6 +5,7 @@ import { uid } from "./lib/text";
 import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
 import { borrarAnimal, borrarTodo, guardarAnimal } from "./db/repo";
+import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
 import { S, ui, loadAll, requestRender } from "./state";
 import { byId } from "./model/queries";
 import { go, currentId } from "./nav";
@@ -53,6 +54,11 @@ export function initActions(){
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;
       case"persist":try{const ok=await navigator.storage.persist();toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra()}catch(x){}break;
+      case"recargar":location.reload();break;
+      case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
+        if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;
+        try{await limpiarHuerfanos()}catch(x){avisarFallo(x,"No se pudieron limpiar. No se cambió nada.");break}
+        await loadAll();toast("Datos sueltos borrados");requestRender(true);break}
       case"wipe":if(await confirmBox("¿Borrar TODOS los datos de este celular?","Borrar todo",true)&&await confirmBox("Esta acción no se puede deshacer. ¿Seguro?","Sí, borrar todo",true)){
         await borrarTodo();S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
     }

@@ -1,15 +1,46 @@
 import { DB_NAME, DB_VERSION, upgrade } from "./schema";
 import type { Tabla, Tablas } from "../model/types";
 
-/** Conexión abierta, o null si el navegador no permite guardar datos. */
+/** Conexión abierta, o null si no hay (ver `falloBase`). */
 export let db:IDBDatabase|null=null;
 export const setDB=(d:IDBDatabase|null)=>{db=d};
 
-export function openDB(){return new Promise<IDBDatabase>((res,rej)=>{
-  if(!window.indexedDB)return rej(new Error("sin indexedDB"));
-  const r=indexedDB.open(DB_NAME,DB_VERSION);
-  r.onupgradeneeded=e=>upgrade(r.result,e.oldVersion);
-  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("bloqueada"));});}
+/**
+ * Por qué no hay conexión:
+ * - "sin-soporte": el navegador no deja guardar datos (por ejemplo, modo privado de algunos navegadores).
+ * - "nueva-version": otra ventana abrió una versión más nueva de la app; esta cerró su conexión.
+ * - "copia-vieja": la base es de una versión más nueva que esta copia de la app.
+ * - "error": otro error al abrir.
+ */
+export type FalloBase="sin-soporte"|"nueva-version"|"copia-vieja"|"error";
+export let falloBase:FalloBase|null=null;
+export const setFalloBase=(f:FalloBase|null)=>{falloBase=f};
+
+let alCerrar:()=>void=()=>{};
+/** Qué hacer cuando otra ventana actualiza la base y esta conexión se cierra (la app registra mostrar el aviso). */
+export const alCerrarPorVersion=(fn:()=>void)=>{alCerrar=fn};
+
+/** Error de openDB con el motivo para el usuario. */
+export class NoSeAbrio extends Error{constructor(readonly motivo:FalloBase,causa?:unknown){super(motivo,{cause:causa})}}
+
+/**
+ * Abre la base y corre las migraciones que falten.
+ * Si otra ventana con una versión vieja la tiene abierta, la actualización espera (no falla) y se llama
+ * a `alBloquear` para pedirle al usuario que cierre las otras ventanas; sigue sola cuando se cierran.
+ */
+export function openDB(alBloquear?:()=>void){return new Promise<IDBDatabase>((res,rej)=>{
+  if(!window.indexedDB)return rej(new NoSeAbrio("sin-soporte"));
+  let r:IDBOpenDBRequest;
+  try{r=indexedDB.open(DB_NAME,DB_VERSION)}catch(e){return rej(new NoSeAbrio("sin-soporte",e))}
+  r.onupgradeneeded=e=>upgrade(r.result,r.transaction!,e.oldVersion);
+  r.onblocked=()=>alBloquear?.();
+  r.onsuccess=()=>{const d=r.result;
+    // Otra ventana trae una versión nueva: cerrar para no bloquearla, y avisar.
+    d.onversionchange=()=>{d.close();if(db===d){db=null;falloBase="nueva-version"}alCerrar()};
+    res(d)};
+  r.onerror=()=>{const n=r.error?.name;
+    rej(new NoSeAbrio(n==="VersionError"?"copia-vieja":n==="SecurityError"||n==="InvalidStateError"?"sin-soporte":"error",r.error))};
+});}
 const rq=<T>(r:IDBRequest)=>new Promise<T>((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const store=(n:Tabla,m:IDBTransactionMode="readonly")=>db!.transaction(n,m).objectStore(n);
 export const getAll=<T extends Tabla>(n:T)=>rq<Tablas[T][]>(store(n).getAll());

@@ -1,0 +1,38 @@
+// H9: los datos sueltos solo se avisan en Respaldo (con botón explícito para limpiarlos), y una foto
+// sin foto completa entra al respaldo con su miniatura en vez de perderse.
+import { beforeEach, expect, test } from "vitest";
+import { put } from "../src/db/idb";
+import { loadAll } from "../src/state";
+import { buildBackup } from "../src/backup/export";
+import { sueltosHTML } from "../src/views/ajustes";
+import { baseNueva } from "./helpers";
+import type { Animal, RespaldoV1 } from "../src/model/types";
+
+const nada = { full: [], photos: [], events: [], reminders: [] };
+
+beforeEach(baseNueva);
+
+test("sin datos sueltos no se muestra nada ni el botón", () => {
+  expect(sueltosHTML(nada, 0)).toBe("");
+});
+
+test("con datos sueltos dice cuántos y de qué tipo, y ofrece limpiarlos (no los borra)", () => {
+  const html = sueltosHTML({ full: ["f"], photos: ["p"], events: ["e1", "e2"], reminders: ["r"] }, 0);
+  expect(html).toContain("2 fotos, 2 registros, 1 recordatorio");
+  expect(html).toContain('data-act="limpiar-sueltos"');
+});
+
+test("avisa las fotos antiguas que se conservaron solo en tamaño pequeño", () => {
+  expect(sueltosHTML(nada, 1)).toContain("Una foto antigua se conservó solo en tamaño pequeño");
+  expect(sueltosHTML(nada, 3)).toContain("3 fotos antiguas se conservaron");
+  expect(sueltosHTML(nada, 3)).not.toContain("limpiar-sueltos");
+});
+
+test("exploit: una foto sin foto completa entra al respaldo con su miniatura (antes se perdía)", async () => {
+  await put("animals", { id: "a1", arete: "1" } as Animal);
+  await put("photos", { id: "p1", animalId: "a1", fecha: "2026-01-01", nota: "", creado: 1, thumb: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])], { type: "image/jpeg" }) });
+  await loadAll();
+  const r: RespaldoV1 = JSON.parse(await (await buildBackup()).text());
+  expect(r.photos.map(p => p.id)).toEqual(["p1"]);
+  expect(r.photos[0].data).toBe("data:image/jpeg;base64,/9j/AQ==");
+});

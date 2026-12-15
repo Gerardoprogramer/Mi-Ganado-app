@@ -1,6 +1,8 @@
 import { today, daysDiff } from "../lib/dates";
 import { $ } from "../lib/dom";
 import { S } from "../state";
+import { getOne } from "../db/idb";
+import { contarHuerfanos, totalHuerfanos, type Huerfanos } from "../db/huerfanos";
 
 export function viewAjustes(){
   const standalone=matchMedia("(display-mode: standalone)").matches||(navigator as Navigator&{standalone?:boolean}).standalone;
@@ -10,10 +12,28 @@ export function viewAjustes(){
   '<button class="btn primary block" data-act="bk-prepare">Preparar respaldo</button><div id="bkout"></div></section>'+
   '<section class="card panel"><h2>Restaurar</h2><p>Carga un archivo de respaldo para recuperar tu información, por ejemplo si cambias de celular.</p><button class="btn block" data-act="restore">Elegir archivo de respaldo</button></section>'+
   (standalone?"":'<section class="card panel"><h2>Instalar como app</h2><ol><li>Abre esta página en <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).</li><li>iPhone: botón Compartir → <b>Agregar a pantalla de inicio</b>. Android: menú ⋮ → <b>Instalar app</b>.</li><li>Usa siempre el ícono instalado: los datos de Safari y los de la app instalada son aparte, así que instala primero y registra después.</li></ol></section>')+
-  '<section class="card panel"><h2>Almacenamiento</h2><p id="stor">Calculando…</p><div id="persist"></div></section>'+
+  '<section class="card panel"><h2>Almacenamiento</h2><p id="stor">Calculando…</p><div id="persist"></div><div id="sueltos"></div></section>'+
   '<section class="card panel"><h2>Borrar todo</h2><p>Elimina todos los animales, fotos y registros de este celular. Haz un respaldo antes.</p><button class="btn danger block" data-act="wipe">Borrar todos los datos</button></section>';
 }
+const plural=(n:number,uno:string,varios:string)=>n+" "+(n===1?uno:varios);
+/** Texto de los datos sueltos (huérfanos): solo se avisa; limpiarlos es decisión del usuario. */
+export function sueltosHTML(h:Huerfanos,soloMiniatura:number){
+  const n=totalHuerfanos(h),fotos=h.photos.length+h.full.length,partes=[];
+  if(fotos)partes.push(plural(fotos,"foto","fotos"));
+  if(h.events.length)partes.push(plural(h.events.length,"registro","registros"));
+  if(h.reminders.length)partes.push(plural(h.reminders.length,"recordatorio","recordatorios"));
+  return(soloMiniatura?'<p class="nota-chica">'+(soloMiniatura===1?"Una foto antigua se conservó":soloMiniatura+" fotos antiguas se conservaron")+" solo en tamaño pequeño, porque la foto completa no se llegó a guardar.</p>":"")+
+    (n?'<p class="persist-txt">Hay datos sueltos de animales que ya no existen: '+partes.join(", ")+". No se ven en la app. Puedes dejarlos o limpiarlos.</p>"+'<button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>':"");
+}
+async function revisarSueltos(){
+  try{
+    const h=await contarHuerfanos(),m=await getOne("meta","fotosSoloMiniatura");
+    const ids=new Set(m&&m.k==="fotosSoloMiniatura"?m.v:[]),solo=S.photos.filter(p=>ids.has(p.id)).length;
+    const el=$("#sueltos");if(el)el.innerHTML=sueltosHTML(h,solo);
+  }catch(x){console.warn("No se pudieron revisar los datos sueltos:",x)}
+}
 export async function ajustesExtra(){
+  revisarSueltos();
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
     $("#stor").textContent=S.animals.length+" animales, "+S.photos.length+" fotos. Espacio usado: "+mb(e.usage||0)+".";

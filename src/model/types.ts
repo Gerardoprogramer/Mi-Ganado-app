@@ -69,11 +69,11 @@ export interface Recordatorio {
 }
 
 /** Tabla `meta`. */
-export interface Meta {
-  k: "lastBackup";
+export type Meta =
   /** Fecha ISO completa del último respaldo. */
-  v: string;
-}
+  | { k: "lastBackup"; v: string }
+  /** Ids de fotos que la migración a v2 conservó solo con su miniatura (no tenían foto completa). */
+  | { k: "fotosSoloMiniatura"; v: string[] };
 
 export interface Tablas {
   animals: Animal;

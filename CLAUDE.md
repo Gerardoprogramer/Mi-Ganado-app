@@ -35,7 +35,7 @@ src/
   actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
   lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad)
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
-  db/                   schema (versión y migraciones), idb (acceso tipado por tabla), repo (borrados en cascada)
+  db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería)
   backup/               export (armar respaldo), restore (leerRespaldo, aplicarRespaldo y la hoja de restaurar)
   ui/                   toast, sheet (hojas inferiores y confirmBox), lightbox (visor de fotos), icons (SVG)
@@ -55,7 +55,7 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 
 ## Modelo de datos
 
-Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 1**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
+Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 2**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
 
 ### `animals` (keyPath `id`)
 
@@ -130,6 +130,15 @@ En Pendientes solo salen recordatorios no hechos de animales **en finca**.
 | `k` | `v` |
 |---|---|
 | `"lastBackup"` | Fecha ISO completa (`toISOString()`) del último respaldo guardado o descargado. |
+| `"fotosSoloMiniatura"` | Ids de fotos que la migración a v2 conservó copiando la miniatura como foto completa (no tenían `full`). Se avisa en Respaldo. |
+
+### Versiones y migraciones
+
+- `MIGRACIONES` en `src/db/schema.ts`: la posición `i` lleva de la versión `i` a la `i+1`; `DB_VERSION` es cuántas hay. Nunca cambiar una publicada; agregar al final. Una migración no borra datos del usuario.
+- v1: tablas originales. v2: sin cambio de tablas; las fotos sin `full` reciben su miniatura como `full`.
+- `tests/migracion.test.ts` congela el esquema v1, lo llena con el fixture y huérfanos, y comprueba que migra sin perder nada y que una instalación nueva llega al mismo esquema.
+- Si otra pestaña o ventana con una versión vieja tiene la base abierta, la actualización espera (aviso «Actualizando Mi Ganado»). Una conexión abierta recibe `versionchange`, se cierra y muestra «Hay una versión nueva».
+- Datos sueltos (huérfanos: fotos, registros o recordatorios de un animal que no existe, o `full` sin foto): se cuentan en Respaldo y solo se borran con el botón «Limpiar datos sueltos».
 
 ### Formato del archivo de respaldo
 
