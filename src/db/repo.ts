@@ -1,4 +1,4 @@
-import { put, enTransaccion } from "./idb";
+import { db, put, enTransaccion } from "./idb";
 import { S } from "../state";
 import { byId } from "../model/queries";
 import { uid } from "../lib/text";
@@ -29,15 +29,19 @@ export async function guardarAnimal(a:Animal,fotos:FotoNueva[]=[]){
 const CAMBIO_POTRERO="Cambio de potrero";
 
 /** Borra un animal con sus fotos (miniatura y completa), registros y recordatorios, en una sola transacción. */
-export function borrarAnimal(aid:string){
-  const fotos=S.photos.filter(p=>p.animalId===aid),evs=S.events.filter(x=>x.animalId===aid),rems=S.reminders.filter(x=>x.animalId===aid);
-  return enTransaccion(["photos","full","events","reminders","animals"],w=>{
-    for(const p of fotos){w.del("photos",p.id);w.del("full",p.id)}
-    for(const x of evs)w.del("events",x.id);
-    for(const x of rems)w.del("reminders",x.id);
-    w.del("animals",aid);
-  });
-}
+export function borrarAnimal(aid:string){return new Promise<void>((res,rej)=>{
+  // Lo que se borra se busca en la base (índice animalId) dentro de la misma transacción, no en S:
+  // así no queda nada huérfano aunque la copia en memoria esté desactualizada.
+  const tx=db!.transaction(["photos","full","events","reminders","animals"],"readwrite");
+  tx.oncomplete=()=>res();
+  tx.onabort=()=>rej(tx.error??new Error("transacción cancelada"));
+  const fallo=(e:unknown)=>{rej(e);try{tx.abort()}catch{/* ya terminó */}};
+  for(const n of["photos","events","reminders"] as const){
+    const r=tx.objectStore(n).index("animalId").getAllKeys(aid);
+    r.onsuccess=()=>{try{for(const k of r.result){tx.objectStore(n).delete(k);if(n==="photos")tx.objectStore("full").delete(k)}}catch(e){fallo(e)}};
+  }
+  try{tx.objectStore("animals").delete(aid)}catch(e){fallo(e)}
+});}
 /** Vacía todas las tablas, incluida `meta`, en una sola transacción. */
 export function borrarTodo(){
   return enTransaccion(["animals","photos","full","events","reminders","meta"],w=>{for(const n of["animals","photos","full","events","reminders","meta"] as const)w.clear(n)});
