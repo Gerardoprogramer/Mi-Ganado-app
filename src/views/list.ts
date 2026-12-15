@@ -1,0 +1,44 @@
+import { today, daysDiff, edad } from "../lib/dates";
+import { $, esc } from "../lib/dom";
+import { norm } from "../lib/text";
+import { SEXO } from "../model/constants";
+import { coverOf, nombreA } from "../model/queries";
+import { thumbURL } from "../photos/urls";
+import { S, ui } from "../state";
+import { IC, ph_svg } from "../ui/icons";
+
+export function nag(){
+  if(!S.animals.length)return"";
+  const d=S.lastBackup?daysDiff(today(),S.lastBackup.slice(0,10)):null;
+  if(d!==null&&d<=14)return"";
+  return'<div class="banner"><span>'+(d===null?"Todavía no has hecho un respaldo.":"Hace "+d+" días que no haces un respaldo.")+'</span><button data-act="go" data-v="ajustes">Respaldar</button></div>';
+}
+export function viewList(){
+  const potreros=[...new Set(S.animals.map(a=>a.potrero).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+  return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+nag()+
+  '<div class="searchbar"><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
+  '<div class="chips">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
+    '<button class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'">'+l+"</button>").join("")+
+  (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+
+  '</div><div id="lista" class="list"></div><a class="fab" href="#nuevo" aria-label="Agregar animal">+</a>';
+}
+export function renderList(){
+  const q=norm(ui.q.trim());
+  let L=S.animals.filter(a=>ui.estado==="todos"||a.estado===ui.estado);
+  if(ui.potrero)L=L.filter(a=>a.potrero===ui.potrero);
+  if(q)L=L.filter(a=>norm([a.arete,a.areteOficial,a.nombre,a.potrero,a.raza,a.madre,a.notas].join(" ")).includes(q));
+  L.sort((a,b)=>(a.arete||a.nombre||"~").localeCompare(b.arete||b.nombre||"~","es",{numeric:true}));
+  const enF=S.animals.filter(a=>a.estado==="finca");
+  $("#contador").textContent=enF.length+(enF.length===1?" animal en finca":" animales en finca")+(L.length!==enF.length||ui.estado!=="finca"?" · mostrando "+L.length:"");
+  const el=$("#lista");
+  if(!S.animals.length){el.innerHTML='<div class="empty">'+IC.hato.replace("<svg",'<svg width="64" height="64"')+'<h2>Todavía no hay animales</h2><p>Agrega el primero con su foto y el número de arete.</p><a class="btn primary" href="#nuevo">Agregar animal</a></div>';return}
+  if(!L.length){el.innerHTML='<div class="empty"><h2>Sin resultados</h2><p>Prueba con otro número o cambia el filtro.</p></div>';return}
+  el.innerHTML=L.map(a=>{
+    const c=coverOf(a),pn=S.reminders.filter(r=>r.animalId===a.id&&!r.hecho).length,late=S.reminders.some(r=>r.animalId===a.id&&!r.hecho&&r.fecha<=today());
+    const m=[SEXO[a.sexo],edad(a.nacimiento),a.potrero].filter(Boolean).join(" · ");
+    return'<a class="card animal" href="#animal-'+a.id+'">'+(c?'<img class="thumb" alt="" src="'+thumbURL(c)+'">':'<div class="thumb">'+ph_svg+"</div>")+
+    '<div class="info"><div class="t">'+esc(nombreA(a))+"</div>"+(a.nombre&&a.arete?'<div class="n">'+esc(a.nombre)+"</div>":"")+'<div class="m">'+esc(m)+(a.estado!=="finca"?" · "+(a.estado==="vendido"?"Vendido":"Muerto"):"")+"</div></div>"+
+    (pn?'<span class="badge '+(late?"red":"")+'">'+pn+"</span>":"")+"</a>";
+  }).join("");
+}
+
