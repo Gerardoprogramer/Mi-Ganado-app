@@ -9,6 +9,17 @@ import { parse, ymd } from "../lib/dates";
 /** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
 export class RespaldoInvalido extends Error { override name = "RespaldoInvalido"; }
 
+/** El archivo pesa más de lo que el celular puede leer con seguridad. */
+export class ArchivoDemasiadoGrande extends RespaldoInvalido { override name = "ArchivoDemasiadoGrande"; }
+
+// Topes contra archivos gigantes (B-2). Un respaldo real de 1000 fotos ronda 300 MB.
+/** Tamaño máximo del archivo, en bytes: se revisa antes de leerlo. */
+export const MAX_ARCHIVO = 500 * 1024 * 1024;
+/** Filas máximas por tabla. */
+export const MAX_FILAS = 20000;
+/** Largo máximo de la data URL de una foto (unos 15 MB de JPEG). */
+export const MAX_FOTO = 20_000_000;
+
 /** Ids que genera `uid()` y los de respaldos viejos: letras, números, "_" y "-". */
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -85,13 +96,16 @@ function foto(v: unknown, r: string): FotoRespaldo {
     // Igual que antes: nota y creado podían faltar.
     nota: o.nota === undefined ? "" : texto(o.nota, r + ".nota", MEDIO),
     creado: o.creado === undefined ? Date.now() : numero(o.creado, r + ".creado"),
-    data: typeof o.data === "string" && DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL"),
+    data: typeof o.data !== "string" ? fallo(r + ".data", "la foto no es una data URL")
+      : o.data.length > MAX_FOTO ? fallo(r + ".data", "la foto es demasiado grande")
+      : DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL"),
   };
 }
 /** Valida cada fila con `fn` y rechaza ids repetidos dentro de la misma tabla. */
 function filas<T extends { id: string }>(v: unknown, nombre: string, fn: (x: unknown, r: string) => T): T[] {
-  const vistos = new Set<string>();
-  return lista(v, nombre).map((x, i) => {
+  const vistos = new Set<string>(), l = lista(v, nombre);
+  if (l.length > MAX_FILAS) fallo(nombre, "demasiadas filas");
+  return l.map((x, i) => {
     const fila = fn(x, nombre + "[" + i + "]");
     if (vistos.has(fila.id)) fallo(nombre + "[" + i + "].id", "id repetido");
     vistos.add(fila.id);
