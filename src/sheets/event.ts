@@ -3,7 +3,7 @@ import { today, addDays } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { uid } from "../lib/text";
 import { TIPOS } from "../model/constants";
-import { byId } from "../model/queries";
+import { esCambioPotrero, sincronizarPotrero } from "../db/repo";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -25,13 +25,14 @@ export function eventSheet(animalId:string|null,ev?:Evento){
   const upd=()=>{$("#e-pesow",s).hidden=sel.value!=="Peso";$("#e-potw",s).hidden=sel.value!=="Cambio de potrero"};upd();sel.addEventListener("change",upd);
   s.addEventListener("click",async x=>{const b=closestFrom(x,"[data-x]");if(!b)return;
     if(b.dataset.x==="cancel")closeSheet(o);
-    if(b.dataset.x==="del"&&await confirmBox("¿Borrar este registro?","Borrar",true)){await del("events",ev!.id);S.events=S.events.filter(z=>z.id!==ev!.id);closeSheet(o);requestRender(true)}});
+    if(b.dataset.x==="del"&&await confirmBox("¿Borrar este registro?","Borrar",true)){await del("events",ev!.id);S.events=S.events.filter(z=>z.id!==ev!.id);if(esCambioPotrero(ev!.tipo))await sincronizarPotrero(ev!.animalId);closeSheet(o);requestRender(true)}});
   f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
     const rec:Evento={id:ev?ev.id:uid(),animalId:animalId!,tipo:d.tipo,fecha:d.fecha,detalle:d.detalle.trim(),peso:d.tipo==="Peso"?d.peso:"",potrero:d.tipo==="Cambio de potrero"?d.potrero.trim():"",creado:ev?ev.creado:Date.now()};
     await put("events",rec);
-    const a=byId(animalId)!;
-    if(rec.potrero&&!ev){a.potrero=rec.potrero;await put("animals",a)}
     const n=parseInt(d.rep,10);
     if(!ev&&n>0){await put("reminders",{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+rec.detalle.slice(0,40):"")+" (repetir)",hecho:false,creado:Date.now()})}
-    await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
+    await loadAll();
+    // El potrero del animal sigue al cambio de potrero más reciente, también al editar o cambiar de tipo.
+    if(esCambioPotrero(rec.tipo,ev?.tipo))await sincronizarPotrero(rec.animalId);
+    closeSheet(o);toast("Guardado");requestRender(true)});
 }

@@ -72,7 +72,7 @@ Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Bas
 | `nacimiento` | string | `YYYY-MM-DD` o `""`. Si se da "edad aprox. en meses", se calcula restando meses a hoy. |
 | `madre` | string | Arete de la madre, texto libre (no es enlace a otro animal). |
 | `padre` | string | Padre / toro, texto libre. |
-| `potrero` | string | Potrero actual. Se actualiza también con un registro "Cambio de potrero" nuevo. |
+| `potrero` | string | Potrero actual. Al crear, editar o borrar un registro "Cambio de potrero" pasa a ser el del cambio más reciente (`sincronizarPotrero` en `src/db/repo.ts`). Si no queda ninguno, no se toca. |
 | `estado` | `"finca"` \| `"vendido"` \| `"muerto"` | |
 | `estadoFecha` | string | Fecha de salida; `""` si está en finca. |
 | `estadoNota` | string | Comprador, precio, causa…; `""` si está en finca. |
@@ -188,7 +188,7 @@ Pruebas en iPhone:
 
 ## Detalles a tener en cuenta
 
-- Los registros "Cambio de potrero" solo actualizan `animal.potrero` al **crearse**. Editar o borrar el registro no cambia el potrero del animal.
+- `animal.potrero` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
 - El respaldo arma todo el JSON (fotos en base64) en memoria. Con muchas fotos puede pesar bastante en el iPhone.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.
