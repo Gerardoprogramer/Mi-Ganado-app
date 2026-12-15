@@ -1,6 +1,7 @@
 import { soltarBorrador } from "./photos/urls";
 import { $ } from "./lib/dom";
-import { db } from "./db/idb";
+import { db, falloBase } from "./db/idb";
+import { avisoBaseHTML } from "./views/aviso";
 import { ui, onRender } from "./state";
 import { currentId } from "./nav";
 import { tabs } from "./views/tabs";
@@ -14,7 +15,7 @@ import { viewAnimal } from "./views/animal";
 export function render(keep?:boolean){
   const h=location.hash.slice(1);const y=window.scrollY;
   const app=$("#app");let tab:"hato"|"pendientes"|"ajustes"|null=null;
-  if(!db){app.innerHTML='<div class="empty"><h2>No se pueden guardar datos</h2><p>Este navegador no permite el almacenamiento. Abre la página en Safari o Chrome normal (no en modo privado).</p></div>';tabs(null);return}
+  if(!db){app.innerHTML=avisoBaseHTML(falloBase??"sin-soporte");tabs(null);return}
   if(h===""){app.innerHTML=viewList();renderList();tab="hato"}
   else if(h==="pendientes"){app.innerHTML=viewPend();tab="pendientes"}
   else if(h==="ajustes"){app.innerHTML=viewAjustes();tab="ajustes";ajustesExtra()}

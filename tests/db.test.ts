@@ -3,10 +3,10 @@ import { baseNueva, conexion } from "./helpers";
 
 beforeEach(baseNueva);
 
-test("el esquema v1 no cambia: nombre, versión, tablas, claves e índices", () => {
+test("el esquema no cambia: nombre, versión, tablas, claves e índices", () => {
   const db = conexion();
   expect(db.name).toBe("mi-ganado");
-  expect(db.version).toBe(1);
+  expect(db.version).toBe(2);
   const tx = db.transaction([...db.objectStoreNames]);
   const esquema = Object.fromEntries([...db.objectStoreNames].map(n => {
     const s = tx.objectStore(n);

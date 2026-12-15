@@ -33,7 +33,7 @@ export const ui={
 export async function loadAll(){
   S.animals=await getAll("animals");S.photos=await getAll("photos");
   S.events=await getAll("events");S.reminders=await getAll("reminders");
-  const m=await getOne("meta","lastBackup");S.lastBackup=m?m.v:null;
+  const m=await getOne("meta","lastBackup");S.lastBackup=m&&m.k==="lastBackup"?m.v:null;
   podarMiniaturas(new Set(S.photos.map(p=>p.id)));
 }
 
