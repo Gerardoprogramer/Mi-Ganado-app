@@ -39,8 +39,8 @@ export function initActions(){
         await borrarAnimal(aid!);await loadAll();toast("Animal eliminado");go("")}break;
       case"bk-prepare":{const out=$("#bkout");out.innerHTML='<p>Preparando…</p>';
         try{ui.bk=await buildBackup();const mb=(ui.bk.size/1048576).toFixed(1);
-          out.innerHTML='<p class="ok" style="margin:10px 0 4px">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p style="font-size:13px">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
-        catch(x){out.innerHTML='<p style="color:var(--bad)">No se pudo preparar el respaldo.</p>'}break}
+          out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
+        catch(x){out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}break}
       case"bk-share":{const f=ui.bk;if(!f)break;
         try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast("Respaldo guardado")}else{descargar(f);await markBackup();toast("Respaldo descargado")}}
         catch(x){if(x&&(x as Error).name==="AbortError")break;descargar(f);await markBackup();toast("Respaldo descargado")}break}

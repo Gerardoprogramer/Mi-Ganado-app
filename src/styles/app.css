@@ -108,3 +108,19 @@ select.chip{appearance:none;padding-right:15px}
 .lb-cap small{display:block;opacity:.75}
 .lb-bar{display:flex;gap:7px;justify-content:center;padding:6px 10px calc(12px + env(safe-area-inset-bottom))}.lb-bar button{padding:11px 13px}
 .lb-bar .del{color:#ff9d90}
+
+/* Antes eran atributos style="…" en las plantillas; la CSP no permite estilos en línea. */
+.panel .bk-listo{margin:10px 0 4px}
+.panel .nota-chica{font-size:13px}
+.panel .error{color:var(--bad)}
+.panel .persist-txt{margin:0 0 4px}
+.sheet .hoja-sub{margin-top:-6px;color:var(--mut)}
+.sheet .btns.col{flex-direction:column}
+.hero-vacio{text-align:center}
+.acts.acts-ficha{margin-top:12px}
+.dl .dl-vacio{grid-column:1/-1}
+.panel.sin-margen,.panel.sin-margen p{margin:0}
+.cumplidos{margin-top:14px}
+.cumplidos summary{cursor:pointer;color:var(--mut)}
+.cumplidos .card{margin-top:8px}
+.zona-borrar{margin:26px 0 8px}
