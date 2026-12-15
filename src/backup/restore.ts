@@ -6,16 +6,18 @@ import { drawBlob } from "../photos/process";
 import { loadAll, requestRender } from "../state";
 import { sheet, closeSheet, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { RespaldoInvalido, validarRespaldo } from "./validar";
 
 /** data URL ("data:image/jpeg;base64,...") a Blob. */
 function d2b(u:string){const [h,b]=u.split(","),m=/data:([^;]+)/.exec(h)![1],bin=atob(b),n=bin.length,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m})}
 /** Miniatura de 360 px a partir de la foto completa. */
 const hacerMiniatura=async(full:Blob)=>drawBlob(await createImageBitmap(full),360,.7);
 
-/** Lee el texto de un archivo de respaldo. Lanza error si no es JSON o no es de Mi Ganado. */
+/** Lee el texto de un archivo de respaldo. Lanza error si no es JSON o no pasa `validarRespaldo`. */
 export function leerRespaldo(text:string):RespaldoV1{
-  const data=JSON.parse(text);if(data.app!=="mi-ganado")throw 0;
-  return data;
+  let data:unknown;
+  try{data=JSON.parse(text)}catch(e){throw new RespaldoInvalido("el archivo no es JSON")}
+  return validarRespaldo(data);
 }
 /**
  * Escribe un respaldo en la base. modo "rep" vacía antes las tablas (menos meta);
@@ -31,7 +33,7 @@ export async function aplicarRespaldo(data:RespaldoV1,modo:string,miniatura:(ful
 }
 export async function restaurar(file:File){
   let data:RespaldoV1;
-  try{data=leerRespaldo(await file.text())}catch(e){toast("Ese archivo no es un respaldo de Mi Ganado");return}
+  try{data=leerRespaldo(await file.text())}catch(e){console.warn("Respaldo rechazado:",e);toast("Ese archivo no es un respaldo válido de Mi Ganado. No se cambió nada.");return}
   const modo=await new Promise<string>(res=>{
     const s=sheet('<h3>Restaurar respaldo</h3><p style="margin-top:-6px;color:var(--mut)">'+data.animals.length+" animales y "+data.photos.length+' fotos. Respaldo del '+esc(fmt((data.fecha||"").slice(0,10)))+'.</p><div class="btns" style="flex-direction:column"><button class="btn primary" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>');
     const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});

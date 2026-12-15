@@ -1,0 +1,117 @@
+// Validación estricta del archivo de respaldo (formato v1, ver CLAUDE.md).
+// Cada fila se vuelve a armar campo por campo, en el mismo orden en que la app la guarda:
+// los campos que no conocemos (incluido "__proto__") se descartan y un tipo incorrecto
+// rechaza el archivo entero. Así nada raro llega a IndexedDB ni al HTML.
+import type { Animal, Evento, FotoRespaldo, Recordatorio, RespaldoV1 } from "../model/types";
+import { TIPOS } from "../model/constants";
+import { parse, ymd } from "../lib/dates";
+
+/** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
+export class RespaldoInvalido extends Error { override name = "RespaldoInvalido"; }
+
+/** Ids que genera `uid()` y los de respaldos viejos: letras, números, "_" y "-". */
+export const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/;
+
+type Obj = Record<string, unknown>;
+const fallo = (ruta: string, que: string): never => { throw new RespaldoInvalido(ruta + ": " + que); };
+const objeto = (v: unknown, r: string): Obj => typeof v === "object" && v !== null && !Array.isArray(v) ? v as Obj : fallo(r, "no es un objeto");
+const lista = (v: unknown, r: string): unknown[] => Array.isArray(v) ? v : fallo(r, "no es una lista");
+const id = (v: unknown, r: string) => typeof v === "string" && ID.test(v) ? v : fallo(r, "id inválido");
+const texto = (v: unknown, r: string, max: number) => typeof v === "string" && v.length <= max ? v : fallo(r, "texto inválido o demasiado largo");
+/** "YYYY-MM-DD" que existe en el calendario. `vacia` acepta "". */
+const fecha = (v: unknown, r: string, vacia = false) =>
+  typeof v === "string" && ((vacia && v === "") || (FECHA.test(v) && ymd(parse(v)) === v)) ? v : fallo(r, "fecha inválida");
+const numero = (v: unknown, r: string) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallo(r, "número inválido");
+const opcion = <T extends string>(v: unknown, r: string, ops: readonly T[]) => ops.includes(v as T) ? v as T : fallo(r, "valor no permitido");
+
+// Largo máximo de los textos libres, en caracteres.
+const CORTO = 200, MEDIO = 2000, LARGO = 20000;
+
+function animal(v: unknown, r: string): Animal {
+  const o = objeto(v, r);
+  return {
+    id: id(o.id, r + ".id"),
+    creado: numero(o.creado, r + ".creado"),
+    portadaId: o.portadaId === null ? null : id(o.portadaId, r + ".portadaId"),
+    arete: texto(o.arete, r + ".arete", CORTO),
+    nombre: texto(o.nombre, r + ".nombre", CORTO),
+    areteOficial: texto(o.areteOficial, r + ".areteOficial", CORTO),
+    sexo: opcion(o.sexo, r + ".sexo", ["H", "M"] as const),
+    raza: texto(o.raza, r + ".raza", CORTO),
+    nacimiento: fecha(o.nacimiento, r + ".nacimiento", true),
+    madre: texto(o.madre, r + ".madre", CORTO),
+    padre: texto(o.padre, r + ".padre", CORTO),
+    potrero: texto(o.potrero, r + ".potrero", CORTO),
+    estado: opcion(o.estado, r + ".estado", ["finca", "vendido", "muerto"] as const),
+    estadoFecha: fecha(o.estadoFecha, r + ".estadoFecha", true),
+    estadoNota: texto(o.estadoNota, r + ".estadoNota", MEDIO),
+    notas: texto(o.notas, r + ".notas", LARGO),
+  };
+}
+function evento(v: unknown, r: string): Evento {
+  const o = objeto(v, r);
+  return {
+    id: id(o.id, r + ".id"),
+    animalId: id(o.animalId, r + ".animalId"),
+    tipo: opcion(o.tipo, r + ".tipo", TIPOS),
+    fecha: fecha(o.fecha, r + ".fecha"),
+    detalle: texto(o.detalle, r + ".detalle", LARGO),
+    peso: texto(o.peso, r + ".peso", 20),
+    potrero: texto(o.potrero, r + ".potrero", CORTO),
+    creado: numero(o.creado, r + ".creado"),
+  };
+}
+function recordatorio(v: unknown, r: string): Recordatorio {
+  const o = objeto(v, r);
+  return {
+    id: id(o.id, r + ".id"),
+    animalId: id(o.animalId, r + ".animalId"),
+    fecha: fecha(o.fecha, r + ".fecha"),
+    texto: texto(o.texto, r + ".texto", MEDIO),
+    hecho: typeof o.hecho === "boolean" ? o.hecho : fallo(r + ".hecho", "no es verdadero/falso"),
+    // hechoFecha falta en los recordatorios creados desde un registro: se conserva así.
+    ...("hechoFecha" in o ? { hechoFecha: o.hechoFecha === null ? null : fecha(o.hechoFecha, r + ".hechoFecha") } : {}),
+    creado: numero(o.creado, r + ".creado"),
+  };
+}
+function foto(v: unknown, r: string): FotoRespaldo {
+  const o = objeto(v, r);
+  return {
+    id: id(o.id, r + ".id"),
+    animalId: id(o.animalId, r + ".animalId"),
+    fecha: fecha(o.fecha, r + ".fecha"),
+    // Igual que antes: nota y creado podían faltar.
+    nota: o.nota === undefined ? "" : texto(o.nota, r + ".nota", MEDIO),
+    creado: o.creado === undefined ? Date.now() : numero(o.creado, r + ".creado"),
+    data: typeof o.data === "string" && DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL"),
+  };
+}
+/** Valida cada fila con `fn` y rechaza ids repetidos dentro de la misma tabla. */
+function filas<T extends { id: string }>(v: unknown, nombre: string, fn: (x: unknown, r: string) => T): T[] {
+  const vistos = new Set<string>();
+  return lista(v, nombre).map((x, i) => {
+    const fila = fn(x, nombre + "[" + i + "]");
+    if (vistos.has(fila.id)) fallo(nombre + "[" + i + "].id", "id repetido");
+    vistos.add(fila.id);
+    return fila;
+  });
+}
+
+/** Revisa un respaldo ya leído con JSON.parse. Devuelve una copia limpia o lanza RespaldoInvalido. */
+export function validarRespaldo(v: unknown): RespaldoV1 {
+  const o = objeto(v, "respaldo");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  if (o.version !== 1) fallo("version", "versión no soportada");
+  return {
+    app: "mi-ganado",
+    version: 1,
+    fecha: o.fecha === undefined ? "" : texto(o.fecha, "fecha", 40),
+    animals: filas(o.animals, "animals", animal),
+    // events y reminders podían faltar en respaldos viejos: igual que antes, cuentan como vacíos.
+    events: o.events === undefined ? [] : filas(o.events, "events", evento),
+    reminders: o.reminders === undefined ? [] : filas(o.reminders, "reminders", recordatorio),
+    photos: filas(o.photos, "photos", foto),
+  };
+}
