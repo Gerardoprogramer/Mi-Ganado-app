@@ -1,5 +1,5 @@
-import type { RespaldoV1 } from "../model/types";
-import { put, clear } from "../db/idb";
+import type { Animal, Evento, Foto, FotoCompleta, Recordatorio, RespaldoV1 } from "../model/types";
+import { enTransaccion } from "../db/idb";
 import { fmt } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { drawBlob } from "../photos/process";
@@ -7,6 +7,8 @@ import { loadAll, requestRender } from "../state";
 import { sheet, closeSheet, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { ArchivoDemasiadoGrande, MAX_ARCHIVO, RespaldoInvalido, validarRespaldo } from "./validar";
+
+const TABLAS_RESPALDO=["animals","photos","full","events","reminders"] as const;
 
 /** data URL ("data:image/jpeg;base64,...") a Blob. */
 function d2b(u:string){const [h,b]=u.split(","),m=/data:([^;]+)/.exec(h)![1],bin=atob(b),n=bin.length,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m})}
@@ -24,17 +26,32 @@ export async function leerArchivoRespaldo(file:Pick<Blob,"size"|"text">):Promise
   if(file.size>MAX_ARCHIVO)throw new ArchivoDemasiadoGrande("archivo de "+file.size+" bytes");
   return leerRespaldo(await file.text());
 }
+/** Filas listas para guardar, ya decodificadas y con miniatura. */
+export interface FilasRespaldo{animals:Animal[];events:Evento[];reminders:Recordatorio[];photos:Foto[];full:FotoCompleta[]}
+/** Decodifica las fotos y genera las miniaturas en memoria, sin tocar la base. Lanza si alguna foto falla. */
+export async function prepararRespaldo(data:RespaldoV1,miniatura:(full:Blob)=>Promise<Blob>=hacerMiniatura):Promise<FilasRespaldo>{
+  const photos:Foto[]=[],full:FotoCompleta[]=[];
+  for(const p of data.photos){const blob=d2b(p.data),thumb=await miniatura(blob);
+    photos.push({id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota||"",thumb,creado:p.creado||Date.now()});full.push({id:p.id,blob})}
+  return{animals:data.animals,events:data.events,reminders:data.reminders,photos,full};
+}
 /**
- * Escribe un respaldo en la base. modo "rep" vacía antes las tablas (menos meta);
- * "mez" combina: put por id, así que un id repetido se sobrescribe.
+ * Guarda las filas en una sola transacción: si algo falla (incluido quedarse sin espacio), no cambia nada.
+ * modo "rep" vacía antes las tablas (menos meta); "mez" combina: put por id, así que un id repetido se sobrescribe.
  */
+export function escribirRespaldo(f:FilasRespaldo,modo:string){
+  return enTransaccion([...TABLAS_RESPALDO],w=>{
+    if(modo==="rep")for(const n of TABLAS_RESPALDO)w.clear(n);
+    for(const a of f.animals)w.put("animals",a);
+    for(const e of f.events)w.put("events",e);
+    for(const r of f.reminders)w.put("reminders",r);
+    for(const p of f.photos)w.put("photos",p);
+    for(const x of f.full)w.put("full",x);
+  });
+}
+/** Restaura un respaldo ya validado: primero lo prepara todo en memoria y después lo escribe de una vez. */
 export async function aplicarRespaldo(data:RespaldoV1,modo:string,miniatura:(full:Blob)=>Promise<Blob>=hacerMiniatura){
-  if(modo==="rep")for(const n of["animals","photos","full","events","reminders"] as const)await clear(n);
-  for(const a of data.animals)await put("animals",a);
-  for(const e of data.events||[])await put("events",e);
-  for(const r of data.reminders||[])await put("reminders",r);
-  for(const p of data.photos||[]){const full=d2b(p.data),thumb=await miniatura(full);
-    await put("photos",{id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota||"",thumb,creado:p.creado||Date.now()});await put("full",{id:p.id,blob:full})}
+  await escribirRespaldo(await prepararRespaldo(data,miniatura),modo);
 }
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:RespaldoV1){
@@ -53,7 +70,7 @@ export async function restaurar(file:File){
   try{
     await aplicarRespaldo(data,modo);
     await loadAll();toast("Respaldo restaurado");requestRender(true);
-  }catch(e){toast("No se pudo restaurar el respaldo")}
+  }catch(e){console.warn("Restauración fallida:",e);toast("No se pudo restaurar el respaldo. No se cambió nada.")}
 }
 export function initRestoreInput(){
   $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)restaurar(f)});
