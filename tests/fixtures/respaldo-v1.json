@@ -1,0 +1,176 @@
+{
+ "app": "mi-ganado",
+ "version": 1,
+ "fecha": "2026-12-14T12:00:00.000Z",
+ "animals": [
+  {
+   "id": "a1",
+   "creado": 1765000000000,
+   "portadaId": "p2",
+   "arete": "1234",
+   "nombre": "Lucera",
+   "areteOficial": "CR-000111",
+   "sexo": "H",
+   "raza": "Brahman",
+   "nacimiento": "2024-03-15",
+   "madre": "0987",
+   "padre": "Toro Rey",
+   "potrero": "Potrero norte",
+   "estado": "finca",
+   "estadoFecha": "",
+   "estadoNota": "",
+   "notas": "Mansa.\nBuena leche & <ojo>"
+  },
+  {
+   "id": "a2",
+   "creado": 1765000001000,
+   "portadaId": null,
+   "arete": "55",
+   "nombre": "",
+   "areteOficial": "",
+   "sexo": "M",
+   "raza": "Cruzado / criollo",
+   "nacimiento": "",
+   "madre": "",
+   "padre": "",
+   "potrero": "Potrero sur",
+   "estado": "vendido",
+   "estadoFecha": "2026-10-01",
+   "estadoNota": "Subasta Upala, ₡450 000",
+   "notas": ""
+  },
+  {
+   "id": "a3",
+   "creado": 1765000002000,
+   "portadaId": null,
+   "arete": "",
+   "nombre": "Pinta",
+   "areteOficial": "",
+   "sexo": "H",
+   "raza": "Jersey",
+   "nacimiento": "2025-11-20",
+   "madre": "1234",
+   "padre": "",
+   "potrero": "",
+   "estado": "muerto",
+   "estadoFecha": "2026-06-02",
+   "estadoNota": "Mordedura de culebra",
+   "notas": ""
+  }
+ ],
+ "events": [
+  {
+   "id": "e1",
+   "animalId": "a1",
+   "tipo": "Vacuna",
+   "fecha": "2026-09-01",
+   "detalle": "Aftosa, 2 ml",
+   "peso": "",
+   "potrero": "",
+   "creado": 1765000020000
+  },
+  {
+   "id": "e2",
+   "animalId": "a1",
+   "tipo": "Peso",
+   "fecha": "2026-10-01",
+   "detalle": "",
+   "peso": "312.5",
+   "potrero": "",
+   "creado": 1765000021000
+  },
+  {
+   "id": "e3",
+   "animalId": "a1",
+   "tipo": "Cambio de potrero",
+   "fecha": "2026-11-01",
+   "detalle": "Pasto bueno",
+   "peso": "",
+   "potrero": "Potrero norte",
+   "creado": 1765000022000
+  },
+  {
+   "id": "e4",
+   "animalId": "a2",
+   "tipo": "Desparasitación",
+   "fecha": "2026-08-10",
+   "detalle": "Ivermectina",
+   "peso": "",
+   "potrero": "",
+   "creado": 1765000023000
+  },
+  {
+   "id": "e5",
+   "animalId": "a3",
+   "tipo": "Nota",
+   "fecha": "2026-05-30",
+   "detalle": "Cojea pata trasera",
+   "peso": "",
+   "potrero": "",
+   "creado": 1765000024000
+  }
+ ],
+ "reminders": [
+  {
+   "id": "r1",
+   "animalId": "a1",
+   "fecha": "2026-12-20",
+   "texto": "Vacuna contra aftosa",
+   "hecho": false,
+   "hechoFecha": null,
+   "creado": 1765000030000
+  },
+  {
+   "id": "r2",
+   "animalId": "a1",
+   "fecha": "2026-11-01",
+   "texto": "Desparasitar",
+   "hecho": true,
+   "hechoFecha": "2026-11-02",
+   "creado": 1765000031000
+  },
+  {
+   "id": "r3",
+   "animalId": "a1",
+   "fecha": "2026-10-31",
+   "texto": "Vacuna: Aftosa, 2 ml (repetir)",
+   "hecho": false,
+   "creado": 1765000032000
+  },
+  {
+   "id": "r4",
+   "animalId": "a2",
+   "fecha": "2026-12-01",
+   "texto": "Revisar casco",
+   "hecho": false,
+   "hechoFecha": null,
+   "creado": 1765000033000
+  }
+ ],
+ "photos": [
+  {
+   "id": "p1",
+   "animalId": "a1",
+   "fecha": "2025-01-10",
+   "nota": "Recién comprada",
+   "creado": 1765000010000,
+   "data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAA8AFADASIAAhEBAxEB/8QAGQABAQADAQAAAAAAAAAAAAAAAAcEBQYI/8QALRAAAQEDCAsBAQAAAAAAAAAAABEDBQYBAgQHEhMUFRYXRVRWhJOUw9HSUpH/xAAbAQABBQEBAAAAAAAAAAAAAAAAAQMEBQYCB//EACURAAICAAMIAwAAAAAAAAAAAAABAgMEEbEFEyEyNFFSgRIUkf/aAAwDAQACEQMRAD8A5AAFQehgGZQHQ8nreZc76XTbpLeHYzmllVRUklRUl/hmaIRLw89ezaehcmzh2QTybRpwbjRCJeHnr2bT0NEIl4eevZtPQvxfYTe1+S/TTg3GiES8PPXs2now6e6Hk6rvMXfS6FerYxDGcztIioskiosn9EyaFVkG8k0YYAEOwAAAsFQu3+X8hYCP1C7f5fyFgLGnkRjdp9VP1ogAB4rgR+vrYHMeMsBH6+tgcx4xm7kZY7M6qHvRkfABXGyAAACwVC7f5fyFgPPdWccO2DMzzFhS2uLurGHmzZyWbaqs6T9SHea8Ya3F69Jn9k6qyKgk2ZbH4S6zESlCLa4aIpAJvrxhrcXr0mf2NeMNbi9ekz+x3ew7kL6GI8GUgj9fWwOY8ZuNeMNbi9ekz+zg6zI4dsZ5ZlzClssJe28RNmzVtWERJ0v5lGrbIuDSZNwGEurxEZTi0uOjODABBNSAAAAAAAAAAAAAAAAB/9k="
+  },
+  {
+   "id": "p2",
+   "animalId": "a1",
+   "fecha": "2026-11-30",
+   "nota": "",
+   "creado": 1765000011000,
+   "data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAA8AFADASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAcGBAX/xAAuEAABAAYFDAMAAAAAAAAAAAAAAQIEBRESAwYHExQWFzFFVFWDk5TD0dIhUpH/xAAYAQEBAQEBAAAAAAAAAAAAAAAABAYCBf/EACURAAIBAgQHAQEAAAAAAAAAAAABAgMEESGBsQUUMzRRUuESE//aAAwDAQACEQMRAD8A5wAZIwwB1Mbsb3jPgmJoaruE9zRLLyx0Rgj40J/Dpyafu5Xj0q/g7UJPNI7UJNYpHmA9PJp+7lePSr+Bk0/dyvHpV/A/EvA/nPwzzAenk0/dyvHpV/BzNjsb3dJjWJoZbyMl9RLKTQ0wij50o/Q4SWbQcJJYtHKADg4AAAKbY9rjg9wphM7HtccHuFMNFZdCOu5q+H9vHXdgAFZcCZ2w6n43bKYTO2HU/G7ZJe9CWm5DxDt5abomQAM6ZQAAAptj2uOD3CmEWqFW1gqtj8bRNFJibuS5VVTCWaMYpR9kGwztOLZHjy1Pc9y1r04UlGTz+mjsrmlToRjKWDz3NyDDZ2nFsjx5anuM7Ti2R48tT3Keao+xXzlD2RuSZ2w6n43bPTztOLZHjy1Pcx9fa2sFacBgqJoo8NeT3yqqIzSwhBKfqkmuq9OdJxi8/pJe3NKpQlGMsXluY8AHhmcAAAAAAAAAAAAAAAP/2Q=="
+  },
+  {
+   "id": "p3",
+   "animalId": "a2",
+   "fecha": "2026-05-05",
+   "nota": "",
+   "creado": 1765000012000,
+   "data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAA8AFADASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAcFBAj/xAAvEAABAAQKCgMAAAAAAAAAAAAAAQMFEQIEBggSExQVRoQHFhdUVpOUw9LTUpGh/8QAGwEBAAIDAQEAAAAAAAAAAAAAAAIEAQMGBQf/xAAkEQACAQMCBgMAAAAAAAAAAAAAAQIDBBEFsRIhMjRSgRMUkf/aAAwDAQACEQMRAD8Am4APoZUAO5nMVqtisuxmRyPVTqyzKIS2g97n0UJc9yfpJ26lSp4abHQrfEg6kE8NoYMQG3qVKnhpsdCt8RqVKnhpsdCt8THy0/JfowzEBt6lSp4abHQrfE4mixWqx6u82ZHIjWvq7SohKqbnPdSQh7no+0GVUg3hNDBwgAmAAAC2zdcR5bulsInN1xHlu6Ww43U+6n62RYh0gAHnEwROcVhzM9othE5xWHMz2j0dM7qHvZkJ9JEgAdkVwAAC2zdcR5bulsPNWinSAypC3tecXji621NXZoEGE6hTe+lCR8kfpRNv8ltwbHJVew5a/tK1S4lKEW1y2RvhJJFRBLtv8ltwbHJVewbf5Lbg2OSq9hS+hceDJcSKiROcVhzM9o29v8ltwbHJVewnelbSAypdXTdkXjimxV1ZaYEGC+nQc6jCT8U/hdsLStTuIynFpc9mRnJNE7AB1JoAAAAAAAAAAAAAAAP/2Q=="
+  }
+ ]
+}
