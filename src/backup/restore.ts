@@ -3,8 +3,8 @@ import { enTransaccion } from "../db/idb";
 import { fmt } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
-import { loadAll, requestRender } from "../state";
-import { sheet, closeSheet, fondo } from "../ui/sheet";
+import { S, loadAll, requestRender } from "../state";
+import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { ArchivoDemasiadoGrande, MAX_ARCHIVO, RespaldoInvalido, validarRespaldo } from "./validar";
 
@@ -63,6 +63,14 @@ export function escribirRespaldo(f:FilasRespaldo,modo:string){
 export async function aplicarRespaldo(data:RespaldoV1,modo:string,procesar:ProcesarFoto=procesarFoto){
   await escribirRespaldo(await prepararRespaldo(data,procesar),modo);
 }
+/** Lo que ya hay en el celular, tabla por tabla (como `S`). */
+type Actual={[K in "animals"|"events"|"reminders"|"photos"]:{id:string}[]};
+/** Cuántas filas del archivo tienen un id que ya existe en el celular: al combinar, esas se sobrescriben. */
+export function contarReemplazos(data:RespaldoV1,actual:Actual){
+  let n=0;
+  for(const t of ["animals","events","reminders","photos"] as const){const ids=new Set(actual[t].map(x=>x.id));for(const x of data[t])if(ids.has(x.id))n++}
+  return n;
+}
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:RespaldoV1){
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
@@ -76,6 +84,8 @@ export async function restaurar(file:File){
     const s=sheet(hojaRestaurarHTML(data));
     const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});
   if(modo==="no")return;
+  if(modo==="mez"){const n=contarReemplazos(data,S);
+    if(n&&!await confirmBox((n===1?"Se va a reemplazar 1 registro":"Se van a reemplazar "+n+" registros")+" de este celular con los del archivo. ¿Combinar de todos modos?","Combinar"))return}
   toast("Restaurando… esto puede tardar");
   try{
     await aplicarRespaldo(data,modo);
