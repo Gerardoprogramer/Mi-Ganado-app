@@ -1,145 +1,27 @@
 import "./styles/base.css";
 import "./styles/app.css";
+import { $, esc } from "./lib/dom.js";
+import { norm, uid } from "./lib/text.js";
+import { ymd, today, parse, addDays, addMonths, fmt, daysDiff, edad } from "./lib/dates.js";
+import { SEXO, TIPOS, RAZAS } from "./model/constants.js";
+import { db, setDB, openDB, getAll, getOne, put, del, clear } from "./db/idb.js";
+import { S, ui, loadAll, onRender } from "./state.js";
+import { byId, photosOf, coverOf, nombreA, pendientes, urgentes } from "./model/queries.js";
+import { thumbURL } from "./photos/urls.js";
+import { drawBlob } from "./photos/process.js";
+import { guardarFoto, initPhotoInputs } from "./photos/intake.js";
+import { toast } from "./ui/toast.js";
+import { sheet, closeSheet, confirmBox } from "./ui/sheet.js";
+import { IC, ph_svg } from "./ui/icons.js";
 
-/* ===== utilidades ===== */
-const $=(s,el=document)=>el.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const pad=n=>String(n).padStart(2,"0");
-const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
-const today=()=>ymd(new Date());
-const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
-const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
-const addMonths=(s,n)=>{const d=parse(s);d.setMonth(d.getMonth()+n);return ymd(d)};
-const fmt=s=>s?parse(s).toLocaleDateString("es-CR",{day:"numeric",month:"short",year:"numeric"}):"";
-const daysDiff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
-function edad(nac,ref){
-  if(!nac)return"";const r=ref?parse(ref):new Date(),b=parse(nac);
-  let m=(r.getFullYear()-b.getFullYear())*12+(r.getMonth()-b.getMonth());
-  if(r.getDate()<b.getDate())m--;
-  if(m<0)return"";
-  if(m<1){const d=Math.max(0,Math.floor((r-b)/864e5));return d+(d===1?" día":" días")}
-  if(m<24)return m+(m===1?" mes":" meses");
-  const a=Math.floor(m/12),x=m%12;return a+" años"+(x?" y "+x+" m":"");
-}
-const SEXO={H:"Hembra",M:"Macho"};
-const TIPOS=["Vacuna","Inyección / medicina","Desparasitación","Cambio de potrero","Peso","Tratamiento","Servicio / monta","Parto","Nota"];
-const RAZAS=["Brahman","Holstein","Jersey","Pardo Suizo","Guernsey","Angus","Brangus","Simmental","Gyr","Girolando","Cruzado / criollo"];
+initPhotoInputs();
 
-/* ===== base de datos (IndexedDB) ===== */
-let db=null;
-const S={animals:[],photos:[],events:[],reminders:[],lastBackup:null};
-const ui={q:"",estado:"finca",potrero:"",scroll:0,draft:null,target:null,bk:null};
-function openDB(){return new Promise((res,rej)=>{
-  if(!window.indexedDB)return rej(new Error("sin indexedDB"));
-  const r=indexedDB.open("mi-ganado",1);
-  r.onupgradeneeded=()=>{const d=r.result;
-    d.createObjectStore("animals",{keyPath:"id"});
-    d.createObjectStore("photos",{keyPath:"id"}).createIndex("animalId","animalId");
-    d.createObjectStore("full",{keyPath:"id"});
-    d.createObjectStore("events",{keyPath:"id"}).createIndex("animalId","animalId");
-    d.createObjectStore("reminders",{keyPath:"id"}).createIndex("animalId","animalId");
-    d.createObjectStore("meta",{keyPath:"k"});};
-  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("bloqueada"));});}
-const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-const store=(n,m="readonly")=>db.transaction(n,m).objectStore(n);
-const getAll=n=>rq(store(n).getAll());
-const getOne=(n,k)=>rq(store(n).get(k));
-const put=(n,v)=>rq(store(n,"readwrite").put(v));
-const del=(n,k)=>rq(store(n,"readwrite").delete(k));
-const clear=n=>rq(store(n,"readwrite").clear());
-async function loadAll(){
-  S.animals=await getAll("animals");S.photos=await getAll("photos");
-  S.events=await getAll("events");S.reminders=await getAll("reminders");
-  const m=await getOne("meta","lastBackup");S.lastBackup=m?m.v:null;
-}
-const byId=id=>S.animals.find(a=>a.id===id);
-const photosOf=id=>S.photos.filter(p=>p.animalId===id).sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.creado-b.creado);
-const coverOf=a=>{const ph=photosOf(a.id);return ph.find(p=>p.id===a.portadaId)||ph[ph.length-1]||null};
-const urlCache=new Map();
-const thumbURL=p=>{if(!p||!p.thumb)return"";if(!urlCache.has(p.id))urlCache.set(p.id,URL.createObjectURL(p.thumb));return urlCache.get(p.id)};
-const ph_svg='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-
-/* ===== avisos y ventanas ===== */
-let toastT;
-function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2800)}
-const sheets=[];
-function sheet(html){
-  const o=document.createElement("div");o.className="overlay";
-  o.innerHTML='<div class="sheet">'+html+"</div>";
-  o.addEventListener("click",e=>{if(e.target===o)closeSheet(o)});
-  document.body.appendChild(o);sheets.push(o);return $(".sheet",o);
-}
-function closeSheet(o){o=o||sheets[sheets.length-1];if(!o)return;o.remove();const i=sheets.indexOf(o);if(i>=0)sheets.splice(i,1)}
-function confirmBox(msg,ok="Sí",danger=false){return new Promise(res=>{
-  const s=sheet('<h3>'+esc(msg)+'</h3><div class="btns"><button class="btn" data-x="n">Cancelar</button><button class="btn '+(danger?"danger":"primary")+'" data-x="y">'+esc(ok)+"</button></div>");
-  const o=s.parentNode;
-  s.addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;closeSheet(o);res(x.dataset.x==="y")});
-  o.addEventListener("click",e=>{if(e.target===o)res(false)});
-});}
-
-/* ===== fotos ===== */
-async function toBmp(file){
-  try{return await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){}
-  return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{res(i)};i.onerror=()=>rej(new Error("imagen"));i.src=u});
-}
-function drawBlob(src,max,q){
-  const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight,k=Math.min(1,max/Math.max(w0,h0));
-  const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
-  c.getContext("2d").drawImage(src,0,0,c.width,c.height);
-  return new Promise(r=>c.toBlob(r,"image/jpeg",q));
-}
-async function procesarFoto(file){const b=await toBmp(file);return{full:await drawBlob(b,1400,.78),thumb:await drawBlob(b,360,.7)}}
-async function guardarFoto(animalId,pf,fecha,nota){
-  const id=uid();
-  await put("photos",{id,animalId,fecha,nota:nota||"",thumb:pf.thumb,creado:Date.now()});
-  await put("full",{id,blob:pf.full});
-  return id;
-}
-async function recibirFotos(files,camara){
-  const t=ui.target;if(!t||!files.length)return;
-  toast("Guardando foto…");
-  try{
-    if(t.type==="draft"){
-      for(const f of files){ui.draft.photos.push({...(await procesarFoto(f)),fecha:today()})}
-      const box=$("#draftph");if(box)box.innerHTML=ui.draft.photos.map(p=>'<img alt="" src="'+URL.createObjectURL(p.thumb)+'">').join("");
-      toast(files.length>1?"Fotos agregadas":"Foto agregada");return;
-    }
-    const a=byId(t.id);if(!a)return;
-    for(const f of files){
-      const pf=await procesarFoto(f);
-      const fecha=camara||!f.lastModified?today():ymd(new Date(f.lastModified));
-      const id=await guardarFoto(a.id,pf,fecha);
-      if(!a.portadaId){a.portadaId=id;await put("animals",a)}
-    }
-    S.photos=await getAll("photos");toast("Foto guardada");render(true);
-  }catch(e){toast("No se pudo guardar la foto")}
-}
-$("#inCam").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";recibirFotos(f,true)});
-$("#inGal").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";recibirFotos(f,false)});
-
-/* ===== iconos ===== */
-const IC={
-  hato:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7c0 2 1 3 3 3M20 7c0 2-1 3-3 3"/><path d="M7 10c0-3 2-4 5-4s5 1 5 4v5c0 3-2 5-5 5s-5-2-5-5z"/><circle cx="10" cy="13" r=".8" fill="currentColor"/><circle cx="14" cy="13" r=".8" fill="currentColor"/></svg>',
-  pend:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>',
-  ajus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
-  foto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-  reg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 11h8M8 15h8"/></svg>',
-  rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>',
-  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'
-};
-
-/* ===== pendientes ===== */
-const pendientes=()=>S.reminders.filter(r=>!r.hecho&&byId(r.animalId)&&byId(r.animalId).estado==="finca").sort((a,b)=>a.fecha.localeCompare(b.fecha));
-const urgentes=()=>pendientes().filter(r=>r.fecha<=today()).length;
 function fechaTag(f){const d=daysDiff(f,today());
   if(d<0)return'<span class="late">Vencido hace '+(-d)+(d===-1?" día":" días")+"</span>";
   if(d===0)return'<span class="today">Hoy</span>';
   if(d===1)return"Mañana";return fmt(f)}
 
 /* ===== vistas ===== */
-const nombreA=a=>a.arete?"Arete "+a.arete:(a.nombre||"Sin identificar");
 function tabs(active){
   const n=urgentes();
   const t=$("#tabs");t.hidden=!active;if(!active)return;
@@ -450,8 +332,9 @@ window.addEventListener("hashchange",()=>{
 });
 
 /* ===== arranque ===== */
+onRender(render);
 (async()=>{
-  try{db=await openDB();await loadAll()}catch(e){db=null}
+  try{setDB(await openDB());await loadAll()}catch(e){setDB(null)}
   lastHash=location.hash.slice(1);render();
   try{if(db&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   try{if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
