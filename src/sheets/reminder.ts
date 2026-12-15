@@ -7,13 +7,17 @@ import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import type { Recordatorio } from "../model/types";
 
+/** HTML de la hoja de recordatorio. `editando` muestra Borrar en vez de Cancelar. */
+export function remSheetHTML(e:Pick<Recordatorio,"fecha"|"texto">,editando:boolean){
+  return'<h3>'+(editando?"Editar recordatorio":"Nuevo recordatorio")+'</h3><form autocomplete="off">'+
+  '<div class="fld"><label for="r-tx">¿Qué hay que hacer?</label><input id="r-tx" name="texto" value="'+esc(e.texto)+'" placeholder="Ej. Vacuna contra aftosa" required></div>'+
+  '<div class="fld"><label for="r-f">Fecha</label><input id="r-f" type="date" name="fecha" value="'+esc(e.fecha)+'" required><div class="quick"><button type="button" data-q="d:7">1 semana</button><button type="button" data-q="d:15">15 días</button><button type="button" data-q="m:1">1 mes</button><button type="button" data-q="m:3">3 meses</button><button type="button" data-q="m:6">6 meses</button></div></div>'+
+  '<div class="btns">'+(editando?'<button type="button" class="btn danger" data-x="del">Borrar</button>':'<button type="button" class="btn" data-x="cancel">Cancelar</button>')+'<button class="btn primary" type="submit">Guardar</button></div></form>';
+}
 /** Hoja para crear (sin `r`) o editar un recordatorio. */
 export function remSheet(animalId:string|null,r?:Recordatorio){
   const e=r||{fecha:addDays(today(),30),texto:""};
-  const s=sheet('<h3>'+(r?"Editar recordatorio":"Nuevo recordatorio")+'</h3><form autocomplete="off">'+
-  '<div class="fld"><label for="r-tx">¿Qué hay que hacer?</label><input id="r-tx" name="texto" value="'+esc(e.texto)+'" placeholder="Ej. Vacuna contra aftosa" required></div>'+
-  '<div class="fld"><label for="r-f">Fecha</label><input id="r-f" type="date" name="fecha" value="'+e.fecha+'" required><div class="quick"><button type="button" data-q="d:7">1 semana</button><button type="button" data-q="d:15">15 días</button><button type="button" data-q="m:1">1 mes</button><button type="button" data-q="m:3">3 meses</button><button type="button" data-q="m:6">6 meses</button></div></div>'+
-  '<div class="btns">'+(r?'<button type="button" class="btn danger" data-x="del">Borrar</button>':'<button type="button" class="btn" data-x="cancel">Cancelar</button>')+'<button class="btn primary" type="submit">Guardar</button></div></form>');
+  const s=sheet(remSheetHTML(e,!!r));
   const o=fondo(s),f=$<HTMLFormElement>("form",s);
   s.addEventListener("click",async x=>{
     const q=closestFrom(x,"[data-q]");if(q){const [k,n]=q.dataset.q!.split(":");$<HTMLInputElement>("#r-f",s).value=k==="d"?addDays(today(),+n):addMonths(today(),+n);return}

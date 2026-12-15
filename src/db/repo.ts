@@ -1,19 +1,22 @@
-import { del, clear, put } from "./idb";
+import { put, enTransaccion } from "./idb";
 import { S } from "../state";
 import { byId } from "../model/queries";
 
 const CAMBIO_POTRERO="Cambio de potrero";
 
-/** Borra un animal con sus fotos (miniatura y completa), registros y recordatorios. */
-export async function borrarAnimal(aid:string){
-  for(const p of S.photos.filter(p=>p.animalId===aid)){await del("photos",p.id);await del("full",p.id)}
-  for(const x of S.events.filter(x=>x.animalId===aid))await del("events",x.id);
-  for(const x of S.reminders.filter(x=>x.animalId===aid))await del("reminders",x.id);
-  await del("animals",aid);
+/** Borra un animal con sus fotos (miniatura y completa), registros y recordatorios, en una sola transacción. */
+export function borrarAnimal(aid:string){
+  const fotos=S.photos.filter(p=>p.animalId===aid),evs=S.events.filter(x=>x.animalId===aid),rems=S.reminders.filter(x=>x.animalId===aid);
+  return enTransaccion(["photos","full","events","reminders","animals"],w=>{
+    for(const p of fotos){w.del("photos",p.id);w.del("full",p.id)}
+    for(const x of evs)w.del("events",x.id);
+    for(const x of rems)w.del("reminders",x.id);
+    w.del("animals",aid);
+  });
 }
-/** Vacía todas las tablas, incluida `meta`. */
-export async function borrarTodo(){
-  for(const n of["animals","photos","full","events","reminders","meta"] as const)await clear(n);
+/** Vacía todas las tablas, incluida `meta`, en una sola transacción. */
+export function borrarTodo(){
+  return enTransaccion(["animals","photos","full","events","reminders","meta"],w=>{for(const n of["animals","photos","full","events","reminders","meta"] as const)w.clear(n)});
 }
 /** ¿El registro (antes o después de editarlo) es un cambio de potrero? */
 export const esCambioPotrero=(...tipos:(string|undefined)[])=>tipos.includes(CAMBIO_POTRERO);

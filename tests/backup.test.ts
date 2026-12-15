@@ -8,8 +8,8 @@ import { leerRespaldo, aplicarRespaldo } from "../src/backup/restore";
 import { baseNueva, filas } from "./helpers";
 import type { Animal, RespaldoV1 } from "../src/model/types";
 
-// En Node no hay canvas: la miniatura se reemplaza por un Blob fijo.
-const miniatura = async () => new Blob(["mini"], { type: "image/jpeg" });
+// En Node no hay canvas: la foto se deja igual (sin volver a codificar) y la miniatura es un Blob fijo.
+const miniatura = async (full: Blob) => ({ full, thumb: new Blob(["mini"], { type: "image/jpeg" }) });
 const sinFecha = ({ fecha: _, ...resto }: RespaldoV1) => resto;
 
 beforeEach(baseNueva);
