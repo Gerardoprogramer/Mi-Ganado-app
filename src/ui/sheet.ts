@@ -1,11 +1,14 @@
 import { $, esc, closestFrom } from "../lib/dom";
 
 const sheets:HTMLElement[]=[];
-/** Abre una hoja inferior con `html` y devuelve su elemento `.sheet`. El fondo es `s.parentNode`. */
-export function sheet(html:string){
+/**
+ * Abre una hoja inferior con `html` y devuelve su elemento `.sheet`. El fondo es `s.parentNode`.
+ * `fija`: tocar fuera no la cierra (para hojas de progreso que no se deben cortar).
+ */
+export function sheet(html:string,fija=false){
   const o=document.createElement("div");o.className="overlay";
   o.innerHTML='<div class="sheet">'+html+"</div>";
-  o.addEventListener("click",e=>{if(e.target===o)closeSheet(o)});
+  if(!fija)o.addEventListener("click",e=>{if(e.target===o)closeSheet(o)});
   document.body.appendChild(o);sheets.push(o);return $(".sheet",o);
 }
 export function closeSheet(o?:HTMLElement){o=o||sheets[sheets.length-1];if(!o)return;o.remove();const i=sheets.indexOf(o);if(i>=0)sheets.splice(i,1)}

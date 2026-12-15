@@ -68,14 +68,15 @@ async function baseV1ConHuerfanos() {
 beforeEach(() => { db?.close(); setDB(null); setFalloBase(null); globalThis.indexedDB = new IDBFactory(); });
 afterEach(() => { alCerrarPorVersion(() => {}); });
 
-test("las migraciones están numeradas: la versión actual es 2", () => {
-  expect(DB_VERSION).toBe(2);
+test("las migraciones están numeradas: la versión actual es 3", () => {
+  expect(DB_VERSION).toBe(3);
 });
 
-test("v1 con datos del fixture y huérfanos pasa a v2 sin perder nada", async () => {
+test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder nada", async () => {
   await baseV1ConHuerfanos();
   setDB(await openDB());
-  expect(db!.version).toBe(2);
+  expect(db!.version).toBe(DB_VERSION);
+  expect(await filas("etapa")).toEqual([]); // v3: tabla etapa, vacía
 
   // Todo lo del fixture sigue igual, fila por fila.
   expect(await filas("animals")).toEqual(data.animals);

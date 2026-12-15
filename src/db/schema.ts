@@ -38,7 +38,14 @@ const v2:Migracion=(_d,tx)=>{
   };
 };
 
-export const MIGRACIONES:readonly Migracion[]=[v1,v2];
+/**
+ * v3: tabla `etapa` para restaurar por partes. Las fotos del respaldo se revisan y guardan ahí en tandas;
+ * al final una sola transacción las pasa a las tablas reales. Si la app se cierra a mitad, al abrir
+ * se vacía y los datos de siempre quedan intactos (ver backup/restore.ts).
+ */
+const v3:Migracion=d=>{d.createObjectStore("etapa",{keyPath:"id"})};
+
+export const MIGRACIONES:readonly Migracion[]=[v1,v2,v3];
 export const DB_VERSION=MIGRACIONES.length;
 
 /** Corre, en orden, las migraciones que faltan desde `oldVersion` (0 en una instalación nueva). */

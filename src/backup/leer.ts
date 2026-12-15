@@ -1,0 +1,101 @@
+// Lectura de un archivo de respaldo: ZIP (v2, el que crea la app) o JSON (v1, respaldos de antes).
+// Todo se revisa antes de tocar la base. Las fotos del ZIP se leen de a una al restaurar,
+// sin cargar el archivo entero en memoria.
+import type { Animal, Evento, FotoMeta, Recordatorio, RespaldoV1 } from "../model/types";
+import { abrirZip, ZipInvalido } from "./zip";
+import { ArchivoDemasiadoGrande, ID, MAX_ARCHIVO, MAX_DATOS, MAX_FILAS, MAX_FOTO_BYTES, RespaldoInvalido, validarDatosV2, validarRespaldo } from "./validar";
+
+/** El archivo no es ni un ZIP ni un JSON de Mi Ganado. */
+export class NoEsRespaldo extends RespaldoInvalido { override name = "NoEsRespaldo"; }
+
+/** Un respaldo ya revisado, de cualquier versión: los datos en memoria y las fotos que se leen de a una. */
+export interface Respaldo {
+  version: 1 | 2;
+  fecha: string;
+  animals: Animal[];
+  events: Evento[];
+  reminders: Recordatorio[];
+  photos: FotoMeta[];
+  /** Bytes de todas las fotos (para revisar el espacio antes de empezar). */
+  bytesFotos: number;
+  /** Foto completa ya revisada: JPEG por sus bytes y con tipo image/jpeg. Lanza si está dañada. */
+  leerFoto(id: string): Promise<Blob>;
+}
+
+/** data URL ("data:image/jpeg;base64,...") a bytes. */
+function d2b(u: string) { const b = u.slice(u.indexOf(",") + 1), bin = atob(b), n = bin.length, a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = bin.charCodeAt(i); return a; }
+/** ¿Empieza como un JPEG (FF D8 FF)? */
+export const esJPEG = (a: Uint8Array) => a.length > 3 && a[0] === 0xff && a[1] === 0xd8 && a[2] === 0xff;
+/** Bytes a Blob JPEG. Rechaza lo que no sea JPEG y fuerza el tipo: así un blob: nunca se abre como HTML. */
+const jpeg = (a: Uint8Array) => { if (!esJPEG(a)) throw new RespaldoInvalido("la foto no es un JPEG"); return new Blob([new Uint8Array(a)], { type: "image/jpeg" }); };
+/** Foto de un respaldo v1 (data URL) a Blob JPEG. */
+export const fotoDeRespaldo = (u: string) => jpeg(d2b(u));
+
+/** Lee el texto de un respaldo v1 (JSON). Lanza si no es JSON o no pasa `validarRespaldo`. */
+export function leerRespaldo(text: string): RespaldoV1 {
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { throw new RespaldoInvalido("el archivo no es JSON"); }
+  if (typeof data !== "object" || data === null || (data as { app?: unknown }).app !== "mi-ganado") throw new NoEsRespaldo("app: no es un respaldo de Mi Ganado");
+  return validarRespaldo(data);
+}
+
+/** Respaldo v1 ya validado, con la misma forma que uno v2. */
+export function desdeV1(d: RespaldoV1): Respaldo {
+  const datos = new Map(d.photos.map(p => [p.id, p.data]));
+  return {
+    version: 1, fecha: d.fecha, animals: d.animals, events: d.events, reminders: d.reminders,
+    photos: d.photos.map(({ data: _, ...meta }) => meta),
+    bytesFotos: d.photos.reduce((n, p) => n + Math.ceil(p.data.length * 0.75), 0),
+    leerFoto: async id => fotoDeRespaldo(datos.get(id) ?? ""),
+  };
+}
+
+const FOTO = /^fotos\/([A-Za-z0-9_-]{1,64})\.jpg$/;
+const DATOS = "datos.json";
+
+/** Respaldo v2: ZIP con datos.json y una foto por archivo en fotos/<id>.jpg. */
+async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
+  let entradas;
+  try {
+    entradas = await abrirZip(file, {
+      nombreValido: n => n === DATOS || FOTO.test(n),
+      maxEntradas: MAX_FILAS + 1,
+      maxTam: n => n === DATOS ? MAX_DATOS : MAX_FOTO_BYTES,
+    });
+  } catch (e) { throw e instanceof ZipInvalido ? new RespaldoInvalido("zip: " + e.message) : e; }
+  const datos = entradas.find(e => e.nombre === DATOS);
+  if (!datos) throw new NoEsRespaldo("zip: no tiene datos.json");
+  let texto: string;
+  try { texto = new TextDecoder("utf-8", { fatal: true }).decode(await datos.leer()); }
+  catch (e) { throw e instanceof ZipInvalido ? new RespaldoInvalido("zip: " + e.message) : new RespaldoInvalido("datos.json no es texto UTF-8"); }
+  let json: unknown;
+  try { json = JSON.parse(texto); } catch { throw new RespaldoInvalido("datos.json no es JSON"); }
+  const d = validarDatosV2(json);
+  // Cada foto de datos.json tiene exactamente su archivo, y no sobra ninguno.
+  const fotos = new Map(entradas.filter(e => e.nombre !== DATOS).map(e => [FOTO.exec(e.nombre)![1], e]));
+  for (const p of d.photos) if (!fotos.has(p.id)) throw new RespaldoInvalido("falta el archivo de la foto " + p.id);
+  if (fotos.size !== d.photos.length) throw new RespaldoInvalido("hay fotos en el ZIP que no están en datos.json");
+  return {
+    version: 2, fecha: d.fecha, animals: d.animals, events: d.events, reminders: d.reminders, photos: d.photos,
+    bytesFotos: d.photos.reduce((n, p) => n + fotos.get(p.id)!.tam, 0),
+    leerFoto: async id => {
+      const e = ID.test(id) ? fotos.get(id) : undefined;
+      if (!e) throw new RespaldoInvalido("foto desconocida");
+      try { return jpeg(await e.leer()); } catch (x) { throw x instanceof ZipInvalido ? new RespaldoInvalido("zip: " + x.message) : x; }
+    },
+  };
+}
+
+/**
+ * Lee y revisa un archivo elegido por el usuario. Mira los primeros bytes (no el nombre):
+ * "PK\x03\x04" es ZIP, "{" es JSON. Cualquier otra cosa no es un respaldo.
+ */
+export async function leerArchivoRespaldo(file: Pick<Blob, "size" | "slice" | "text">): Promise<Respaldo> {
+  const cabeza = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  if (cabeza[0] === 0x50 && cabeza[1] === 0x4b && cabeza[2] === 0x03 && cabeza[3] === 0x04) return leerZip(file);
+  let i = cabeza[0] === 0xef && cabeza[1] === 0xbb && cabeza[2] === 0xbf ? 3 : 0;
+  while (i < cabeza.length && (cabeza[i] === 0x20 || cabeza[i] === 0x09 || cabeza[i] === 0x0a || cabeza[i] === 0x0d)) i++;
+  if (cabeza[i] !== 0x7b) throw new NoEsRespaldo("no es ZIP ni JSON");
+  if (file.size > MAX_ARCHIVO) throw new ArchivoDemasiadoGrande("archivo de " + file.size + " bytes");
+  return desdeV1(leerRespaldo(await file.text()));
+}

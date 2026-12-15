@@ -8,7 +8,7 @@
 - Los datos viven en **IndexedDB** del navegador, incluidas las fotos (como `Blob` JPEG).
 - Funciona **sin internet** gracias a un service worker (Workbox) que guarda la app en caché.
 - Se publica en **https://ganado.gerardomartinez.dev** (Netlify, desde GitHub). IndexedDB depende del origen: cambiar el dominio deja la app vacía para los usuarios (sus datos quedan en el dominio viejo).
-- La única forma de sacar o mover los datos es el **respaldo**: un archivo `.json` que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular.
+- La única forma de sacar o mover los datos es el **respaldo**: un archivo `.zip` (`mi-ganado-respaldo-AAAA-MM-DD.zip`) que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular. Los respaldos `.json` de antes se siguen restaurando.
 
 Funciones principales:
 
@@ -37,12 +37,12 @@ src/
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería)
-  backup/               export (armar respaldo), restore (leerRespaldo, aplicarRespaldo y la hoja de restaurar)
+  backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
   ui/                   toast, sheet (hojas inferiores y confirmBox), lightbox (visor de fotos), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
-tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json; checklist-manual.md
+tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md
 vite.config.ts          Vite, vite-plugin-pwa (manifiesto + sw.js) y Vitest
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 ```
@@ -55,7 +55,7 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 
 ## Modelo de datos
 
-Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 2**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
+Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 3**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
 
 ### `animals` (keyPath `id`)
 
@@ -125,6 +125,16 @@ Se exige al menos `arete`, `nombre` o `areteOficial`. Si el arete ya existe en o
 
 En Pendientes solo salen recordatorios no hechos de animales **en finca**.
 
+### `etapa` (keyPath `id`) — restauración en curso
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | string | Id de la foto. |
+| `foto` | Foto | Fila lista para `photos` (con miniatura). |
+| `full` | Blob | Foto completa ya recodificada. |
+
+Solo tiene filas mientras se restaura. Se vacía al abrir la app, antes y después de restaurar.
+
 ### `meta` (keyPath `k`)
 
 | `k` | `v` |
@@ -135,28 +145,47 @@ En Pendientes solo salen recordatorios no hechos de animales **en finca**.
 ### Versiones y migraciones
 
 - `MIGRACIONES` en `src/db/schema.ts`: la posición `i` lleva de la versión `i` a la `i+1`; `DB_VERSION` es cuántas hay. Nunca cambiar una publicada; agregar al final. Una migración no borra datos del usuario.
-- v1: tablas originales. v2: sin cambio de tablas; las fotos sin `full` reciben su miniatura como `full`.
+- v1: tablas originales. v2: sin cambio de tablas; las fotos sin `full` reciben su miniatura como `full`. v3: tabla `etapa`.
 - `tests/migracion.test.ts` congela el esquema v1, lo llena con el fixture y huérfanos, y comprueba que migra sin perder nada y que una instalación nueva llega al mismo esquema.
 - Si otra pestaña o ventana con una versión vieja tiene la base abierta, la actualización espera (aviso «Actualizando Mi Ganado»). Una conexión abierta recibe `versionchange`, se cierra y muestra «Hay una versión nueva».
 - Datos sueltos (huérfanos: fotos, registros o recordatorios de un animal que no existe, o `full` sin foto): se cuentan en Respaldo y solo se borran con el botón «Limpiar datos sueltos».
 
 ### Formato del archivo de respaldo
 
-```json
-{
-  "app": "mi-ganado",
-  "version": 1,
-  "fecha": "<ISO>",
-  "animals": [...],
-  "events": [...],
-  "reminders": [...],
-  "photos": [{ "id", "animalId", "fecha", "nota", "creado", "data": "data:image/jpeg;base64,..." }]
-}
+**v2 (actual): ZIP sin compresión ("store")**, `mi-ganado-respaldo-AAAA-MM-DD.zip`:
+
+```
+datos.json        { "app": "mi-ganado", "version": 2, "fecha": "<ISO>", "animals": [...], "events": [...],
+                    "reminders": [...], "photos": [{ "id", "animalId", "fecha", "nota", "creado" }] }
+fotos/<id>.jpg    la foto completa de cada foto de datos.json (si falta, la miniatura)
 ```
 
-- Solo incluye la foto completa (`full`) en base64. La miniatura se regenera al restaurar.
-- No incluye `meta`.
+- Lo escribe y lo lee `src/backup/zip.ts`, sin dependencias. Fecha y hora de las entradas en UTC.
+- El lector es estricto:
+  - solo acepta los nombres `datos.json` y `fotos/<id>.jpg`, sin `..` y sin repetidos;
+  - sin compresión, cifrado, campos extra ni comentario;
+  - las entradas van seguidas, sin huecos;
+  - revisa el CRC y que el tamaño declarado sea el real;
+  - topes: 20001 entradas, 64 MB para `datos.json` y 15 MB por foto.
+- Cada foto de `datos.json` tiene exactamente su archivo, y no sobra ninguno. Se revisa que sea JPEG y se recodifica al restaurar.
+- Al elegir un archivo se miran los primeros bytes, no el nombre: `PK` es ZIP y `{` es JSON v1. Cualquier otra cosa da el mensaje «no es un respaldo de Mi Ganado».
+
+**v1 (respaldos de antes): JSON**, que se sigue restaurando:
+
+```json
+{ "app": "mi-ganado", "version": 1, "fecha": "<ISO>", "animals": [...], "events": [...], "reminders": [...],
+  "photos": [{ "id", "animalId", "fecha", "nota", "creado", "data": "data:image/jpeg;base64,..." }] }
+```
+
+En los dos formatos:
+
+- Va solo la foto completa. La miniatura se regenera al restaurar.
+- No incluyen `meta`.
 - Restaurar ofrece **Reemplazar todo** (vacía las tablas antes) o **Combinar** (`put` por `id`: si el `id` ya existe, lo sobrescribe).
+- Antes de reemplazar, si hay datos y el último respaldo no es de hoy, pregunta «¿Guardar primero un respaldo?».
+- Restaurar va por etapas:
+  1. Cada foto se revisa, se recodifica y se guarda en `etapa`, en tandas de 8.
+  2. Al final, una sola transacción pasa todo a las tablas reales. Si algo falla, no cambia nada.
 
 ## Reglas del proyecto
 
@@ -165,7 +194,7 @@ En Pendientes solo salen recordatorios no hechos de animales **en finca**.
 3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Los archivos nuevos entran solos al precache si coinciden con `globPatterns` en `vite.config.ts` (js, css, html, png); otro tipo de archivo hay que agregarlo ahí.
 4. **Prioridad al iPhone.** Probar primero en Safari de iOS y en modo "pantalla de inicio" (standalone). Respetar `env(safe-area-inset-*)`, botones de al menos ~44 px, `font-size` ≥ 16 px en campos (evita el zoom de iOS), `<input type="date">` nativo. Recordar que en iOS los datos de Safari y de la app instalada están **separados**.
 5. **El usuario es un ganadero sin conocimientos técnicos.** Pantallas simples, botones grandes, uso con una mano, confirmación antes de borrar, mensajes claros cuando algo falla. Nunca perder datos sin aviso.
-6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir `DB_VERSION` en `src/db/schema.ts` y agregar la migración en `upgrade()` sin borrar lo que ya hay. Los respaldos viejos (`version: 1`) deben poder restaurarse. `tests/backup.test.ts` compara byte a byte contra `tests/fixtures/respaldo-v1.json`: si esa prueba falla, se rompió el formato.
+6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir `DB_VERSION` en `src/db/schema.ts` y agregar la migración en `upgrade()` sin borrar lo que ya hay. Los respaldos viejos (JSON `version: 1`) deben poder restaurarse siempre. `tests/backup.test.ts` restaura `tests/fixtures/respaldo-v1.json` y compara byte a byte el respaldo nuevo contra `tests/fixtures/respaldo-v2.zip`: si esa prueba falla, cambió el formato.
 7. **Seguridad básica.** Todo texto del usuario que se meta en HTML pasa por `esc()`.
 
 ## Cómo correr y probar
@@ -185,7 +214,7 @@ Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
 
 Pruebas en computadora:
 
-- Restaurar `tests/fixtures/respaldo-v1.json` para tener datos de ejemplo.
+- Restaurar `tests/fixtures/respaldo-v2.zip` (o el `respaldo-v1.json`) para tener datos de ejemplo.
 - Seguir `tests/checklist-manual.md`.
 - Chrome o Edge con DevTools en modo dispositivo (iPhone). **Application → IndexedDB → mi-ganado** para ver los datos; **Application → Service Workers** con "Offline" para probar sin internet (usar `npm run preview`, no `dev`).
 - Probar modo oscuro (`prefers-color-scheme: dark`).
@@ -198,6 +227,6 @@ Pruebas en iPhone:
 ## Detalles a tener en cuenta
 
 - `animal.potrero` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
-- El respaldo arma todo el JSON (fotos en base64) en memoria. Con muchas fotos puede pesar bastante en el iPhone.
+- El respaldo ZIP no copia las fotos a memoria: las lee de a una para el CRC y el archivo final las referencia. Con 3000 fotos (665 MB) se arma en unos 8 s en Chrome de escritorio.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.

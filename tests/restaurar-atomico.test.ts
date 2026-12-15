@@ -1,10 +1,10 @@
 // A-3: "Reemplazar todo" vaciaba las tablas y después escribía fila por fila. Si algo fallaba
 // a medias (foto corrupta, espacio lleno), el usuario se quedaba sin sus datos.
-// Ahora todo se prepara en memoria y se escribe en una sola transacción.
+// Ahora las fotos se preparan en la tabla `etapa` y todo se escribe al final en una sola transacción.
 import TEXTO from "./fixtures/respaldo-v1.json?raw";
 import { beforeEach, expect, test } from "vitest";
 import { put, enTransaccion } from "../src/db/idb";
-import { aplicarRespaldo, escribirRespaldo, leerRespaldo, prepararRespaldo } from "../src/backup/restore";
+import { aplicarRespaldo, desdeV1, leerRespaldo } from "../src/backup/restore";
 import { baseNueva, filas } from "./helpers";
 import type { Animal } from "../src/model/types";
 
@@ -40,11 +40,12 @@ test("exploit: imagen que no se puede decodificar (falla la miniatura) no borra 
   expect(await estado()).toEqual(ANTES);
 });
 
-test("si la escritura falla a medias (fila inválida al final), se revierte todo, también el vaciado", async () => {
-  const f = await prepararRespaldo(leerRespaldo(TEXTO), miniatura);
-  f.full.push({ blob: new Blob(["x"]) } as never); // sin id: IndexedDB rechaza la fila
-  await expect(escribirRespaldo(f, "rep")).rejects.toThrow();
+test("si el paso final falla a medias (fila inválida al final), se revierte todo, también el vaciado", async () => {
+  const r = desdeV1(leerRespaldo(TEXTO));
+  r.reminders.push({ texto: "sin id" } as never); // sin id: IndexedDB rechaza la fila
+  await expect(aplicarRespaldo(r, "rep", miniatura)).rejects.toThrow();
   expect(await estado()).toEqual(ANTES);
+  expect(await filas("etapa")).toEqual([]);
 });
 
 test("enTransaccion: una clave inválida después de vaciar revierte también el vaciado", async () => {

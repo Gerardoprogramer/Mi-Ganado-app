@@ -9,7 +9,7 @@ import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfano
 import { S, ui, loadAll, requestRender } from "./state";
 import { byId } from "./model/queries";
 import { go, currentId } from "./nav";
-import { buildBackup, markBackup, descargar } from "./backup/export";
+import { buildBackup, markBackup, descargar, entregarRespaldo } from "./backup/export";
 import { eventSheet } from "./sheets/event";
 import { photoSheet } from "./sheets/photo";
 import { remSheet } from "./sheets/reminder";
@@ -45,12 +45,10 @@ export function initActions(){
         try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
         await loadAll();toast("Animal eliminado");go("")}break;
       case"bk-prepare":{const out=$("#bkout");out.innerHTML='<p>Preparando…</p>';
-        try{ui.bk=await buildBackup();const mb=(ui.bk.size/1048576).toFixed(1);
+        try{ui.bk=await buildBackup(new Date(),(h,t)=>{if(h%25===0||h===t)out.innerHTML='<p>Preparando… '+h+" de "+t+" fotos</p>"});const mb=(ui.bk.size/1048576).toFixed(1);
           out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
-        catch(x){out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}break}
-      case"bk-share":{const f=ui.bk;if(!f)break;
-        try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast("Respaldo guardado")}else{descargar(f);await markBackup();toast("Respaldo descargado")}}
-        catch(x){if(x&&(x as Error).name==="AbortError")break;descargar(f);await markBackup();toast("Respaldo descargado")}break}
+        catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}break}
+      case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;
       case"persist":try{const ok=await navigator.storage.persist();toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra()}catch(x){}break;
