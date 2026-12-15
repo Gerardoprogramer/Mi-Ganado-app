@@ -23,7 +23,8 @@ export const MAX_FOTO = 20_000_000;
 /** Ids que genera `uid()` y los de respaldos viejos: letras, números, "_" y "-". */
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/;
+/** La app siempre guardó las fotos como JPEG. */
+const DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]*={0,2}$/;
 
 type Obj = Record<string, unknown>;
 const fallo = (ruta: string, que: string): never => { throw new RespaldoInvalido(ruta + ": " + que); };
@@ -98,7 +99,7 @@ function foto(v: unknown, r: string): FotoRespaldo {
     creado: o.creado === undefined ? Date.now() : numero(o.creado, r + ".creado"),
     data: typeof o.data !== "string" ? fallo(r + ".data", "la foto no es una data URL")
       : o.data.length > MAX_FOTO ? fallo(r + ".data", "la foto es demasiado grande")
-      : DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL"),
+      : DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL de JPEG"),
   };
 }
 /** Valida cada fila con `fn` y rechaza ids repetidos dentro de la misma tabla. */

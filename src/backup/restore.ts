@@ -1,8 +1,8 @@
-import type { Animal, Evento, Foto, FotoCompleta, Recordatorio, RespaldoV1 } from "../model/types";
+import type { Animal, Evento, Foto, FotoCompleta, FotoProcesada, Recordatorio, RespaldoV1 } from "../model/types";
 import { enTransaccion } from "../db/idb";
 import { fmt } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
-import { drawBlob } from "../photos/process";
+import { procesarFoto } from "../photos/process";
 import { loadAll, requestRender } from "../state";
 import { sheet, closeSheet, fondo } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -11,9 +11,19 @@ import { ArchivoDemasiadoGrande, MAX_ARCHIVO, RespaldoInvalido, validarRespaldo 
 const TABLAS_RESPALDO=["animals","photos","full","events","reminders"] as const;
 
 /** data URL ("data:image/jpeg;base64,...") a Blob. */
-function d2b(u:string){const [h,b]=u.split(","),m=/data:([^;]+)/.exec(h)![1],bin=atob(b),n=bin.length,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m})}
-/** Miniatura de 360 px a partir de la foto completa. */
-const hacerMiniatura=async(full:Blob)=>drawBlob(await createImageBitmap(full),360,.7);
+function d2b(u:string){const b=u.slice(u.indexOf(",")+1),bin=atob(b),n=bin.length,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);return a}
+/** ¿Empieza como un JPEG (FF D8 FF)? */
+export const esJPEG=(a:Uint8Array)=>a.length>3&&a[0]===0xff&&a[1]===0xd8&&a[2]===0xff;
+/**
+ * Bytes de una foto del respaldo a Blob. Rechaza lo que no sea JPEG y fuerza el tipo image/jpeg,
+ * sin importar lo que diga la data URL: así un blob: nunca se abre como HTML.
+ */
+export function fotoDeRespaldo(u:string){const a=d2b(u);if(!esJPEG(a))throw new RespaldoInvalido("la foto no es un JPEG");return new Blob([a],{type:"image/jpeg"})}
+/**
+ * Cómo se procesa cada foto del respaldo: se vuelve a codificar con canvas (1400 px, JPEG 0.78)
+ * para que no quede nada del archivo original (metadatos, datos escondidos) y se hace la miniatura.
+ */
+export type ProcesarFoto=(full:Blob)=>Promise<FotoProcesada>;
 
 /** Lee el texto de un archivo de respaldo. Lanza error si no es JSON o no pasa `validarRespaldo`. */
 export function leerRespaldo(text:string):RespaldoV1{
@@ -28,10 +38,10 @@ export async function leerArchivoRespaldo(file:Pick<Blob,"size"|"text">):Promise
 }
 /** Filas listas para guardar, ya decodificadas y con miniatura. */
 export interface FilasRespaldo{animals:Animal[];events:Evento[];reminders:Recordatorio[];photos:Foto[];full:FotoCompleta[]}
-/** Decodifica las fotos y genera las miniaturas en memoria, sin tocar la base. Lanza si alguna foto falla. */
-export async function prepararRespaldo(data:RespaldoV1,miniatura:(full:Blob)=>Promise<Blob>=hacerMiniatura):Promise<FilasRespaldo>{
+/** Decodifica, revisa y vuelve a codificar las fotos y genera las miniaturas en memoria, sin tocar la base. Lanza si alguna foto falla. */
+export async function prepararRespaldo(data:RespaldoV1,procesar:ProcesarFoto=procesarFoto):Promise<FilasRespaldo>{
   const photos:Foto[]=[],full:FotoCompleta[]=[];
-  for(const p of data.photos){const blob=d2b(p.data),thumb=await miniatura(blob);
+  for(const p of data.photos){const pf=await procesar(fotoDeRespaldo(p.data)),blob=pf.full,thumb=pf.thumb;
     photos.push({id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota||"",thumb,creado:p.creado||Date.now()});full.push({id:p.id,blob})}
   return{animals:data.animals,events:data.events,reminders:data.reminders,photos,full};
 }
@@ -50,8 +60,8 @@ export function escribirRespaldo(f:FilasRespaldo,modo:string){
   });
 }
 /** Restaura un respaldo ya validado: primero lo prepara todo en memoria y después lo escribe de una vez. */
-export async function aplicarRespaldo(data:RespaldoV1,modo:string,miniatura:(full:Blob)=>Promise<Blob>=hacerMiniatura){
-  await escribirRespaldo(await prepararRespaldo(data,miniatura),modo);
+export async function aplicarRespaldo(data:RespaldoV1,modo:string,procesar:ProcesarFoto=procesarFoto){
+  await escribirRespaldo(await prepararRespaldo(data,procesar),modo);
 }
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:RespaldoV1){

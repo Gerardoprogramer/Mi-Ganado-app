@@ -8,7 +8,7 @@ import { aplicarRespaldo, escribirRespaldo, leerRespaldo, prepararRespaldo } fro
 import { baseNueva, filas } from "./helpers";
 import type { Animal } from "../src/model/types";
 
-const miniatura = async () => new Blob(["mini"], { type: "image/jpeg" });
+const miniatura = async (full: Blob) => ({ full, thumb: new Blob(["mini"], { type: "image/jpeg" }) });
 const MIO = { id: "mio", arete: "propio" } as Animal;
 
 /** Lo que hay en la base, tabla por tabla (sin meta). */
