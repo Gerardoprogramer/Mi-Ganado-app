@@ -1,10 +1,20 @@
 import { defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
+import { cspMeta } from "./csp";
 
 export default defineConfig({
   // Rutas relativas: la app funciona en la raíz o en una subcarpeta.
   base: "./",
   plugins: [
+    {
+      // CSP también como <meta> en index.html (solo al compilar: el servidor de desarrollo
+      // usa estilos en línea y WebSocket). Así llega a quien ya tiene la app instalada:
+      // el service worker sirve index.html desde su caché, con las cabeceras del día en que
+      // se instaló, y solo lo renueva cuando cambia el contenido del archivo.
+      name: "mi-ganado-csp",
+      apply: "build",
+      transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: cspMeta }, injectTo: "head-prepend" }],
+    },
     VitePWA({
       // Mismos nombres que tenía la versión escrita a mano.
       filename: "sw.js",
