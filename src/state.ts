@@ -1,4 +1,5 @@
 import { getAll, getOne } from "./db/idb";
+import { podarMiniaturas } from "./photos/urls";
 import type { Animal, Evento, Foto, FotoProcesada, Recordatorio } from "./model/types";
 
 /** Copia en memoria de la base. */
@@ -33,6 +34,7 @@ export async function loadAll(){
   S.animals=await getAll("animals");S.photos=await getAll("photos");
   S.events=await getAll("events");S.reminders=await getAll("reminders");
   const m=await getOne("meta","lastBackup");S.lastBackup=m?m.v:null;
+  podarMiniaturas(new Set(S.photos.map(p=>p.id)));
 }
 
 // El router registra su render aquí; así los demás módulos no lo importan.

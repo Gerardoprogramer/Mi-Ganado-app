@@ -1,3 +1,4 @@
+import { borradorURL, soltarBorrador } from "../photos/urls";
 import type { Animal } from "../model/types";
 import { esc } from "../lib/dom";
 import { RAZAS } from "../model/constants";
@@ -8,12 +9,12 @@ import { viewAnimal } from "./animal";
 
 export function viewForm(id:string|null){
   const a=id?byId(id):null;if(id&&!a)return viewAnimal(id);
-  if(!ui.draft||ui.draft.forId!==(id||null))ui.draft={forId:id||null,photos:[]};
+  if(!ui.draft||ui.draft.forId!==(id||null)){soltarBorrador();ui.draft={forId:id||null,photos:[]}}
   const v:Partial<Animal>=a||{estado:"finca",sexo:"H"};
   const pots=[...new Set(S.animals.map(x=>x.potrero).filter(Boolean))];
   return'<header class="top"><button class="back" data-act="go" data-v="'+(a?"animal-"+esc(a.id):"")+'" aria-label="Volver">‹</button><div class="grow"><h1>'+(a?"Editar animal":"Nuevo animal")+"</h1></div></header>"+
   '<form id="fa" autocomplete="off">'+
-  (!a?'<div class="fld"><span class="flb">Foto</span><div class="two"><button type="button" class="btn" data-act="draft-cam">'+IC.foto.replace("<svg",'<svg width="22" height="22"')+' Tomar foto</button><button type="button" class="btn" data-act="draft-gal">Galería</button></div><div class="draftph" id="draftph">'+ui.draft.photos.map(p=>'<img alt="" src="'+esc(URL.createObjectURL(p.thumb))+'">').join("")+"</div></div>":"")+
+  (!a?'<div class="fld"><span class="flb">Foto</span><div class="two"><button type="button" class="btn" data-act="draft-cam">'+IC.foto.replace("<svg",'<svg width="22" height="22"')+' Tomar foto</button><button type="button" class="btn" data-act="draft-gal">Galería</button></div><div class="draftph" id="draftph">'+ui.draft.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("")+"</div></div>":"")+
   '<div class="two"><div class="fld"><label for="f-arete">Arete</label><input id="f-arete" name="arete" inputmode="text" value="'+esc(v.arete)+'" placeholder="Ej. 1234"></div><div class="fld"><label for="f-nombre">Nombre</label><input id="f-nombre" name="nombre" value="'+esc(v.nombre)+'" placeholder="Opcional"></div></div>'+
   '<div class="fld"><label for="f-oficial">Arete oficial de trazabilidad</label><input id="f-oficial" name="areteOficial" value="'+esc(v.areteOficial)+'" placeholder="Número del arete oficial"></div>'+
   '<div class="two"><div class="fld"><label for="f-sexo">Sexo</label><select id="f-sexo" name="sexo"><option value="H" '+(v.sexo==="H"?"selected":"")+'>Hembra</option><option value="M" '+(v.sexo==="M"?"selected":"")+">Macho</option></select></div>"+

@@ -11,5 +11,7 @@ export async function buildBackup(){
   const data:RespaldoV1={app:"mi-ganado",version:1,fecha:new Date().toISOString(),animals:S.animals,events:S.events,reminders:S.reminders,photos};
   return new File([JSON.stringify(data)],"mi-ganado-respaldo-"+today()+".json",{type:"application/json"});
 }
-export async function markBackup(){S.lastBackup=new Date().toISOString();await put("meta",{k:"lastBackup",v:S.lastBackup});const l=$("#lastbk");if(l)l.textContent="Último respaldo: hoy."}
+export async function markBackup(){S.lastBackup=new Date().toISOString();
+  // El archivo ya salió: si no se puede anotar la fecha (sin espacio), no es para fallar el respaldo.
+  try{await put("meta",{k:"lastBackup",v:S.lastBackup})}catch(e){console.warn("No se pudo anotar la fecha del respaldo:",e)}const l=$("#lastbk");if(l)l.textContent="Último respaldo: hoy."}
 export function descargar(f:File){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}

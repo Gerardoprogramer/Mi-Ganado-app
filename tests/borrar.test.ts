@@ -34,10 +34,27 @@ test("borrarAnimal borra el animal y todo lo suyo, y nada de los demás", async 
 });
 
 test("exploit: si un borrado falla a medias, borrarAnimal no deja nada a medio borrar", async () => {
-  // Una foto con clave inválida hace fallar el borrado después de haber borrado otras filas.
-  S.photos.push({ ...foto("x", "a1"), id: { mala: true } as unknown as string });
-  await expect(borrarAnimal("a1")).rejects.toThrow();
+  // Borrar los recordatorios falla después de haber borrado fotos y registros en la misma transacción.
+  const proto: IDBObjectStore = Object.getPrototypeOf(db!.transaction("reminders").objectStore("reminders"));
+  const original = proto.delete;
+  const spy = vi.spyOn(proto, "delete").mockImplementation(function (this: IDBObjectStore, k: IDBValidKey | IDBKeyRange) {
+    if (this.name === "reminders") throw new Error("falla a mitad");
+    return original.call(this, k);
+  });
+  try { await expect(borrarAnimal("a1")).rejects.toThrow("falla a mitad"); } finally { spy.mockRestore(); }
   expect(await todo()).toEqual({ animals: 2, photos: 2, full: 2, events: 2, reminders: 2, meta: 1 });
+});
+
+// H7: borrarAnimal tomaba la lista de fotos, registros y recordatorios de S (la copia en memoria).
+// Si S estaba desactualizada, quedaban filas huérfanas del animal borrado en la base.
+test("exploit: borra lo del animal aunque la copia en memoria esté desactualizada", async () => {
+  await put("photos", foto("f-nueva", "a1"));
+  await put("full", { id: "f-nueva", blob: new Blob(["f"]) });
+  await put("events", { id: "e-nuevo", animalId: "a1", tipo: "Nota", fecha: "2026-01-02", detalle: "", peso: "", potrero: "", creado: 2 });
+  S.photos = []; S.events = []; S.reminders = []; // S no sabe nada de lo del animal
+  await borrarAnimal("a1");
+  expect(await todo()).toEqual({ animals: 1, photos: 1, full: 1, events: 1, reminders: 1, meta: 1 });
+  expect((await filas("photos")).map(p => p.animalId)).toEqual(["a2"]);
 });
 
 test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () => {
