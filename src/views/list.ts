@@ -5,6 +5,7 @@ import { SEXO } from "../model/constants";
 import { coverOf, nombreA } from "../model/queries";
 import { thumbURL } from "../photos/urls";
 import { S, ui } from "../state";
+import type { Animal } from "../model/types";
 import { IC, ph_svg } from "../ui/icons";
 
 export function nag(){
@@ -33,12 +34,14 @@ export function renderList(){
   const el=$("#lista");
   if(!S.animals.length){el.innerHTML='<div class="empty">'+IC.hato.replace("<svg",'<svg width="64" height="64"')+'<h2>Todavía no hay animales</h2><p>Agrega el primero con su foto y el número de arete.</p><a class="btn primary" href="#nuevo">Agregar animal</a></div>';return}
   if(!L.length){el.innerHTML='<div class="empty"><h2>Sin resultados</h2><p>Prueba con otro número o cambia el filtro.</p></div>';return}
-  el.innerHTML=L.map(a=>{
-    const c=coverOf(a),pn=S.reminders.filter(r=>r.animalId===a.id&&!r.hecho).length,late=S.reminders.some(r=>r.animalId===a.id&&!r.hecho&&r.fecha<=today());
-    const m=[SEXO[a.sexo],edad(a.nacimiento),a.potrero].filter(Boolean).join(" · ");
-    return'<a class="card animal" href="#animal-'+a.id+'">'+(c?'<img class="thumb" alt="" src="'+thumbURL(c)+'">':'<div class="thumb">'+ph_svg+"</div>")+
-    '<div class="info"><div class="t">'+esc(nombreA(a))+"</div>"+(a.nombre&&a.arete?'<div class="n">'+esc(a.nombre)+"</div>":"")+'<div class="m">'+esc(m)+(a.estado!=="finca"?" · "+(a.estado==="vendido"?"Vendido":"Muerto"):"")+"</div></div>"+
-    (pn?'<span class="badge '+(late?"red":"")+'">'+pn+"</span>":"")+"</a>";
-  }).join("");
+  el.innerHTML=L.map(animalCard).join("");
+}
+/** Tarjeta de un animal en la lista del hato. */
+export function animalCard(a:Animal){
+  const c=coverOf(a),pn=S.reminders.filter(r=>r.animalId===a.id&&!r.hecho).length,late=S.reminders.some(r=>r.animalId===a.id&&!r.hecho&&r.fecha<=today());
+  const m=[SEXO[a.sexo],edad(a.nacimiento),a.potrero].filter(Boolean).join(" · ");
+  return'<a class="card animal" href="#animal-'+esc(a.id)+'">'+(c?'<img class="thumb" alt="" src="'+esc(thumbURL(c))+'">':'<div class="thumb">'+ph_svg+"</div>")+
+  '<div class="info"><div class="t">'+esc(nombreA(a))+"</div>"+(a.nombre&&a.arete?'<div class="n">'+esc(a.nombre)+"</div>":"")+'<div class="m">'+esc(m)+(a.estado!=="finca"?" · "+(a.estado==="vendido"?"Vendido":"Muerto"):"")+"</div></div>"+
+  (pn?'<span class="badge '+(late?"red":"")+'">'+pn+"</span>":"")+"</a>";
 }
 
