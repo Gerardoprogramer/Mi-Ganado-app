@@ -31,11 +31,16 @@ export async function aplicarRespaldo(data:RespaldoV1,modo:string,miniatura:(ful
   for(const p of data.photos||[]){const full=d2b(p.data),thumb=await miniatura(full);
     await put("photos",{id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota||"",thumb,creado:p.creado||Date.now()});await put("full",{id:p.id,blob:full})}
 }
+/** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
+export function hojaRestaurarHTML(data:RespaldoV1){
+  const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
+  return'<h3>Restaurar respaldo</h3><p style="margin-top:-6px;color:var(--mut)">'+esc(Number(data.animals.length))+" animales y "+esc(Number(data.photos.length))+" fotos."+esc(cuando)+'</p><div class="btns" style="flex-direction:column"><button class="btn primary" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
+}
 export async function restaurar(file:File){
   let data:RespaldoV1;
   try{data=leerRespaldo(await file.text())}catch(e){console.warn("Respaldo rechazado:",e);toast("Ese archivo no es un respaldo válido de Mi Ganado. No se cambió nada.");return}
   const modo=await new Promise<string>(res=>{
-    const s=sheet('<h3>Restaurar respaldo</h3><p style="margin-top:-6px;color:var(--mut)">'+data.animals.length+" animales y "+data.photos.length+' fotos. Respaldo del '+esc(fmt((data.fecha||"").slice(0,10)))+'.</p><div class="btns" style="flex-direction:column"><button class="btn primary" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>');
+    const s=sheet(hojaRestaurarHTML(data));
     const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});
   if(modo==="no")return;
   toast("Restaurando… esto puede tardar");
