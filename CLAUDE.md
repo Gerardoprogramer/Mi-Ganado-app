@@ -33,12 +33,12 @@ src/
   router.ts             render() por hash y manejo del scroll
   nav.ts                go(hash), currentId()
   actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
-  lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad)
+  lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock)
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
-  ui/                   toast, sheet (hojas inferiores y confirmBox), lightbox (visor de fotos), icons (SVG)
+  ui/                   toast, sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
@@ -183,6 +183,12 @@ En los dos formatos:
 - No incluyen `meta`.
 - Restaurar ofrece **Reemplazar todo** (vacía las tablas antes) o **Combinar** (`put` por `id`: si el `id` ya existe, lo sobrescribe).
 - Antes de reemplazar, si hay datos y el último respaldo no es de hoy, pregunta «¿Guardar primero un respaldo?».
+- Crear y restaurar muestran una hoja de progreso (`ui/progreso.ts`) con:
+  - «N de M (P %)» y una barra;
+  - el aviso «No cierres la app ni bloquees el celular hasta que termine»;
+  - la pantalla encendida con Wake Lock. Si el celular no lo permite, se muestra un plan B.
+- Si el respaldo pasa de 300 MB, antes de empezar avisa cuánto puede tardar (`backup/duracion.ts`).
+- Al compartir el archivo dice «Respaldo compartido», porque no se puede saber si el destino lo guardó.
 - Restaurar va por etapas:
   1. Cada foto se revisa, se recodifica y se guarda en `etapa`, en tandas de 8.
   2. Al final, una sola transacción pasa todo a las tablas reales. Si algo falla, no cambia nada.
@@ -230,3 +236,6 @@ Pruebas en iPhone:
 - El respaldo ZIP no copia las fotos a memoria: las lee de a una para el CRC y el archivo final las referencia. Con 3000 fotos (665 MB) se arma en unos 8 s en Chrome de escritorio.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.
+- iOS:
+  - En una pestaña de Safari los datos se pueden borrar solos: la lista muestra un aviso fijo para instalarla.
+  - En la app instalada, borrar el ícono borra los datos: Respaldo lo avisa.

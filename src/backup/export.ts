@@ -5,6 +5,7 @@ import { $ } from "../lib/dom";
 import { S } from "../state";
 import { toast } from "../ui/toast";
 import { crearZip, type EntradaNueva } from "./zip";
+import { BYTES_FOTO } from "./duracion";
 
 /** Nombre del archivo de respaldo: mi-ganado-respaldo-AAAA-MM-DD.zip (fecha local). */
 export const nombreRespaldo=(hoy=today())=>"mi-ganado-respaldo-"+hoy+".zip";
@@ -27,6 +28,11 @@ export async function buildBackup(ahora=new Date(),alAvanzar?:(hechas:number,tot
     alAvanzar&&((h,t)=>alAvanzar(Math.max(0,h-1),t-1)));
   return new File([zip],nombreRespaldo(),{type:"application/zip"});
 }
+/** Más o menos cuánto pesará el respaldo: lo que usa la app según el navegador, o las fotos por un peso típico. */
+export async function bytesUsados(){
+  try{const e=await navigator.storage.estimate();if(e.usage)return e.usage}catch{/* sin dato */}
+  return S.photos.length*BYTES_FOTO;
+}
 export async function markBackup(){S.lastBackup=new Date().toISOString();
   // El archivo ya salió: si no se puede anotar la fecha (sin espacio), no es para fallar el respaldo.
   try{await put("meta",{k:"lastBackup",v:S.lastBackup})}catch(e){console.warn("No se pudo anotar la fecha del respaldo:",e)}const l=$("#lastbk");if(l)l.textContent="Último respaldo: hoy."}
@@ -34,9 +40,12 @@ export function descargar(f:File){const u=URL.createObjectURL(f),a=document.crea
 /**
  * Entrega el archivo: la hoja de compartir del celular (en iPhone, «Guardar en Archivos») o, si no
  * se puede, una descarga. Anota la fecha del respaldo. Devuelve false si el usuario canceló.
+ * Al compartir no se puede saber si el destino lo guardó (por ejemplo «Copiar» no guarda nada):
+ * por eso dice «Respaldo compartido» y no «guardado».
  */
+export const RESPALDO_COMPARTIDO="Respaldo compartido. Revisa que quedó guardado en Archivos, iCloud o Drive.";
 export async function entregarRespaldo(f:File){
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast("Respaldo guardado");return true}}
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast(RESPALDO_COMPARTIDO,4000);return true}}
   catch(x){if(x&&(x as Error).name==="AbortError")return false}
   descargar(f);await markBackup();toast("Respaldo descargado");return true;
 }

@@ -6,8 +6,19 @@ import { coverOf, nombreA } from "../model/queries";
 import { thumbURL } from "../photos/urls";
 import { S, ui } from "../state";
 import type { Animal } from "../model/types";
+import { entornoActual, enPestanaIOS, type Entorno } from "../lib/plataforma";
 import { IC, ph_svg } from "../ui/icons";
 
+/**
+ * Aviso fijo cuando la app se usa en una pestaña del navegador de iOS: ahí los datos se pueden borrar
+ * solos (si no se abre por unos días o falta espacio). Instalada en la pantalla de inicio no pasa.
+ * Los datos de la pestaña no pasan solos a la app instalada: si hay datos, hay que respaldar antes.
+ */
+export function avisoPestanaHTML(e:Entorno,hayDatos:boolean,conBoton=true){
+  if(!enPestanaIOS(e))return"";
+  return'<div class="banner fijo"><span>Estás usando Mi Ganado en Safari. Aquí tus datos se pueden borrar solos. Instálala en la pantalla de inicio.'+
+    (hayDatos?" Antes, haz un respaldo para pasar tus datos a la app instalada.":"")+"</span>"+(conBoton?'<button data-act="go" data-v="ajustes">Cómo instalarla</button>':"")+"</div>";
+}
 export function nag(){
   if(!S.animals.length)return"";
   const d=S.lastBackup?daysDiff(today(),S.lastBackup.slice(0,10)):null;
@@ -16,7 +27,7 @@ export function nag(){
 }
 export function viewList(){
   const potreros=[...new Set(S.animals.map(a=>a.potrero).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
-  return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+nag()+
+  return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+avisoPestanaHTML(entornoActual(),S.animals.length>0)+nag()+
   '<div class="searchbar"><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
   '<div class="chips">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
     '<button class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'">'+l+"</button>").join("")+

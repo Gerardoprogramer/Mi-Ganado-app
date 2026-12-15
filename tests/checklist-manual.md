@@ -37,6 +37,11 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 - [ ] Restaurar un respaldo `.json` de antes (`tests/fixtures/respaldo-v1.json`).
 - [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
 - [ ] Archivo que no es respaldo (una foto, un PDF): mensaje «Ese archivo no es un respaldo de Mi Ganado».
+- [ ] Al crear y al restaurar sale la hoja de progreso: «N de M (P %)», la barra y «No cierres la app ni bloquees el celular hasta que termine». La pantalla no se apaga mientras tanto (o, si el celular no lo permite, sale el aviso de plan B).
+- [ ] Respaldo de más de 300 MB: antes de empezar avisa cuánto puede tardar.
+- [ ] Compartir el respaldo dice «Respaldo compartido…», no «guardado».
+- [ ] iPhone, en una pestaña de Safari: aviso fijo arriba de la lista («Estás usando Mi Ganado en Safari…»).
+- [ ] iPhone, app instalada: Respaldo dice «Si borras el ícono de Mi Ganado, se borran tus datos».
 - [ ] Borrar todos los datos pide doble confirmación.
 
 ## PWA
