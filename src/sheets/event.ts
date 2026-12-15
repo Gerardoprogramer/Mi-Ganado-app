@@ -5,7 +5,7 @@ import { TIPOS } from "../model/constants";
 import { borrarRegistro, guardarRegistro } from "../db/repo";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { toast, avisarFallo } from "../ui/toast";
 import type { Evento } from "../model/types";
 
 type DatosRegistro=Pick<Evento,"tipo"|"fecha"|"detalle"|"peso"|"potrero">;
@@ -30,13 +30,13 @@ export function eventSheet(animalId:string|null,ev?:Evento){
   s.addEventListener("click",async x=>{const b=closestFrom(x,"[data-x]");if(!b)return;
     if(b.dataset.x==="cancel")closeSheet(o);
     if(b.dataset.x==="del"&&await confirmBox("¿Borrar este registro?","Borrar",true)){
-      try{await borrarRegistro(ev!)}catch(e){console.warn("No se pudo borrar el registro:",e);toast("No se pudo borrar. No se cambió nada.");return}
+      try{await borrarRegistro(ev!)}catch(e){avisarFallo(e,"No se pudo borrar. No se cambió nada.");return}
       await loadAll();closeSheet(o);requestRender(true)}});
   f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
     const rec:Evento={id:ev?ev.id:uid(),animalId:animalId!,tipo:d.tipo,fecha:d.fecha,detalle:d.detalle.trim(),peso:d.tipo==="Peso"?d.peso:"",potrero:d.tipo==="Cambio de potrero"?d.potrero.trim():"",creado:ev?ev.creado:Date.now()};
     const n=parseInt(d.rep,10);
     const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+rec.detalle.slice(0,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
-    try{await guardarRegistro(rec,rem,ev?.tipo)}catch(e){console.warn("No se pudo guardar el registro:",e);toast("No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
+    try{await guardarRegistro(rec,rem,ev?.tipo)}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
     await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
 }

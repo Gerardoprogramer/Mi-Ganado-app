@@ -4,7 +4,7 @@ import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { uid } from "../lib/text";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { toast, avisarFallo } from "../ui/toast";
 import type { Recordatorio } from "../model/types";
 
 /** HTML de la hoja de recordatorio. `editando` muestra Borrar en vez de Cancelar. */
@@ -23,8 +23,10 @@ export function remSheet(animalId:string|null,r?:Recordatorio){
     const q=closestFrom(x,"[data-q]");if(q){const [k,n]=q.dataset.q!.split(":");$<HTMLInputElement>("#r-f",s).value=k==="d"?addDays(today(),+n):addMonths(today(),+n);return}
     const b=closestFrom(x,"[data-x]");if(!b)return;
     if(b.dataset.x==="cancel")closeSheet(o);
-    if(b.dataset.x==="del"&&await confirmBox("¿Borrar este recordatorio?","Borrar",true)){await del("reminders",r!.id);S.reminders=S.reminders.filter(z=>z.id!==r!.id);closeSheet(o);requestRender(true)}});
+    if(b.dataset.x==="del"&&await confirmBox("¿Borrar este recordatorio?","Borrar",true)){try{await del("reminders",r!.id)}catch(e){avisarFallo(e,"No se pudo borrar. No se cambió nada.");return}
+      S.reminders=S.reminders.filter(z=>z.id!==r!.id);closeSheet(o);requestRender(true)}});
   f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
-    await put("reminders",{id:r?r.id:uid(),animalId:animalId!,fecha:d.fecha,texto:d.texto.trim(),hecho:r?r.hecho:false,hechoFecha:r?r.hechoFecha:null,creado:r?r.creado:Date.now()});
+    try{await put("reminders",{id:r?r.id:uid(),animalId:animalId!,fecha:d.fecha,texto:d.texto.trim(),hecho:r?r.hecho:false,hechoFecha:r?r.hechoFecha:null,creado:r?r.creado:Date.now()})}
+    catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
     await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
 }

@@ -5,7 +5,8 @@ import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
 import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { toast, avisarFallo } from "../ui/toast";
+import { faltaEspacio } from "../db/errores";
 import { ArchivoDemasiadoGrande, MAX_ARCHIVO, RespaldoInvalido, validarRespaldo } from "./validar";
 
 const TABLAS_RESPALDO=["animals","photos","full","events","reminders"] as const;
@@ -63,6 +64,16 @@ export function escribirRespaldo(f:FilasRespaldo,modo:string){
 export async function aplicarRespaldo(data:RespaldoV1,modo:string,procesar:ProcesarFoto=procesarFoto){
   await escribirRespaldo(await prepararRespaldo(data,procesar),modo);
 }
+/**
+ * Cuánto ocupará más o menos el respaldo ya guardado: las fotos (base64 a bytes, más un 15 % por
+ * las miniaturas y la base) y el resto de los datos. Al reemplazar también se cuenta todo: mientras
+ * se guarda, lo viejo y lo nuevo conviven hasta que termina la transacción.
+ */
+export function bytesRespaldo(data:RespaldoV1){
+  let fotos=0;for(const p of data.photos)fotos+=p.data.length*0.75;
+  const resto=JSON.stringify([data.animals,data.events,data.reminders]).length*2;
+  return Math.ceil(fotos*1.15+resto);
+}
 /** Lo que ya hay en el celular, tabla por tabla (como `S`). */
 type Actual={[K in "animals"|"events"|"reminders"|"photos"]:{id:string}[]};
 /** Cuántas filas del archivo tienen un id que ya existe en el celular: al combinar, esas se sobrescriben. */
@@ -86,11 +97,13 @@ export async function restaurar(file:File){
   if(modo==="no")return;
   if(modo==="mez"){const n=contarReemplazos(data,S);
     if(n&&!await confirmBox((n===1?"Se va a reemplazar 1 registro":"Se van a reemplazar "+n+" registros")+" de este celular con los del archivo. ¿Combinar de todos modos?","Combinar"))return}
+  const falta=await faltaEspacio(bytesRespaldo(data));
+  if(falta){toast("No hay espacio suficiente en el celular para este respaldo: faltan unos "+Math.max(1,Math.ceil(falta/1048576))+" MB. Libera espacio (fotos, videos o apps que no uses) y vuelve a intentar. No se cambió nada.",8000);return}
   toast("Restaurando… esto puede tardar");
   try{
     await aplicarRespaldo(data,modo);
     await loadAll();toast("Respaldo restaurado");requestRender(true);
-  }catch(e){console.warn("Restauración fallida:",e);toast("No se pudo restaurar el respaldo. No se cambió nada.")}
+  }catch(e){avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
 }
 export function initRestoreInput(){
   $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)restaurar(f)});

@@ -6,7 +6,7 @@ import { byId, photosOf } from "../model/queries";
 import { thumbURL } from "../photos/urls";
 import { loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
-import { toast } from "./toast";
+import { toast, avisarFallo } from "./toast";
 import type { Foto } from "../model/types";
 
 /** Hoja para editar la fecha y la nota de una foto. */
@@ -31,14 +31,17 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   el.addEventListener("click",async e=>{const b=closestFrom(e,"[data-lb]");if(!b)return;const p=ph[idx];
     switch(b.dataset.lb){
       case"close":close();break;case"prev":go(idx-1);break;case"next":go(idx+1);break;
-      case"cover":a.portadaId=p.id;await put("animals",a);toast("Foto de portada lista");cap();requestRender(true);break;
+      case"cover":{const antes=a.portadaId;a.portadaId=p.id;
+        try{await put("animals",a)}catch(x){a.portadaId=antes;avisarFallo(x,"No se pudo cambiar la portada. No se cambió nada.");break}
+        toast("Foto de portada lista");cap();requestRender(true);break}
       case"edit":{const s=sheet(editFotoHTML(p));
         const o=fondo(s);
         s.addEventListener("click",x=>{if(closestFrom(x,'[data-x="c"]'))closeSheet(o)});
         $("form",s).addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(x.target as HTMLFormElement);
-          p.fecha=d.fecha;p.nota=d.nota.trim();await put("photos",p);closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
+          try{await put("photos",{...p,fecha:d.fecha,nota:d.nota.trim()})}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
+          p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
       case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
-          try{await borrarFoto(a,p.id)}catch(x){console.warn("No se pudo borrar la foto:",x);toast("No se pudo borrar la foto. No se cambió nada.");break}
+          try{await borrarFoto(a,p.id)}catch(x){avisarFallo(x,"No se pudo borrar la foto. No se cambió nada.");break}
           await loadAll();close();requestRender(true);const nx=ph[idx>0?idx-1:1];if(nx)openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});

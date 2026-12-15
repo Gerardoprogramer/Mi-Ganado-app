@@ -13,7 +13,7 @@ import { photoSheet } from "./sheets/photo";
 import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
-import { toast } from "./ui/toast";
+import { toast, avisarFallo } from "./ui/toast";
 import { ajustesExtra } from "./views/ajustes";
 import { renderList } from "./views/list";
 
@@ -35,9 +35,13 @@ export function initActions(){
       case"ev-edit":eventSheet(aid,S.events.find(x=>x.id===id));break;
       case"rem-new":remSheet(aid);break;
       case"rem-edit":remSheet(aid,S.reminders.find(x=>x.id===id));break;
-      case"rem-toggle":{e.stopPropagation();const r=S.reminders.find(x=>x.id===id)!;r.hecho=!r.hecho;r.hechoFecha=r.hecho?today():null;await put("reminders",r);toast(r.hecho?"Hecho":"Pendiente otra vez");requestRender(true);break}
+      case"rem-toggle":{e.stopPropagation();const r=S.reminders.find(x=>x.id===id)!;const antes={hecho:r.hecho,hechoFecha:r.hechoFecha};
+        r.hecho=!r.hecho;r.hechoFecha=r.hecho?today():null;
+        try{await put("reminders",r)}catch(x){Object.assign(r,antes);avisarFallo(x,"No se pudo marcar. No se cambió nada.");break}
+        toast(r.hecho?"Hecho":"Pendiente otra vez");requestRender(true);break}
       case"del-animal":if(await confirmBox("¿Eliminar este animal con todas sus fotos y registros?","Eliminar",true)){
-        await borrarAnimal(aid!);await loadAll();toast("Animal eliminado");go("")}break;
+        try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
+        await loadAll();toast("Animal eliminado");go("")}break;
       case"bk-prepare":{const out=$("#bkout");out.innerHTML='<p>Preparando…</p>';
         try{ui.bk=await buildBackup();const mb=(ui.bk.size/1048576).toFixed(1);
           out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
@@ -71,7 +75,7 @@ export function initActions(){
     try{
       const g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[]);
       ui.draft=null;await loadAll();toast("Guardado");go("animal-"+g.id);
-    }catch(x){console.warn("No se pudo guardar el animal:",x);toast("No se pudo guardar. No se cambió nada: vuelve a intentar.")}
+    }catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.")}
     finally{guardando=false;if(btn)btn.disabled=false}
   });
 }
