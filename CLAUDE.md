@@ -6,7 +6,8 @@
 
 - Corre **100 % en el celular**. No hay servidor, ni cuentas, ni sincronización.
 - Los datos viven en **IndexedDB** del navegador, incluidas las fotos (como `Blob` JPEG).
-- Funciona **sin internet** gracias a un service worker que guarda la app en caché.
+- Funciona **sin internet** gracias a un service worker (Workbox) que guarda la app en caché.
+- Se publica en **https://ganado.gerardomartinez.dev** (Netlify, desde GitHub). IndexedDB depende del origen: cambiar el dominio deja la app vacía para los usuarios (sus datos quedan en el dominio viejo).
 - La única forma de sacar o mover los datos es el **respaldo**: un archivo `.json` que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular.
 
 Funciones principales:
@@ -20,38 +21,41 @@ Funciones principales:
 
 ## Estructura de archivos
 
-No hay build, ni bundler, ni `package.json`. Lo que está en el repo es lo que se sirve.
+Proyecto Vite + TypeScript (`strict`), sin framework de interfaz. Las vistas arman HTML como texto y un solo listener de `click` delegado atiende los botones (`data-act`).
 
-| Archivo | Para qué sirve |
-|---|---|
-| `index.html` | Toda la app: HTML, CSS (dos bloques `<style>`) y JavaScript (un solo `<script>` al final). |
-| `manifest.json` | Manifiesto PWA: nombre, colores (`#2f6b3a` verde, `#f5f1e6` crema), `display: standalone`, orientación vertical, íconos. |
-| `sw.js` | Service worker. Pre-cachea los archivos de la app. Estrategia *network-first*: intenta la red, guarda la respuesta en caché y, sin conexión, responde desde la caché (o `index.html` como respaldo). Nombre de caché: `mi-ganado-v1`. |
-| `icon-192.png`, `icon-512.png` | Íconos del manifiesto (Android / Chrome). |
-| `apple-touch-icon.png` | Ícono para "Agregar a pantalla de inicio" en iPhone. |
+```
+index.html              esqueleto: meta, #app, #tabs, inputs de archivo, #toast
+public/                 íconos (se copian tal cual a dist/)
+src/
+  main.ts               arranque: abre la base, carga, primer render, registra el SW
+  pwa.ts                registro de sw.js y borrado de la caché vieja "mi-ganado-v1"
+  state.ts              S (copia en memoria de la base), ui (estado de pantalla), loadAll, onRender/requestRender
+  router.ts             render() por hash y manejo del scroll
+  nav.ts                go(hash), currentId()
+  actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
+  lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad)
+  model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
+  db/                   schema (versión y migraciones), idb (acceso tipado por tabla), repo (borrados en cascada)
+  photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería)
+  backup/               export (armar respaldo), restore (leerRespaldo, aplicarRespaldo y la hoja de restaurar)
+  ui/                   toast, sheet (hojas inferiores y confirmBox), lightbox (visor de fotos), icons (SVG)
+  views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
+  sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
+  styles/               base.css (variables, modo oscuro), app.css (componentes)
+tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json; checklist-manual.md
+vite.config.ts          Vite, vite-plugin-pwa (manifiesto + sw.js) y Vitest
+netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
+```
 
-### Organización del JavaScript en `index.html`
-
-El código está dividido por comentarios `/* ===== sección ===== */`:
-
-- **utilidades**: `$`, `esc` (escapar HTML), `norm` (quitar tildes para buscar), `uid`, manejo de fechas como texto `YYYY-MM-DD` (`today`, `parse`, `addDays`, `addMonths`, `fmt` con locale `es-CR`, `daysDiff`), `edad()`. Listas fijas: `SEXO`, `TIPOS` (tipos de registro), `RAZAS`.
-- **base de datos**: `openDB`, helpers `getAll/getOne/put/del/clear`, `loadAll()` que carga todo en el estado en memoria `S`. Estado de interfaz en `ui`.
-- **avisos y ventanas**: `toast()`, hojas inferiores (`sheet`, `closeSheet`, `confirmBox`).
-- **fotos**: redimensiona con `<canvas>` a dos tamaños (completa 1400 px, calidad 0.78; miniatura 360 px, calidad 0.7) y las guarda.
-- **iconos**: SVG en línea (`IC`).
-- **pendientes / vistas**: funciones `view*()` que devuelven HTML como texto; `renderList()` pinta la lista filtrada.
-- **formularios en ventana**: `eventSheet`, `remSheet`, `photoSheet`.
-- **visor de fotos**: `openLightbox` (deslizar, portada, editar fecha/nota, borrar).
-- **respaldo**: `buildBackup`, `restaurar`, `markBackup`, `descargar`.
-- **acciones**: un solo listener de `click` delegado con `data-act`, más listeners de `input`, `change` y `submit`.
-- **router**: por `location.hash`. Rutas: `""` (hato), `#pendientes`, `#ajustes` (pestaña "Respaldo"), `#nuevo`, `#animal-<id>`, `#editar-<id>`.
-- **arranque**: abre la base, renderiza, pide almacenamiento persistente y registra el service worker (solo en `http:`/`https:`).
-
-Patrón general: cada cambio escribe en IndexedDB, luego actualiza `S` (a menudo con `loadAll()`) y llama a `render(true)` (`true` = conservar el scroll).
+- Rutas: `""` (hato), `#pendientes`, `#ajustes` (pestaña «Respaldo»), `#nuevo`, `#animal-<id>`, `#editar-<id>`.
+- Patrón general: cada cambio escribe en IndexedDB, actualiza `S` (a menudo con `loadAll()`) y llama a `requestRender(true)` (`true` = conservar el scroll). Los módulos no importan el router: `router.ts` registra `render` con `onRender`.
+- Fotos: completa 1400 px (JPEG 0.78) en la tabla `full`; miniatura 360 px (JPEG 0.7) en `photos`.
+- Manifiesto: se genera desde `vite.config.ts` como `manifest.json` (nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos).
+- Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`. `skipWaiting` + `clientsClaim` sin recargar la página: la versión nueva se ve al volver a abrir la app.
 
 ## Modelo de datos
 
-Base IndexedDB `mi-ganado`, **versión 1**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
+Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 1**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
 
 ### `animals` (keyPath `id`)
 
@@ -147,43 +151,44 @@ En Pendientes solo salen recordatorios no hechos de animales **en finca**.
 
 ## Reglas del proyecto
 
-1. **Sin dependencias innecesarias.** Nada de frameworks, librerías, CDNs ni paso de build. HTML, CSS y JavaScript puros en los archivos que ya existen. Si algo parece necesitar una librería, preguntar antes.
+1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `fake-indexeddb`. Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
 2. **Textos de la interfaz en español de Costa Rica.** Tuteo ("Agrega", "Toca", "Haz"), vocabulario ganadero local (arete, potrero, hato, finca, desparasitar, monta). Fechas con locale `es-CR`. Nada de jerga técnica en pantalla.
-3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Si se agrega un archivo nuevo, sumarlo a `ASSETS` en `sw.js`. Al cambiar archivos cacheados, subir la versión de la caché (`mi-ganado-v1` → `v2`…).
+3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Los archivos nuevos entran solos al precache si coinciden con `globPatterns` en `vite.config.ts` (js, css, html, png); otro tipo de archivo hay que agregarlo ahí.
 4. **Prioridad al iPhone.** Probar primero en Safari de iOS y en modo "pantalla de inicio" (standalone). Respetar `env(safe-area-inset-*)`, botones de al menos ~44 px, `font-size` ≥ 16 px en campos (evita el zoom de iOS), `<input type="date">` nativo. Recordar que en iOS los datos de Safari y de la app instalada están **separados**.
 5. **El usuario es un ganadero sin conocimientos técnicos.** Pantallas simples, botones grandes, uso con una mano, confirmación antes de borrar, mensajes claros cuando algo falla. Nunca perder datos sin aviso.
-6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir la versión en `indexedDB.open("mi-ganado", N)` y migrar en `onupgradeneeded` sin borrar lo que ya hay. Los respaldos viejos (`version: 1`) deben poder restaurarse.
+6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir `DB_VERSION` en `src/db/schema.ts` y agregar la migración en `upgrade()` sin borrar lo que ya hay. Los respaldos viejos (`version: 1`) deben poder restaurarse. `tests/backup.test.ts` compara byte a byte contra `tests/fixtures/respaldo-v1.json`: si esa prueba falla, se rompió el formato.
 7. **Seguridad básica.** Todo texto del usuario que se meta en HTML pasa por `esc()`.
 
 ## Cómo correr y probar
 
-No hay instalación ni build. Hay que servir la carpeta por HTTP: el service worker no se registra con `file://`, aunque la app sí abre.
+Requiere Node 20.19+ o 22.12+.
 
 ```bash
-# desde la raíz del proyecto
-python -m http.server 8000
-# abrir http://localhost:8000
+npm install
+npm run dev       # servidor de desarrollo (sin service worker)
+npm run check     # revisión de tipos
+npm test          # pruebas (Vitest)
+npm run build     # tsc + build a dist/ con sw.js y manifest.json
+npm run preview   # sirve dist/ en http://localhost:4173, con service worker
 ```
+
+Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
 
 Pruebas en computadora:
 
-- Chrome o Edge con DevTools en modo dispositivo (iPhone).
-- **Application → IndexedDB → mi-ganado** para ver los datos.
-- **Application → Service Workers** con "Offline" para probar sin internet.
-- Probar modo oscuro (`prefers-color-scheme: dark`): la app tiene paleta propia.
+- Restaurar `tests/fixtures/respaldo-v1.json` para tener datos de ejemplo.
+- Seguir `tests/checklist-manual.md`.
+- Chrome o Edge con DevTools en modo dispositivo (iPhone). **Application → IndexedDB → mi-ganado** para ver los datos; **Application → Service Workers** con "Offline" para probar sin internet (usar `npm run preview`, no `dev`).
+- Probar modo oscuro (`prefers-color-scheme: dark`).
 
 Pruebas en iPhone:
 
-- El service worker y la instalación necesitan **HTTPS** (o `localhost`). Para probar desde el celular, publicar la carpeta en un hosting estático con HTTPS o usar un túnel HTTPS hacia el servidor local.
-- Abrir en Safari → Compartir → **Agregar a pantalla de inicio** → abrir desde el ícono.
-- Probar: cámara y galería, crear/editar animal, registros, recordatorios, visor de fotos, respaldo con "Guardar en Archivos", restaurar, y modo avión.
-
-No hay pruebas automáticas. Revisar a mano los flujos afectados por cada cambio.
+- El service worker y la instalación necesitan **HTTPS**. Probar en el sitio de Netlify (o en un deploy preview) desde Safari → Compartir → **Agregar a pantalla de inicio** → abrir desde el ícono.
+- Probar: cámara y galería, crear/editar animal, registros, recordatorios, visor de fotos, respaldo con "Guardar en Archivos", restaurar y modo avión.
 
 ## Detalles a tener en cuenta
 
 - Los registros "Cambio de potrero" solo actualizan `animal.potrero` al **crearse**. Editar o borrar el registro no cambia el potrero del animal.
 - El respaldo arma todo el JSON (fotos en base64) en memoria. Con muchas fotos puede pesar bastante en el iPhone.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
-- `sw.js` guarda en caché cualquier respuesta GET del mismo origen, incluso errores.
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.
