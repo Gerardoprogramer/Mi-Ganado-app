@@ -1,0 +1,79 @@
+// Entorno para las pruebas de accesibilidad con axe-core: la app de verdad (router, acciones, hojas)
+// dentro de jsdom, con los datos de tests/fixtures/respaldo-v1.json en memoria.
+// Los archivos que lo usan empiezan con `// @vitest-environment jsdom`.
+import axe from "axe-core";
+import { vi } from "vitest";
+import INDEX from "../index.html?raw";
+import FIXTURE from "./fixtures/respaldo-v1.json";
+import { S, ui } from "../src/state";
+import { baseNueva } from "./helpers";
+import type { Animal, Evento, Foto, Recordatorio } from "../src/model/types";
+
+let listo = false;
+/** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
+export async function montarApp() {
+  if (!listo) {
+    // Lo que jsdom no trae.
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() { }, removeEventListener() { } }));
+    URL.createObjectURL = () => "blob:prueba";
+    URL.revokeObjectURL = () => { };
+    Element.prototype.scrollTo = function () { };
+    window.scrollTo = () => { };
+    document.documentElement.outerHTML; // jsdom ya tiene <html>
+    const cuerpo = /<body>([\s\S]*)<\/body>/.exec(INDEX)![1].replace(/<script[\s\S]*?<\/script>/g, "");
+    document.documentElement.lang = /<html lang="([^"]+)"/.exec(INDEX)![1];
+    document.title = /<title>([^<]+)<\/title>/.exec(INDEX)![1];
+    document.body.innerHTML = cuerpo;
+    await baseNueva();
+    const { initActions } = await import("../src/actions");
+    const { initRouter, startRouter } = await import("../src/router");
+    initActions(); initRouter(); startRouter();
+    listo = true;
+  }
+  cargarEjemplo();
+}
+
+/** Pone en S los datos del respaldo de ejemplo (las fotos con una miniatura cualquiera). */
+export function cargarEjemplo() {
+  const f = FIXTURE as unknown as { animals: Animal[]; events: Evento[]; reminders: Recordatorio[]; photos: (Omit<Foto, "thumb"> & { data: string })[] };
+  S.animals = structuredClone(f.animals);
+  S.events = structuredClone(f.events);
+  S.reminders = structuredClone(f.reminders);
+  S.photos = f.photos.map(({ data: _, ...p }) => ({ ...p, thumb: new Blob(["x"], { type: "image/jpeg" }) }));
+  S.lastBackup = null;
+  Object.assign(ui, { q: "", estado: "finca", potrero: "" });
+}
+
+/** Cierra hojas y visor que hayan quedado abiertos y va a `hash`. */
+export async function ir(hash: string) {
+  document.querySelectorAll(".overlay,.lb").forEach(x => x.remove());
+  document.body.classList.remove("noscroll");
+  location.hash = hash;
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  await new Promise(r => setTimeout(r, 0));
+}
+
+/** Toca un elemento como lo haría el dedo (click que sube por el documento). */
+export function tocar(sel: string, dentro: ParentNode = document) {
+  const el = dentro.querySelector<HTMLElement>(sel);
+  if (!el) throw new Error("No está: " + sel);
+  el.click();
+  return el;
+}
+
+/** Espera a que terminen las promesas pendientes (hojas que se abren tras un await). */
+export const tanda = () => new Promise(r => setTimeout(r, 0));
+
+/**
+ * Fallas de axe (WCAG 2.0, 2.1 y 2.2, niveles A y AA) en el documento, como texto legible.
+ * El contraste y el tamaño de toque necesitan un navegador que dibuje: se miden en
+ * tests/contraste.test.ts y tests/estilos.test.ts.
+ */
+export async function fallasAxe(raiz: Element | Document = document) {
+  const r = await axe.run(raiz as Element, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] },
+    rules: { "color-contrast": { enabled: false }, "target-size": { enabled: false } },
+    resultTypes: ["violations"],
+  });
+  return r.violations.flatMap(v => v.nodes.map(n => v.id + ": " + n.target.join(" ") + " — " + n.failureSummary?.split("\n")[1]?.trim()));
+}
