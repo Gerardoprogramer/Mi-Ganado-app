@@ -16,7 +16,7 @@ Funciones principales:
 - Ficha de cada animal: datos, fotos a lo largo del tiempo (con edad del animal en cada foto), historial de registros y recordatorios.
 - Registros (vacunas, pesos, cambios de potrero, partos, etc.), con opción de crear un recordatorio para repetir.
 - Pestaña **Pendientes**: recordatorios agrupados en Vencidos / Hoy / Próximos 7 días / Más adelante.
-- Pestaña **Respaldo**: crear y restaurar respaldos, ver espacio usado, pedir almacenamiento persistente, instrucciones de instalación y borrar todo.
+- Pestaña **Respaldo**: crear y restaurar respaldos, ver espacio usado, si ya está «Lista para usar sin internet», pedir almacenamiento persistente, instrucciones de instalación (con «ábrela una vez con internet») y borrar todo.
 - Aviso en la lista si no se ha hecho respaldo o si el último tiene más de 14 días.
 
 ## Estructura de archivos

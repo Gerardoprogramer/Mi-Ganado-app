@@ -72,3 +72,13 @@ export function registerSW():void{
   }catch(e){}
   try{if("caches"in window)caches.delete(CACHE_VIEJA).catch(()=>{})}catch(e){}
 }
+
+/**
+ * Si la app ya abre sin internet: un service worker activo controla esta página (Workbox solo lo
+ * activa cuando terminó de guardar todos los archivos de la app). null si el navegador no tiene
+ * service worker.
+ */
+export async function listaSinInternet(nav:{serviceWorker?:Pick<ServiceWorkerContainer,"controller"|"getRegistration">}=navigator):Promise<boolean|null>{
+  const sw=nav.serviceWorker;if(!sw)return null;
+  try{const reg=await sw.getRegistration();return!!(reg&&reg.active&&sw.controller)}catch(e){return false}
+}
