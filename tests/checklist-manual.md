@@ -3,6 +3,10 @@
 Correr después de cualquier cambio que toque la interfaz, la base de datos o el service worker.
 Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone real desde el ícono de pantalla de inicio.
 
+`npm run test:e2e` ya recorre en un navegador el día de trabajo, las fotos, el respaldo de un celular a otro, abrir sin señal
+y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari de iOS. Lo que solo se ve en un iPhone
+(cámara, «Guardar en Archivos», pantalla de inicio, teclado, letra del sistema, modo avión) se revisa siempre aquí.
+
 ## Datos de prueba
 
 - [ ] Respaldo → Restaurar → elegir `tests/fixtures/respaldo-v2.zip` → «Reemplazar todo».

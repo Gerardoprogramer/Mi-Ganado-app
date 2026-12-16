@@ -46,7 +46,12 @@ src/
 tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md;
                         a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja);
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
-vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest
+e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
+                        registrar, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
+                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion y respaldo-manipulado
+.github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
+vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest (con el tope de cobertura)
+playwright.config.ts    proyectos iphone y android, y el servidor de prueba (build + preview)
 manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 ```
@@ -204,7 +209,12 @@ En los dos formatos:
 
 ## Reglas del proyecto
 
-1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `fake-indexeddb`, `axe-core` y `jsdom`. `axe-core` revisa la accesibilidad (WCAG 2.2 A/AA) de cada pantalla y hoja en las pruebas, y `jsdom` le da el DOM que Node no tiene; los dos solo corren en `tests/` y no entran en `dist/`. Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
+1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `@vitest/coverage-v8`, `fake-indexeddb`, `axe-core`, `jsdom` y `@playwright/test`. Ninguna entra en `dist/`.
+   - `axe-core` revisa la accesibilidad (WCAG 2.2 A/AA) de cada pantalla y hoja en las pruebas, y `jsdom` le da el DOM que Node no tiene; los dos solo corren en `tests/`.
+   - `@vitest/coverage-v8` mide la cobertura (`npm run test:coverage`) con el motor del propio Node, sin instrumentar el código; pone el tope de 90 % a la lógica de datos.
+   - `@playwright/test` corre las pruebas de extremo a extremo (`e2e/`). jsdom no tiene canvas, service worker, CSP aplicada ni pantalla: solo un navegador de verdad prueba el recorrido completo (pantalla → IndexedDB → pantalla), las fotos por el canvas, abrir sin internet y que la CSP no deje ejecutar nada. Los navegadores se bajan aparte (`npx playwright install`), fuera del repositorio.
+
+   Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
 2. **Textos de la interfaz en español de Costa Rica.** Tuteo ("Agrega", "Toca", "Haz"), vocabulario ganadero local (arete, potrero, hato, finca, desparasitar, monta). Fechas con locale `es-CR`. Nada de jerga técnica en pantalla.
 3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Los archivos nuevos entran solos al precache si coinciden con `globPatterns` en `vite.config.ts` (js, css, html, png); otro tipo de archivo hay que agregarlo ahí.
 4. **Prioridad al iPhone.** Probar primero en Safari de iOS y en modo "pantalla de inicio" (standalone). Respetar `env(safe-area-inset-*)`, botones de al menos ~44 px, `font-size` ≥ 16 px en campos (evita el zoom de iOS), `<input type="date">` nativo. Recordar que en iOS los datos de Safari y de la app instalada están **separados**.
@@ -221,11 +231,28 @@ npm install
 npm run dev       # servidor de desarrollo (sin service worker)
 npm run check     # revisión de tipos
 npm test          # pruebas (Vitest)
+npm run test:coverage  # Vitest con cobertura; falla si la lógica de datos baja de 90 % (informe en coverage/)
+npm run test:e2e  # Playwright: compila, sirve con preview y corre e2e/ en iPhone y Android
 npm run build     # tsc + build a dist/ con sw.js y manifest.json
 npm run preview   # sirve dist/ en http://localhost:4173, con service worker
 ```
 
 Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
+
+Cobertura: el tope de 90 % (sentencias, ramas, funciones y líneas) es solo para la lógica de datos, `src/{db,backup,model,lib,photos}` en conjunto, y para `restore.ts`, `export.ts`, `intake.ts` e `idb.ts` por separado. Las pantallas no llevan tope: las cubren los e2e, que no cuentan en la cobertura de Vitest.
+
+Pruebas de extremo a extremo (`e2e/`):
+
+- La primera vez: `npx playwright install chromium webkit`.
+- Corren contra la app compilada en `http://localhost:4173` (si ya hay un `npm run preview` abierto, lo usan tal cual: cerrarlo para probar cambios nuevos).
+- «Hoy» es siempre el 10 de marzo de 2026 (`page.clock`), para que Pendientes no dependa del día.
+- Proyecto `iphone`: WebKit con pantalla de iPhone 13. En Windows usa Chromium con esa pantalla: el WebKit de Playwright para Windows no guarda `Blob` en IndexedDB (no se pueden guardar fotos). `IPHONE_WEBKIT=1` lo fuerza. Proyecto `android`: Chromium con pantalla de Pixel 7.
+- En WebKit la prueba quita `upgrade-insecure-requests` del `index.html` que sirve (WebKit lo aplica también a `http://localhost`). El resto de la CSP se aplica igual.
+- Seguridad: `inyeccion.spec.ts` corre cada carga con la CSP y sin ella (`bypassCSP`), para probar `esc()` solo. Una prueba falla si algo se ejecutó, si la CSP bloqueó algo (llegó al HTML sin escapar), si aparecen elementos o atributos `on*`, o si el texto no se ve tal cual; el mensaje dice la pantalla y el campo.
+- WebKit de Playwright no es Safari de iOS: cámara, «Guardar en Archivos», pantalla de inicio y teclado se siguen probando a mano.
+- Sin regresión visual por capturas: mantenerla cuesta más de lo que aporta aquí.
+
+CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
 
 Pruebas en computadora:
 
@@ -241,6 +268,7 @@ Pruebas en iPhone:
 
 ## Detalles a tener en cuenta
 
+- `body` lleva `overflow-wrap:anywhere`: una palabra más larga que la pantalla (un código de lote, un enlace pegado) se corta en vez de ensanchar la página y correr las hojas.
 - `animal.potrero` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
 - El respaldo ZIP no copia las fotos a memoria: las lee de a una para el CRC y el archivo final las referencia. Con 3000 fotos (665 MB) se arma en unos 8 s en Chrome de escritorio.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
