@@ -55,8 +55,9 @@ export async function ir(hash: string) {
   const { cerrarHojas } = await import("../src/ui/sheet");
   const { cerrarVisor } = await import("../src/ui/lightbox");
   cerrarHojas(); cerrarVisor();
-  location.hash = hash;
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  // jsdom avisa el cambio de hash solo si el hash cambia; si es el mismo, se avisa a mano (como volver a entrar).
+  if (location.hash.slice(1) === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else { const listo = new Promise(r => window.addEventListener("hashchange", r, { once: true })); location.hash = hash; await listo; }
   await new Promise(r => setTimeout(r, 0));
 }
 

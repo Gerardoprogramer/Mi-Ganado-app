@@ -11,8 +11,12 @@ import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { avisarCambio } from "./lib/ocupado";
-import { claveFoco, enfocar } from "./ui/ventana";
+import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
 
+/** Pantalla de la que se viene (para devolver el foco a la tarjeta del animal al volver a la lista). */
+let vengoDe:string|null=null;
+/** Título de la pestaña o de la app en el selector de apps: el de la pantalla, y el nombre de la app. */
+export const tituloDocumento=(h1:string|null|undefined)=>!h1||h1==="Mi Ganado"?"Mi Ganado":h1+" · Mi Ganado";
 // Rutas: "" hato, #pendientes, #ajustes (Respaldo), #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?:boolean){
   const h=location.hash.slice(1);const y=window.scrollY;
@@ -29,6 +33,11 @@ export function render(keep?:boolean){
   else{app.innerHTML=viewList();renderList();tab="hato"}
   tabs(tab);
   if(clave)enfocar(app.querySelector<HTMLElement>(clave));
+  const titulo=tituloPantalla();document.title=tituloDocumento(titulo?.textContent);
+  // Pantalla nueva: el foco va al título (VoiceOver lo lee) o, al volver a la lista, a la tarjeta del animal.
+  if(vengoDe!==null){const de=vengoDe;vengoDe=null;
+    const tarjeta=h===""&&/^(animal|editar)-/.test(de)?app.querySelector<HTMLElement>('a[href="#animal-'+de.replace(/^(animal|editar)-/,"").replace(/["\\]/g,"\\$&")+'"]'):null;
+    if(!enfocar(tarjeta))enfocar(titulo)}
   if(keep)window.scrollTo(0,y);else if(h===""&&ui.scroll)window.scrollTo(0,ui.scroll);else window.scrollTo(0,0);
   avisarCambio();
 }
@@ -38,7 +47,7 @@ export function initRouter(){
   onRender(render);
   window.addEventListener("hashchange",()=>{
     if(lastHash==="")ui.scroll=window.scrollY;
-    lastHash=location.hash.slice(1);
+    vengoDe=lastHash;lastHash=location.hash.slice(1);
     if(!/^editar-|^nuevo$/.test(lastHash)){ui.draft=null;soltarBorrador()}
     render();
   });
