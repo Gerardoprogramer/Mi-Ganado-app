@@ -21,6 +21,7 @@ import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
 import { ajustesExtra } from "./views/ajustes";
 import { renderList } from "./views/list";
+import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
 /** Hay un guardado del formulario de animal en curso. */
 let guardando=false;
@@ -70,7 +71,7 @@ export function initActions(){
         S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
     }
   });
-  document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}});
+  document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}limpiarFaltaIdentificacion(el)});
   document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;
     if(el.id==="fpot"){ui.potrero=el.value;el.classList.toggle("on",!!ui.potrero);renderList()}
     if(el.id==="f-est"){$("#salida").hidden=el.value==="finca";if(el.value!=="finca"&&!$<HTMLInputElement>("#f-ef").value)$<HTMLInputElement>("#f-ef").value=today()}
@@ -79,7 +80,7 @@ export function initActions(){
     const form=e.target as HTMLFormElement;if(form.id!=="fa")return;e.preventDefault();
     const d=leerForm(form),id=currentId(),old=id?byId(id):null;
     const arete=d.arete.trim(),nombre=d.nombre.trim();
-    if(!arete&&!nombre&&!d.areteOficial.trim()){toast("Escribe al menos el arete o el nombre");return}
+    if(!arete&&!nombre&&!d.areteOficial.trim()){marcarFaltaIdentificacion(form);return}
     if(arete&&S.animals.some(a=>a.arete===arete&&a.id!==id&&a.estado==="finca")&&!await confirmBox("Ya tienes otro animal en finca con el arete "+arete+". ¿Guardar de todos modos?","Guardar"))return;
     let nac=d.nacimiento;if(!nac&&d.meses!==""&&+d.meses>=0)nac=addMonths(today(),-Math.round(+d.meses));
     // Copia nueva: el animal en memoria (S) no cambia hasta que la base confirma.

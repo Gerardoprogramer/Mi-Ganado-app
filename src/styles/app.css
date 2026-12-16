@@ -131,6 +131,8 @@ button.row{border-bottom:1px solid var(--line)}
 .panel .bk-listo{margin:10px 0 4px}
 .panel .nota-chica{font-size:13px}
 .panel .error{color:var(--bad)}
+/* Error de un campo del formulario, debajo de él, hasta que se corrige. */
+.error-campo{color:var(--bad);font-weight:600;font-size:15px;margin:-6px 0 13px}
 .panel .persist-txt{margin:0 0 4px}
 .sheet .hoja-sub{margin-top:-6px;color:var(--mut)}
 .sheet .btns.col{flex-direction:column}
