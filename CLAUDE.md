@@ -38,11 +38,12 @@ src/
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
-  ui/                   toast, sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG)
+  ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
-tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md
+tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md;
+                        a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja)
 vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest
 manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
@@ -201,7 +202,7 @@ En los dos formatos:
 
 ## Reglas del proyecto
 
-1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `fake-indexeddb`. Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
+1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `fake-indexeddb`, `axe-core` y `jsdom`. `axe-core` revisa la accesibilidad (WCAG 2.2 A/AA) de cada pantalla y hoja en las pruebas, y `jsdom` le da el DOM que Node no tiene; los dos solo corren en `tests/` y no entran en `dist/`. Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
 2. **Textos de la interfaz en español de Costa Rica.** Tuteo ("Agrega", "Toca", "Haz"), vocabulario ganadero local (arete, potrero, hato, finca, desparasitar, monta). Fechas con locale `es-CR`. Nada de jerga técnica en pantalla.
 3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Los archivos nuevos entran solos al precache si coinciden con `globPatterns` en `vite.config.ts` (js, css, html, png); otro tipo de archivo hay que agregarlo ahí.
 4. **Prioridad al iPhone.** Probar primero en Safari de iOS y en modo "pantalla de inicio" (standalone). Respetar `env(safe-area-inset-*)`, botones de al menos ~44 px, `font-size` ≥ 16 px en campos (evita el zoom de iOS), `<input type="date">` nativo. Recordar que en iOS los datos de Safari y de la app instalada están **separados**.

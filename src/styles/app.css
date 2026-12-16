@@ -8,6 +8,8 @@
 .searchbar input{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:17px}
 /* Texto de ejemplo: se lee (4,5:1), pero más claro que lo escrito, para que no parezca un campo lleno. */
 :is(input,textarea)::placeholder{color:var(--ejemplo);opacity:1}
+/* Títulos que reciben el foco por código (hojas, pantallas): VoiceOver los lee; no hace falta el marco. */
+[tabindex="-1"]:focus{outline:none}
 .searchbar input:focus,.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -48,10 +50,11 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .btn.danger{color:var(--bad);border-color:var(--bad);background:transparent}
 .btn.block{display:flex;width:100%}
 .btn[disabled]{opacity:.5}
-.hero{position:relative;border-radius:var(--r);overflow:hidden;background:var(--soft);aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut);cursor:pointer}
+.hero{position:relative;width:100%;border:0;padding:0;font:inherit;text-align:left;border-radius:var(--r);overflow:hidden;background:var(--soft);aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut);cursor:pointer}
 .hero img{width:100%;height:100%;object-fit:cover;display:block}
 .hero .over{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65) 34px,rgba(0,0,0,.75));color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .hero .over b{font-size:26px;display:block;line-height:1.1}
+.hero .over>span,.hero-vacio,.hero-vacio>span{display:block}
 .hero .over span{font-size:15px;opacity:.92}
 .pills{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
 .pill{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px}
@@ -71,6 +74,11 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .grid span{display:block;font-size:12px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row{display:flex;gap:12px;padding:12px 14px;align-items:center;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border-bottom:0}
+/* Filas que se tocan: son botones (teclado y VoiceOver), con el aspecto de una fila. */
+button.row,.row-main{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer}
+button.row{border-bottom:1px solid var(--line)}
+.row-main{padding:0;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.row .tp,.row .dt,.row .tx,button.row>.grow{display:block}
 .row .tp{font-weight:700;font-size:15px}
 .row .dt{font-size:13px;color:var(--mut)}
 .row .tx{font-size:14.5px;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
@@ -80,7 +88,7 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .check.done{background:var(--pri);color:var(--pri-ink)}
 .late{color:var(--bad);font-weight:700}
 .today{color:var(--acc);font-weight:700}
-.grp{margin:16px 2px 6px;font-size:14px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.grp{margin:16px 2px 6px;line-height:1.4;font-size:14px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .fld{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
 .fld>label,.fld>.flb{font-size:14px;color:var(--mut);font-weight:600}
 .fld input,.fld select,.fld textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--campo);background:var(--card);padding:10px 14px;font-size:16px}
@@ -105,6 +113,8 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .quick button{min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:13.5px;cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom));background:#222;color:#fff;padding:11px 18px;border-radius:999px;z-index:50;font-size:15px;max-width:90vw;text-align:center}
 .toast[hidden]{display:none}
+/* Solo para VoiceOver: no se ve, pero se lee (región de avisos). */
+.solo-lector{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .lb{position:fixed;inset:0;background:#000;z-index:40;display:flex;flex-direction:column;color:#fff}
 .lb-top{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
 .lb-top button,.lb-bar button{min-height:44px;min-width:44px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:12px;padding:11px 15px;font-weight:600;cursor:pointer;font-size:15px}
@@ -121,6 +131,8 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .panel .bk-listo{margin:10px 0 4px}
 .panel .nota-chica{font-size:13px}
 .panel .error{color:var(--bad)}
+/* Error de un campo del formulario, debajo de él, hasta que se corrige. */
+.error-campo{color:var(--bad);font-weight:600;font-size:15px;margin:-6px 0 13px}
 .panel .persist-txt{margin:0 0 4px}
 .sheet .hoja-sub{margin-top:-6px;color:var(--mut)}
 .sheet .btns.col{flex-direction:column}

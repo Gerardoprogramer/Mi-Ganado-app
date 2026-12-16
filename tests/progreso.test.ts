@@ -15,7 +15,7 @@ test("la hoja de progreso trae barra y el aviso de no cerrar la app ni bloquear 
   const html = progresoHTML("Restaurando respaldo", "Si se corta, no se cambia nada.");
   expect(NO_CIERRES).toBe("No cierres la app ni bloquees el celular hasta que termine.");
   expect(html).toContain(NO_CIERRES);
-  expect(html).toMatch(/<progress class="barra" data-p="barra" max="1" value="0">/);
+  expect(html).toMatch(/<progress class="barra" data-p="barra" max="1" value="0" aria-label="[^"]+">/);
   expect(html).toContain("Si se corta, no se cambia nada.");
   // El plan B está, oculto hasta saber que el navegador no deja mantener la pantalla.
   expect(html).toContain('data-p="planb" hidden>');

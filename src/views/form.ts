@@ -7,6 +7,25 @@ import { S, ui } from "../state";
 import { IC } from "../ui/icons";
 import { viewAnimal } from "./animal";
 
+/** Falta con qué identificar al animal. */
+export const FALTA_IDENTIFICACION="Escribe el arete, el nombre o el arete oficial.";
+const CAMPOS_ID=["f-arete","f-nombre","f-oficial"];
+/**
+ * Muestra el error debajo del arete y lleva el foco ahí: VoiceOver lee la etiqueta y el error
+ * (aria-describedby). Queda a la vista hasta que se escribe en uno de los tres campos.
+ */
+export function marcarFaltaIdentificacion(form:HTMLFormElement){
+  const p=form.querySelector<HTMLElement>("#f-error")!;p.textContent=FALTA_IDENTIFICACION;p.hidden=false;
+  for(const id of CAMPOS_ID){const i=form.querySelector<HTMLInputElement>("#"+id)!;i.setAttribute("aria-invalid","true");i.setAttribute("aria-describedby","f-error")}
+  form.querySelector<HTMLInputElement>("#f-arete")!.focus();
+}
+/** Quita el error cuando se escribe en arete, nombre o arete oficial. */
+export function limpiarFaltaIdentificacion(el:Element){
+  const form=el.closest("form");if(!form||!CAMPOS_ID.includes(el.id))return;
+  const p=form.querySelector<HTMLElement>("#f-error");if(!p||p.hidden)return;
+  p.hidden=true;p.textContent="";
+  for(const id of CAMPOS_ID){const i=form.querySelector("#"+id);i?.removeAttribute("aria-invalid");i?.removeAttribute("aria-describedby")}
+}
 export function viewForm(id:string|null){
   const a=id?byId(id):null;if(id&&!a)return viewAnimal(id);
   if(!ui.draft||ui.draft.forId!==(id||null)){soltarBorrador();ui.draft={forId:id||null,photos:[]}}
@@ -16,6 +35,7 @@ export function viewForm(id:string|null){
   '<form id="fa" autocomplete="off">'+
   (!a?'<div class="fld"><span class="flb">Foto</span><div class="two"><button type="button" class="btn" data-act="draft-cam">'+IC.foto.replace("<svg",'<svg width="22" height="22"')+' Tomar foto</button><button type="button" class="btn" data-act="draft-gal">Galería</button></div><div class="draftph" id="draftph">'+ui.draft.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("")+"</div></div>":"")+
   '<div class="two"><div class="fld"><label for="f-arete">Arete</label><input id="f-arete" name="arete" inputmode="text" value="'+esc(v.arete)+'" placeholder="Ej. 1234"></div><div class="fld"><label for="f-nombre">Nombre</label><input id="f-nombre" name="nombre" value="'+esc(v.nombre)+'" placeholder="Opcional"></div></div>'+
+  '<p class="error-campo" id="f-error" hidden></p>'+
   '<div class="fld"><label for="f-oficial">Arete oficial de trazabilidad</label><input id="f-oficial" name="areteOficial" value="'+esc(v.areteOficial)+'" placeholder="Número del arete oficial"></div>'+
   '<div class="two"><div class="fld"><label for="f-sexo">Sexo</label><select id="f-sexo" name="sexo"><option value="H" '+(v.sexo==="H"?"selected":"")+'>Hembra</option><option value="M" '+(v.sexo==="M"?"selected":"")+">Macho</option></select></div>"+
   '<div class="fld"><label for="f-raza">Raza</label><input id="f-raza" name="raza" list="razas" value="'+esc(v.raza)+'"><datalist id="razas">'+RAZAS.map(r=>'<option value="'+esc(r)+'">').join("")+"</datalist></div></div>"+

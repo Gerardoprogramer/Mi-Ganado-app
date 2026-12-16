@@ -4,7 +4,7 @@ import { today, ymd } from "../lib/dates";
 import { agregarFotos, type FotoNueva } from "../db/repo";
 import { ui, loadAll, requestRender } from "../state";
 import { byId } from "../model/queries";
-import { toast, avisarFallo } from "../ui/toast";
+import { toast, avisarFallo, avisoError } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
 import { fechaExif } from "./exif";
 import { conTrabajo } from "../lib/ocupado";
@@ -43,6 +43,8 @@ export const fechaDe=(camara:boolean)=>async(f:File)=>{
   return await fechaExif(f,hoy)??(f.lastModified?ymd(new Date(f.lastModified)):hoy);
 };
 
+/** Si alguna foto falló, el mensaje queda en una hoja hasta tocar «Entendido»; si no, mensaje corto. */
+const avisarFotos=(msg:string,fallo:boolean)=>{if(fallo)avisoError(msg);else toast(msg)};
 /** Recibe fotos de la cámara o la galería según `ui.target` (borrador de animal nuevo o animal existente). */
 async function recibirFotos(files:File[],camara:boolean){
   const t=ui.target;if(!t||!files.length)return;
@@ -52,13 +54,13 @@ async function recibirFotos(files:File[],camara:boolean){
       const r=await procesarVarias(files,fechaDe(camara));
       ui.draft!.photos.push(...r.fotos);
       const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
-      toast(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas?7000:undefined);return;
+      avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas>0);return;
     }
     const a=byId(t.id);if(!a)return;
     // Primero se preparan todas; después se guardan (con la portada) en una sola transacción.
     const r=await procesarVarias(files,fechaDe(camara));
     if(r.fotos.length){await agregarFotos(a,r.fotos);await loadAll();requestRender(true)}
-    toast(mensajeFotos({...r,guardadas:r.fotos.length}),r.fallidas?7000:undefined);
+    avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length}),r.fallidas>0);
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }
 export function initPhotoInputs(){

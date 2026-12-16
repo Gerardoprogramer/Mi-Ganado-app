@@ -35,7 +35,7 @@ test("en el visor, Borrar está arriba, en el lado opuesto a Cerrar, y no junto 
   const html = visorHTML(["blob:a"]);
   const arriba = /<div class="lb-top">([\s\S]*?)<\/div>/.exec(html)![1];
   const abajo = /<div class="lb-bar">([\s\S]*?)<\/div>/.exec(html)![1];
-  expect(arriba).toMatch(/^<button data-lb="close">Cerrar<\/button><span id="lbn"><\/span><button class="del" data-lb="del">Borrar<\/button>$/);
+  expect(arriba).toMatch(/^<button data-lb="close">Cerrar<\/button><span id="lbn"><\/span><button class="del" data-lb="del" aria-label="Borrar esta foto">Borrar<\/button>$/);
   expect(abajo).not.toContain("del");
   expect(abajo).toMatch(/data-lb="prev"[\s\S]*data-lb="cover"[\s\S]*data-lb="edit"[\s\S]*data-lb="next"/);
 });
