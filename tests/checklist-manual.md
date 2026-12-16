@@ -92,3 +92,15 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 3. Elige de la galería una foto vieja (de hace meses): debe quedar con la fecha en que se tomó, no la de hoy.
 4. Android (Chrome): elige una foto HEIC (por ejemplo, una que te pasaron por Drive) junto con otras JPG. Las JPG se guardan y sale «…1 no se pudo abrir. Puede estar en un formato que este celular no abre (como HEIC)…».
 5. Android: **Tomar foto** abre la cámara.
+
+## Accesibilidad
+
+### Al sol y con guantes
+
+1. Con el brillo al máximo, al sol (o junto a una ventana): se leen las fechas grises, «Hoy» en naranja, el número de las insignias y el nombre sobre la portada, también con una foto clara.
+2. En el formulario de animal y en las hojas se ve el borde de cada campo; las tarjetas se separan del fondo.
+3. Modo oscuro: el número de las insignias (lista y pestaña Pendientes) y «Vendido» se leen en texto oscuro.
+4. Con un guante o el dedo gordo: marca un recordatorio con el círculo, toca «1 semana» y los filtros de la lista sin fallar.
+5. Al editar un registro o un recordatorio, «Borrar este registro» está abajo, aparte de Guardar.
+6. En el visor, Borrar está arriba a la derecha; abajo solo ‹ Portada Editar ›.
+7. Restaurar: «Reemplazar todo lo que hay ahora» se ve en rojo.

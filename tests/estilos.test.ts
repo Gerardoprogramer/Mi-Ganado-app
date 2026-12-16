@@ -54,3 +54,23 @@ test("lo que llega a los bordes respeta las zonas seguras de los lados (horizont
     expect(d, sel).toMatch(/safe-area-inset-(top|bottom)/);
   }
 });
+
+/** Valor en px de `prop` en las reglas de `sel` (la última gana). */
+const px = (sel: string, prop: string) => {
+  const v = reglasDe(sel).map(r => new RegExp("(?:^|;)" + prop + ":([\\d.]+)px").exec(r.decl)).filter(Boolean).at(-1);
+  return v ? +v[1] : null;
+};
+test("todo lo que se toca mide 44 px o más (uso con guantes o manos sucias)", () => {
+  // Alto: min-height o height.
+  for (const sel of [".back", ".chip", ".fab", ".btn", ".acts button", ".banner button", ".check", ".quick button", ".lb-top button", ".cumplidos summary", ".fld input"])
+    expect(Math.max(px(sel, "min-height") ?? 0, px(sel, "height") ?? 0), sel).toBeGreaterThanOrEqual(44);
+  // Ancho de los botones de un solo signo.
+  for (const sel of [".back", ".fab", ".check", ".lb-top button"])
+    expect(Math.max(px(sel, "min-width") ?? 0, px(sel, "width") ?? 0), sel).toBeGreaterThanOrEqual(44);
+});
+
+test("el atributo hidden esconde aunque la clase ponga display (Peso y Nuevo potrero en la hoja de registro)", () => {
+  expect(BASE).toContain("[hidden]{display:none!important}");
+  // Los campos que se esconden con hidden tienen una clase con display propio.
+  expect(reglasDe(".fld").some(r => /display:flex/.test(r.decl))).toBe(true);
+});
