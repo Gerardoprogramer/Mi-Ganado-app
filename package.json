@@ -9,9 +9,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
     "check": "tsc -p ."
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
     "fake-indexeddb": "^6.2.9",
