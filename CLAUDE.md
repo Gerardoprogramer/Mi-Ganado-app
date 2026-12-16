@@ -12,9 +12,10 @@
 
 Funciones principales:
 
-- Lista del hato con búsqueda (arete, nombre, potrero, raza, madre, notas) y filtros por estado y potrero.
+- Lista del hato con búsqueda (arete, nombre, potrero, raza, madre, notas; el arete exacto va primero, y «Buscar» abre la ficha si queda uno), botón «123» para el teclado de números y filtros por estado y potrero, todos a la vista.
 - Ficha de cada animal: datos, fotos a lo largo del tiempo (con edad del animal en cada foto), historial de registros y recordatorios.
-- Registros (vacunas, pesos, cambios de potrero, partos, etc.), con opción de crear un recordatorio para repetir.
+- Registros (vacunas, pesos, cambios de potrero, partos, etc.), con «Usados antes» (detalles ya usados en ese tipo) y opción de crear un recordatorio para repetir (atajos 1 mes a 1 año).
+- «Foto» en la ficha abre la cámara directo; la galería tiene su botón en la sección Fotos.
 - Pestaña **Pendientes**: recordatorios agrupados en Vencidos / Hoy / Próximos 7 días / Más adelante.
 - Pestaña **Respaldo**: crear y restaurar respaldos, ver espacio usado, si ya está «Lista para usar sin internet», pedir almacenamiento persistente, instrucciones de instalación (con «ábrela una vez con internet») y borrar todo.
 - Aviso en la lista si no se ha hecho respaldo o si el último tiene más de 14 días.
@@ -38,7 +39,7 @@ src/
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
-  ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG)
+  ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
@@ -246,4 +247,5 @@ Pruebas en iPhone:
 - iOS:
   - En una pestaña de Safari los datos se pueden borrar solos: la lista muestra un aviso fijo para instalarla.
   - En la app instalada, borrar el ícono borra los datos: Respaldo lo avisa.
+  - Letra (`ui/letra.ts`): todo el CSS va en rem. En Safari, `html.letra-sistema` usa `font:-apple-system-body`, que sigue a Ajustes → Texto más grande (de 14 a 53 px). Los campos usan `max(16px,min(…rem,32px))`: nunca menos de 16 px (iOS agranda la pantalla) ni tanto que se corte lo escrito. Títulos, pestañas y visor tienen tope (`min(…rem,…px)`, al menos el doble del tamaño normal). Plan B: `LETRA_SISTEMA = false` deja solo rem.
   - Teclado (`ui/teclado.ts`): el teclado no achica la página y tapa las hojas de abajo. Con `visualViewport` la hoja se pone en la parte visible (clase `teclado` en `<html>`). Si eso falla en algún iPhone, `AJUSTE_TECLADO = false` deja el plan B: hoja de 92 % de alto como mucho, desplazable. En Android lo resuelve `interactive-widget=resizes-content` en el viewport. Mientras se escribe se esconden pestañas, botón + y aviso de versión.

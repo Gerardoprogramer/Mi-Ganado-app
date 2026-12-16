@@ -11,7 +11,10 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 ## Hato
 
 - [ ] Buscar por arete, nombre, potrero y con tildes («lucera» encuentra «Lucera»).
-- [ ] Filtros En finca / Vendidos / Muertos / Todos y filtro de potrero.
+- [ ] El arete escrito tal cual sale primero (con aretes 12, 112 y 120, buscar «12» deja al 12 arriba).
+- [ ] Con un solo animal en la lista, «Buscar» del teclado abre su ficha; con varios, solo esconde el teclado.
+- [ ] «123» cambia el teclado a números (se pone verde) y se puede volver a letras; al cerrar y abrir la app sigue como lo dejaste.
+- [ ] Filtros En finca / Vendidos / Muertos / Todos y filtro de potrero, todos a la vista sin deslizar de lado.
 - [ ] El aviso de respaldo aparece si nunca se ha respaldado o hace más de 14 días.
 
 ## Animal
@@ -19,9 +22,11 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 - [ ] Crear animal con foto (cámara y galería), con fecha de nacimiento y con «edad aprox. en meses».
 - [ ] Aviso de arete repetido en finca.
 - [ ] Editar datos; cambiar estado a Vendido/Muerto muestra fecha y detalle de salida.
-- [ ] Agregar foto desde la ficha; el visor permite deslizar, poner portada, editar fecha/nota y borrar.
+- [ ] «Foto» en la ficha abre la cámara directo; «Agregar fotos de la galería» (en Fotos) abre la galería. Sin fotos, tocar la portada vacía abre la cámara.
+- [ ] El visor permite deslizar, poner portada, editar fecha/nota y borrar.
 - [ ] Registrar vacuna, peso (sale «Último peso») y cambio de potrero (cambia el potrero del animal).
-- [ ] Registro con «Recordarme repetir en (días)» crea el recordatorio.
+- [ ] Registro con «Recordarme repetir en (días)» crea el recordatorio; «1 mes», «3 meses», «6 meses» y «1 año» llenan los días.
+- [ ] En un registro nuevo, «Usados antes» muestra los detalles de ese tipo ya usados; tocar uno lo pone en Detalle.
 - [ ] Eliminar animal borra fotos, registros y recordatorios.
 
 ## Pendientes
@@ -105,11 +110,24 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 6. En el visor, Borrar está arriba a la derecha; abajo solo ‹ Portada Editar ›.
 7. Restaurar: «Reemplazar todo lo que hay ahora» se ve en rojo.
 
+### Tamaño de letra
+
+En iPhone: Ajustes → Accesibilidad → Pantalla y tamaño del texto → Texto más grande (con «Tamaños más grandes» activado para llegar al máximo). Probar en la app instalada.
+
+1. Con la letra al mínimo: todo se lee y los campos no agrandan la pantalla al tocarlos.
+2. Con la letra al máximo, en la lista, la ficha, Registrar, Recordar, editar un registro, el visor, Pendientes, Respaldo y el formulario de animal:
+   - no hay texto cortado ni nada que obligue a deslizar de lado;
+   - los botones bajan de fila en vez de salirse;
+   - en Datos de la ficha, el valor baja debajo de su etiqueta;
+   - las pestañas de abajo se leen y el botón + no las tapa.
+3. Plan B, si algo se rompe en un iPhone: `LETRA_SISTEMA = false` en `src/ui/letra.ts`. La letra deja de seguir a Ajustes (queda solo el zoom de Safari).
+4. Modo oscuro: el ícono del calendario en los campos de fecha se ve (no negro sobre oscuro).
+
 ### VoiceOver (iPhone) y teclado
 
 Activar VoiceOver: Ajustes → Accesibilidad → VoiceOver (o triple clic al botón lateral si está configurado).
 
-1. Lista: el buscador se lee «Buscar animal». Los filtros dicen «seleccionado» en el que está puesto. La insignia se lee «2 recordatorios pendientes, con alguno para hoy o vencido»; la pestaña, «Pendientes, 1 para hoy o vencido».
+1. Lista: el buscador se lee «Buscar animal»; el botón de al lado, «123, teclado de números» con su estado. Los filtros dicen «seleccionado» en el que está puesto. La insignia se lee «2 recordatorios pendientes, con alguno para hoy o vencido»; la pestaña, «Pendientes, 1 para hoy o vencido».
 2. Abre un animal: VoiceOver empieza en su título. La portada se lee «Ver fotos: …, botón». Las filas del historial y de recordatorios se leen como botones; el círculo dice «Marcar como hecho: <texto>».
 3. Toca Registrar: VoiceOver lee «Nuevo registro». Con un dedo deslizando no se sale de la hoja a la página de atrás. Toca Cancelar: vuelve a «Registrar».
 4. Guarda un registro: se oye «Guardado».
