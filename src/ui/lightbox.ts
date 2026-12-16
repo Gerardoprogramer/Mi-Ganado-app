@@ -13,13 +13,16 @@ import type { Foto } from "../model/types";
 /** Hoja para editar la fecha y la nota de una foto. */
 export const editFotoHTML=(p:Foto)=>'<h3>Editar foto</h3><form><div class="fld"><label for="p-f">Fecha de la foto</label><input id="p-f" type="date" name="fecha" value="'+esc(p.fecha)+'" required></div><div class="fld"><label for="p-n">Nota</label><input id="p-n" name="nota" value="'+esc(p.nota)+'" placeholder="Opcional"></div><div class="btns"><button type="button" class="btn" data-x="c">Cancelar</button><button class="btn primary">Guardar</button></div></form>';
 
+/** Visor: Cerrar y Borrar arriba, en lados opuestos; abajo los botones de todos los días (‹ Portada Editar ›). */
+export const visorHTML=(urls:string[])=>'<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span><button class="del" data-lb="del">Borrar</button></div><div class="lb-track">'+urls.map(u=>'<div class="lb-slide"><img alt="" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc"></div><div class="lb-bar"><button data-lb="prev" aria-label="Anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button data-lb="next" aria-label="Siguiente">›</button></div>';
+
 export async function openLightbox(aid:string|null,pid:string|undefined){
   const ph=photosOf(aid);if(!ph.length)return;const a=byId(aid)!;
   let idx=Math.max(0,ph.findIndex(p=>p.id===pid));
   const fulls=await Promise.all(ph.map(p=>getOne("full",p.id)));
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
-  el.innerHTML='<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span></div><div class="lb-track">'+urls.map(u=>'<div class="lb-slide"><img alt="" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc"></div><div class="lb-bar"><button data-lb="prev" aria-label="Anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button class="del" data-lb="del">Borrar</button><button data-lb="next" aria-label="Siguiente">›</button></div>';
+  el.innerHTML=visorHTML(urls);
   document.body.appendChild(el);avisarCambio();
   const tr=$(".lb-track",el);let t:ReturnType<typeof setTimeout>|undefined;
   const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" / "+ph.length;

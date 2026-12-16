@@ -9,7 +9,7 @@ import { toast, avisarFallo } from "../ui/toast";
 import type { Evento } from "../model/types";
 
 type DatosRegistro=Pick<Evento,"tipo"|"fecha"|"detalle"|"peso"|"potrero">;
-/** HTML de la hoja de registro. `editando` muestra Borrar en vez de Cancelar y quita "repetir". */
+/** HTML de la hoja de registro. `editando` agrega Borrar, aparte y abajo, y quita "repetir". */
 export function eventSheetHTML(e:DatosRegistro,pots:string[],editando:boolean){
   return'<h3>'+(editando?"Editar registro":"Nuevo registro")+'</h3><form autocomplete="off">'+
   '<div class="fld"><label for="e-tipo">Tipo</label><select id="e-tipo" name="tipo">'+TIPOS.map(t=>'<option '+(e.tipo===t?"selected":"")+">"+esc(t)+"</option>").join("")+"</select></div>"+
@@ -18,7 +18,8 @@ export function eventSheetHTML(e:DatosRegistro,pots:string[],editando:boolean){
   '<div class="fld" id="e-potw" hidden><label for="e-pot">Nuevo potrero</label><input id="e-pot" name="potrero" list="e-pots" value="'+esc(e.potrero)+'"><datalist id="e-pots">'+pots.map(p=>'<option value="'+esc(p)+'">').join("")+"</datalist></div>"+
   '<div class="fld"><label for="e-det">Detalle</label><textarea id="e-det" name="detalle" placeholder="Producto, dosis, observaciones…">'+esc(e.detalle)+"</textarea></div>"+
   (editando?"":'<div class="fld"><label for="e-rep">Recordarme repetir en (días)</label><input id="e-rep" name="rep" type="number" inputmode="numeric" min="1" placeholder="Opcional. Ej. 30"><small>Crea un recordatorio automático en Pendientes.</small></div>')+
-  '<div class="btns">'+(editando?'<button type="button" class="btn danger" data-x="del">Borrar</button>':'<button type="button" class="btn" data-x="cancel">Cancelar</button>')+'<button class="btn primary" type="submit">Guardar</button></div></form>';
+  '<div class="btns"><button type="button" class="btn" data-x="cancel">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>'+
+  (editando?'<div class="zona-borrar"><button type="button" class="btn danger block" data-x="del">Borrar este registro</button></div>':"")+"</form>";
 }
 /** Hoja para crear (sin `ev`) o editar un registro del historial. */
 export function eventSheet(animalId:string|null,ev?:Evento){
