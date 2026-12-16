@@ -5,24 +5,52 @@ import { agregarFotos, type FotoNueva } from "../db/repo";
 import { ui, loadAll, requestRender } from "../state";
 import { byId } from "../model/queries";
 import { toast, avisarFallo } from "../ui/toast";
-import { procesarFoto } from "./process";
+import { procesarFoto, FotoIlegible } from "./process";
+
+/** Fotos que se pudieron preparar y cuántas no (`ilegibles`: el celular no pudo abrir el archivo). */
+export interface Recibidas{fotos:FotoNueva[];fallidas:number;ilegibles:number}
+
+/** Prepara las fotos de a una. Si una falla, sigue con las demás y la cuenta. */
+export async function procesarVarias(files:File[],fecha:(f:File)=>Promise<string>|string,procesar:typeof procesarFoto=procesarFoto):Promise<Recibidas>{
+  const r:Recibidas={fotos:[],fallidas:0,ilegibles:0};
+  for(const f of files){
+    try{r.fotos.push({...(await procesar(f)),fecha:await fecha(f)})}
+    catch(e){console.warn("No se pudo preparar una foto:",e);r.fallidas++;if(e instanceof FotoIlegible)r.ilegibles++}
+  }
+  return r;
+}
+
+const PISTA_FORMATO=" Puede estar en un formato que este celular no abre (como HEIC): tómala con la cámara de la app o elige otra.";
+
+/** Mensaje al terminar: cuántas se guardaron y, si alguna falló, por qué puede ser. `agregadas` es para el animal nuevo. */
+export function mensajeFotos(r:Pick<Recibidas,"fallidas"|"ilegibles">&{guardadas:number},agregadas=false):string{
+  const{guardadas:g,fallidas:f,ilegibles:i}=r;
+  if(!f)return g>1?(agregadas?"Fotos agregadas":"Fotos guardadas"):(agregadas?"Foto agregada":"Foto guardada");
+  const pista=i?PISTA_FORMATO:" Vuelve a intentar.";
+  if(!g)return(f===1?"No se pudo abrir la foto.":"No se pudo abrir ninguna de las "+f+" fotos.")+pista+" No se cambió nada.";
+  return(g===1?"Se "+(agregadas?"agregó":"guardó")+" 1 foto":"Se "+(agregadas?"agregaron ":"guardaron ")+g+" fotos")+
+    ", pero "+(f===1?"1 no se pudo abrir.":f+" no se pudieron abrir.")+pista;
+}
+
+/** Fecha de cada foto: hoy si viene de la cámara; si viene de la galería, la del archivo. */
+const fechaDe=(camara:boolean)=>(f:File)=>camara||!f.lastModified?today():ymd(new Date(f.lastModified));
 
 /** Recibe fotos de la cámara o la galería según `ui.target` (borrador de animal nuevo o animal existente). */
 async function recibirFotos(files:File[],camara:boolean){
   const t=ui.target;if(!t||!files.length)return;
-  toast("Guardando foto…");
+  toast(files.length>1?"Guardando fotos…":"Guardando foto…",60000);
   try{
     if(t.type==="draft"){
-      for(const f of files){ui.draft!.photos.push({...(await procesarFoto(f)),fecha:today()})}
+      const r=await procesarVarias(files,()=>today());
+      ui.draft!.photos.push(...r.fotos);
       const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
-      toast(files.length>1?"Fotos agregadas":"Foto agregada");return;
+      toast(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas?7000:undefined);return;
     }
     const a=byId(t.id);if(!a)return;
-    // Primero se procesan todas; después se guardan (con la portada) en una sola transacción.
-    const fotos:FotoNueva[]=[];
-    for(const f of files)fotos.push({...(await procesarFoto(f)),fecha:camara||!f.lastModified?today():ymd(new Date(f.lastModified))});
-    await agregarFotos(a,fotos);
-    await loadAll();toast(files.length>1?"Fotos guardadas":"Foto guardada");requestRender(true);
+    // Primero se preparan todas; después se guardan (con la portada) en una sola transacción.
+    const r=await procesarVarias(files,fechaDe(camara));
+    if(r.fotos.length){await agregarFotos(a,r.fotos);await loadAll();requestRender(true)}
+    toast(mensajeFotos({...r,guardadas:r.fotos.length}),r.fallidas?7000:undefined);
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }
 export function initPhotoInputs(){
