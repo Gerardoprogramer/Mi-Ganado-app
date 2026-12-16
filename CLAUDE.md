@@ -36,7 +36,7 @@ src/
   lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock)
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
-  photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería)
+  photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
   ui/                   toast, sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
@@ -87,7 +87,7 @@ Se exige al menos `arete`, `nombre` o `areteOficial`. Si el arete ya existe en o
 |---|---|---|
 | `id` | string | |
 | `animalId` | string | |
-| `fecha` | string | `YYYY-MM-DD`. Hoy si viene de la cámara; `lastModified` del archivo si viene de la galería. Editable. |
+| `fecha` | string | `YYYY-MM-DD`. Hoy si viene de la cámara. De la galería, la fecha de la toma del EXIF (`photos/exif.ts`, lector mínimo que solo lee esa fecha); si no la trae, `lastModified` del archivo. Editable. |
 | `nota` | string | |
 | `thumb` | Blob | JPEG 360 px. |
 | `creado` | number | ms |

@@ -6,6 +6,7 @@ import { ui, loadAll, requestRender } from "../state";
 import { byId } from "../model/queries";
 import { toast, avisarFallo } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
+import { fechaExif } from "./exif";
 
 /** Fotos que se pudieron preparar y cuántas no (`ilegibles`: el celular no pudo abrir el archivo). */
 export interface Recibidas{fotos:FotoNueva[];fallidas:number;ilegibles:number}
@@ -32,8 +33,14 @@ export function mensajeFotos(r:Pick<Recibidas,"fallidas"|"ilegibles">&{guardadas
     ", pero "+(f===1?"1 no se pudo abrir.":f+" no se pudieron abrir.")+pista;
 }
 
-/** Fecha de cada foto: hoy si viene de la cámara; si viene de la galería, la del archivo. */
-const fechaDe=(camara:boolean)=>(f:File)=>camara||!f.lastModified?today():ymd(new Date(f.lastModified));
+/**
+ * Fecha de cada foto: hoy si viene de la cámara. De la galería, la de la toma (EXIF); si el archivo
+ * no la trae, la de modificación del archivo (en iPhone suele ser el momento en que se eligió).
+ */
+export const fechaDe=(camara:boolean)=>async(f:File)=>{
+  const hoy=today();if(camara)return hoy;
+  return await fechaExif(f,hoy)??(f.lastModified?ymd(new Date(f.lastModified)):hoy);
+};
 
 /** Recibe fotos de la cámara o la galería según `ui.target` (borrador de animal nuevo o animal existente). */
 async function recibirFotos(files:File[],camara:boolean){
@@ -41,7 +48,7 @@ async function recibirFotos(files:File[],camara:boolean){
   toast(files.length>1?"Guardando fotos…":"Guardando foto…",60000);
   try{
     if(t.type==="draft"){
-      const r=await procesarVarias(files,()=>today());
+      const r=await procesarVarias(files,fechaDe(camara));
       ui.draft!.photos.push(...r.fotos);
       const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
       toast(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas?7000:undefined);return;
