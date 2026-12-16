@@ -38,6 +38,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         skipWaiting: false,
         clientsClaim: true,
+        // Transición desde las versiones que se actualizaban solas (public/sw-transicion.js).
+        importScripts: ["sw-transicion.js"],
       },
     }),
   ],

@@ -12,6 +12,11 @@ import { montarAvisoVersion } from "./ui/version";
 
 /** Caché del service worker escrito a mano (antes de Vite). Workbox no la conoce, así que se borra aquí. */
 const CACHE_VIEJA="mi-ganado-v1";
+/** Marca de que en este celular ya corre una versión con el aviso (la lee public/sw-transicion.js). */
+export const CACHE_AJUSTES="mi-ganado-ajustes";
+export async function marcarAvisoVersion(scope:string,c:Pick<CacheStorage,"open">=caches){
+  const cache=await c.open(CACHE_AJUSTES);await cache.put(new URL("aviso-version",scope).href,new Response("1"));
+}
 /** Cada cuánto, como mucho, se revisa si hay versión nueva al volver a la app. */
 export const CADA_REVISION=60*60*1000;
 
@@ -66,6 +71,7 @@ export function registerSW():void{
         let refrescar=()=>{};
         const a=crearActualizador({sw,reg,ahora:()=>Date.now(),recargar:()=>location.reload(),alHayNueva:()=>refrescar()});
         refrescar=montarAvisoVersion(a);refrescar();
+        if("caches"in window)marcarAvisoVersion(reg.scope).catch(()=>{});
         document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")a.revisar()});
       }).catch(()=>{});
     }

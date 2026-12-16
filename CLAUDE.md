@@ -25,7 +25,7 @@ Proyecto Vite + TypeScript (`strict`), sin framework de interfaz. Las vistas arm
 
 ```
 index.html              esqueleto: meta, #app, #tabs, inputs de archivo, #toast
-public/                 íconos (se copian tal cual a dist/)
+public/                 íconos y sw-transicion.js (se copian tal cual a dist/)
 src/
   main.ts               arranque: abre la base, carga, primer render, registra el SW
   pwa.ts                registro de sw.js, versión nueva (revisar, Actualizar) y borrado de la caché vieja "mi-ganado-v1"
@@ -57,6 +57,7 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
   - aviso «Hay una versión nueva de Mi Ganado» con **Más tarde** y **Actualizar**. Actualizar manda `SKIP_WAITING` y recarga una vez cuando la versión nueva ya manda;
   - nunca se recarga sola. El aviso no sale con un respaldo, una restauración o fotos en curso (`lib/ocupado.ts`), con una hoja abierta, el visor o el formulario de animal;
   - si nadie toca Actualizar, la versión nueva entra al abrir la app desde cero.
+  - transición (`public/sw-transicion.js`, cargado con `importScripts`): si en el celular nunca corrió una versión con el aviso (marca `aviso-version` en la caché `mi-ganado-ajustes`, la deja `src/pwa.ts`), la versión nueva entra sola una última vez, como las de antes. No borrar ese archivo mientras queden usuarios con versiones de antes de este cambio.
 
 ## Modelo de datos
 
