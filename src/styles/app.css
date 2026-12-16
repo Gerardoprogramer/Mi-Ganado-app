@@ -11,11 +11,12 @@
 /* Títulos que reciben el foco por código (hojas, pantallas): VoiceOver los lee; no hace falta el marco. */
 [tabindex="-1"]:focus{outline:none}
 .searchbar input:focus,.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:9px 15px;font-size:.9375rem;cursor:pointer;white-space:nowrap}
+/* Filtros: todos a la vista, sin deslizar. Los de estado en columnas (4 con letra normal, menos si es grande);
+   el de potrero en su propia fila, con la flecha de lista. */
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.9rem),1fr));gap:8px;padding:2px 0 10px}
+.chip{min-width:0;min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:9px 6px;font-size:.9375rem;cursor:pointer;text-align:center;overflow-wrap:anywhere}
 .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
-select.chip{appearance:none;padding-right:15px;font-size:max(16px,min(1rem,32px))}
+select.chip{grid-column:1/-1;width:100%;text-align:left;padding:9px 15px;font-size:max(16px,min(1rem,32px))}
 .list{display:flex;flex-direction:column;gap:10px}
 /* Tarjetas: se separan del fondo con sombra suave; el borde fuerte es solo para los campos de escritura. */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sombra)}

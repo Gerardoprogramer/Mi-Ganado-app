@@ -31,7 +31,7 @@ export function viewList(){
   '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
   '<div class="chips" role="group" aria-label="Filtrar">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
     '<button type="button" class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'" aria-pressed="'+(ui.estado===v)+'">'+l+"</button>").join("")+
-  (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+
+  (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Filtrar por potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+
   '</div><div id="lista" class="list"></div><a class="fab" href="#nuevo" aria-label="Agregar animal">+</a>';
 }
 export function renderList(){
