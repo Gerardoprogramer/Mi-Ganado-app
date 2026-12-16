@@ -82,8 +82,11 @@ export async function llenarAnimal(page: Page, d: DatosAnimal) {
   }
 }
 
-/** Agrega un animal desde el botón + de la lista, con fotos opcionales de la cámara, y espera su ficha. */
-export async function agregarAnimal(page: Page, d: DatosAnimal, fotos: string[] = []) {
+/**
+ * Agrega un animal desde el botón + de la lista, con fotos opcionales de la cámara, y espera su ficha.
+ * `revisarTitulo: false` deja el título para después (las pruebas de inyección revisan antes qué se ejecutó).
+ */
+export async function agregarAnimal(page: Page, d: DatosAnimal, fotos: string[] = [], { revisarTitulo = true } = {}) {
   await page.goto("./#");
   await page.getByRole("link", { name: "Agregar animal" }).first().click();
   await expect(titulo(page)).toHaveText("Nuevo animal");
@@ -94,7 +97,9 @@ export async function agregarAnimal(page: Page, d: DatosAnimal, fotos: string[] 
   await llenarAnimal(page, d);
   await page.locator("#fa").getByRole("button", { name: "Guardar" }).click();
   // Si el arete se repite, la app pregunta; quien llama decide.
-  if (!(await page.locator(".overlay").count())) await expect(titulo(page), "No se abrió la ficha del animal recién guardado").toHaveText(d.arete ? "Arete " + d.arete : d.nombre || "Sin identificar");
+  if (await page.locator(".overlay").count()) return;
+  await expect(page, "Formulario: al guardar no se abrió la ficha del animal").toHaveURL(/#animal-/);
+  if (revisarTitulo) await expect(titulo(page), "Ficha nueva: el título no es el del animal").toHaveText(d.arete ? "Arete " + d.arete : d.nombre || "Sin identificar");
 }
 
 /** Vuelve a la lista del hato con la búsqueda vacía (la app recuerda lo último buscado). */
