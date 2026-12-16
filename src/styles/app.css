@@ -117,7 +117,8 @@ button.row{border-bottom:1px solid var(--line)}
 .sheet .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .sheet .btns .btn{flex:1 1 8rem}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.quick button{min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:.8438rem;cursor:pointer}
+.quick button{min-height:44px;max-width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:.8438rem;cursor:pointer;overflow-wrap:anywhere}
+.quick-tit{flex-basis:100%;font-size:min(.7812rem,25px);color:var(--mut)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alto-tabs) + 36px + env(safe-area-inset-bottom));background:#222;color:#fff;padding:11px 18px;border-radius:999px;z-index:50;font-size:.9375rem;max-width:90vw;text-align:center}
 .toast[hidden]{display:none}
 /* Solo para VoiceOver: no se ve, pero se lee (región de avisos). */
