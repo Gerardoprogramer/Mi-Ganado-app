@@ -14,13 +14,12 @@ import { avisoGrande } from "./backup/duracion";
 import { hojaProgreso } from "./ui/progreso";
 import { empezarTrabajo } from "./lib/ocupado";
 import { eventSheet } from "./sheets/event";
-import { photoSheet } from "./sheets/photo";
 import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
 import { ajustesExtra } from "./views/ajustes";
-import { renderList } from "./views/list";
+import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
 /** Hay un guardado del formulario de animal en curso. */
@@ -32,8 +31,11 @@ export function initActions(){
     const act=t.dataset.act,id=t.dataset.id;const aid=currentId();
     switch(act){
       case"go":go(t.dataset.v!);break;
+      case"teclado-num":cambiarTecladoNumeros($<HTMLInputElement>("#q"),t);break;
       case"estado":ui.estado=t.dataset.v as typeof ui.estado;requestRender();break;
-      case"photo-sheet":ui.target={type:"animal",id:aid};photoSheet();break;
+      // «Foto» abre la cámara directo; la galería tiene su propio botón en la sección Fotos.
+      case"foto-cam":ui.target={type:"animal",id:aid};$("#inCam").click();break;
+      case"foto-gal":ui.target={type:"animal",id:aid};$("#inGal").click();break;
       case"draft-cam":ui.target={type:"draft"};$("#inCam").click();break;
       case"draft-gal":ui.target={type:"draft"};$("#inGal").click();break;
       case"open-photo":openLightbox(aid,id);break;
@@ -72,6 +74,9 @@ export function initActions(){
     }
   });
   document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}limpiarFaltaIdentificacion(el)});
+  // Enter / «Buscar» del teclado: con un solo animal en la lista abre su ficha; si no, esconde el teclado para ver la lista.
+  document.addEventListener("keydown",e=>{const el=e.target as HTMLInputElement;if(el.id!=="q"||e.key!=="Enter")return;
+    e.preventDefault();const id=irAlUnico();el.blur();if(id)go("animal-"+id)});
   document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;
     if(el.id==="fpot"){ui.potrero=el.value;el.classList.toggle("on",!!ui.potrero);renderList()}
     if(el.id==="f-est"){$("#salida").hidden=el.value==="finca";if(el.value!=="finca"&&!$<HTMLInputElement>("#f-ef").value)$<HTMLInputElement>("#f-ef").value=today()}

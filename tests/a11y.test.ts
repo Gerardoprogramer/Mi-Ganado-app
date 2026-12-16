@@ -19,7 +19,6 @@ test.each([
 });
 
 test.each([
-  ["Agregar foto", "[data-act=photo-sheet]"],
   ["Nuevo registro", "[data-act=ev-new]"],
   ["Nuevo recordatorio", "[data-act=rem-new]"],
   ["Editar registro", "[data-act=ev-edit]"],
