@@ -1,5 +1,5 @@
-:root{--bg:#f5f1e6;--card:#fffdf7;--ink:#1e2b1f;--mut:#667064;--pri:#2f6b3a;--pri-ink:#fff;--acc:#b8710d;--bad:#b3392b;--line:#e3dccb;--soft:#ebe5d3;--r:16px}
-@media(prefers-color-scheme:dark){:root{--bg:#131913;--card:#1c251c;--ink:#eef0e6;--mut:#a3ad9f;--pri:#6fbf7c;--pri-ink:#0f1a10;--acc:#e0a13a;--bad:#ef7b6c;--line:#2d392d;--soft:#263126}}
+:root{--bg:#f5f1e6;--card:#fffdf7;--ink:#1e2b1f;--mut:#4b5449;--pri:#2f6b3a;--pri-ink:#fff;--acc:#965a00;--bad:#b3392b;--line:#e3dccb;--tono-ink:#fff;--soft:#ebe5d3;--r:16px}
+@media(prefers-color-scheme:dark){:root{--bg:#131913;--card:#1c251c;--ink:#eef0e6;--mut:#b3bcaf;--pri:#6fbf7c;--pri-ink:#0f1a10;--acc:#e0a13a;--bad:#ef7b6c;--line:#2d392d;--tono-ink:#131913;--soft:#263126}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* touch-action: sin zoom por doble toque (el de dos dedos sigue funcionando). */
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
