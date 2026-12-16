@@ -3,6 +3,7 @@
 import { esc } from "../lib/dom";
 import { mantenerPantalla } from "../lib/pantalla";
 import { sheet, closeSheet, fondo } from "./sheet";
+import { anunciar } from "./toast";
 
 export const NO_CIERRES="No cierres la app ni bloquees el celular hasta que termine.";
 /** Plan B si el navegador no deja mantener la pantalla encendida. */
@@ -14,7 +15,7 @@ export function textoAvance(etiqueta:string,hechas:number,total:number){
   return etiqueta+": "+hechas+" de "+total+" ("+pct+" %)";
 }
 export function progresoHTML(titulo:string,nota=""){
-  return'<h3>'+esc(titulo)+'</h3><p class="hoja-sub" data-p="txt">Empezando…</p><progress class="barra" data-p="barra" max="1" value="0"></progress>'+
+  return'<h3>'+esc(titulo)+'</h3><p class="hoja-sub" data-p="txt">Empezando…</p><progress class="barra" data-p="barra" max="1" value="0" aria-label="'+esc(titulo)+'"></progress>'+
     '<p class="aviso-fijo">'+esc(NO_CIERRES)+"</p>"+(nota?'<p class="nota-chica">'+esc(nota)+"</p>":"")+'<p class="nota-chica" data-p="planb" hidden>'+esc(PLAN_B)+"</p>";
 }
 
@@ -30,10 +31,13 @@ export function montarProgreso(el:HTMLElement,titulo:string,nota=""):Progreso{
   el.innerHTML=progresoHTML(titulo,nota);
   const q=(k:string)=>el.querySelector<HTMLElement>('[data-p="'+k+'"]');
   const pantalla=mantenerPantalla();
+  // VoiceOver: el avance se anuncia cada 25 % (no con cada foto, que serían miles de avisos).
+  let tramo=-1;
   pantalla.listo.then(ok=>{const b=q("planb");if(b&&!ok)b.hidden=false});
   return{
-    avance(etiqueta,h,t){const x=q("txt"),b=q("barra") as HTMLProgressElement|null;if(x)x.textContent=textoAvance(etiqueta,h,t);if(b)b.value=t?h/t:1},
-    paso(texto){const x=q("txt"),b=q("barra");if(x)x.textContent=texto;b?.removeAttribute("value")},
+    avance(etiqueta,h,t){const x=q("txt"),b=q("barra") as HTMLProgressElement|null;const txt=textoAvance(etiqueta,h,t);if(x)x.textContent=txt;if(b)b.value=t?h/t:1;
+      const k=t?Math.floor(h*4/t):4;if(k!==tramo){tramo=k;anunciar(txt)}},
+    paso(texto){const x=q("txt"),b=q("barra");if(x)x.textContent=texto;b?.removeAttribute("value");anunciar(texto)},
     terminar(){pantalla.soltar()},
   };
 }

@@ -15,7 +15,7 @@ import type { Foto } from "../model/types";
 export const editFotoHTML=(p:Foto)=>'<h3>Editar foto</h3><form><div class="fld"><label for="p-f">Fecha de la foto</label><input id="p-f" type="date" name="fecha" value="'+esc(p.fecha)+'" required></div><div class="fld"><label for="p-n">Nota</label><input id="p-n" name="nota" value="'+esc(p.nota)+'" placeholder="Opcional"></div><div class="btns"><button type="button" class="btn" data-x="c">Cancelar</button><button class="btn primary">Guardar</button></div></form>';
 
 /** Visor: Cerrar y Borrar arriba, en lados opuestos; abajo los botones de todos los días (‹ Portada Editar ›). */
-export const visorHTML=(urls:string[])=>'<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span><button class="del" data-lb="del">Borrar</button></div><div class="lb-track">'+urls.map(u=>'<div class="lb-slide"><img alt="" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc"></div><div class="lb-bar"><button data-lb="prev" aria-label="Anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button data-lb="next" aria-label="Siguiente">›</button></div>';
+export const visorHTML=(urls:string[],alts:string[]=[])=>'<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span><button class="del" data-lb="del" aria-label="Borrar esta foto">Borrar</button></div><div class="lb-track">'+urls.map((u,i)=>'<div class="lb-slide"><img alt="'+esc(alts[i]||"")+'" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc" aria-live="polite"></div><div class="lb-bar"><button data-lb="prev" aria-label="Foto anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button data-lb="next" aria-label="Foto siguiente">›</button></div>';
 
 /** Cierra el visor si está abierto (por ejemplo, cuando otra ventana actualiza la base). */
 export let cerrarVisor=()=>{};
@@ -26,12 +26,12 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   const fulls=await Promise.all(ph.map(p=>getOne("full",p.id)));
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
-  el.innerHTML=visorHTML(urls);
+  el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
   document.body.appendChild(el);
   const soltar=abrirVentana(el,el,{etiqueta:"Fotos de "+nombreA(a),foco:$<HTMLElement>('[data-lb="close"]',el),alEscape:()=>close()});
   avisarCambio();
   const tr=$(".lb-track",el);let t:ReturnType<typeof setTimeout>|undefined;
-  const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" / "+ph.length;
+  const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" de "+ph.length;
     $("#lbc",el).innerHTML="<b>"+esc(fmt(p.fecha))+"</b>"+(a.nacimiento&&edad(a.nacimiento,p.fecha)?" · "+esc(edad(a.nacimiento,p.fecha)):"")+(p.nota?"<small>"+esc(p.nota)+"</small>":"")+(a.portadaId===p.id?"<small>Foto de portada</small>":"")};
   const go=(i:number)=>{idx=Math.min(ph.length-1,Math.max(0,i));tr.scrollTo({left:idx*tr.clientWidth,behavior:"smooth"});cap()};
   const close=()=>{if(!el.isConnected)return;el.removeEventListener("keydown",key);el.remove();soltar();cerrarVisor=()=>{};document.body.classList.remove("noscroll");avisarCambio();urls.forEach((u,i)=>{if(fulls[i])URL.revokeObjectURL(u)})};

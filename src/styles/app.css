@@ -88,7 +88,7 @@ button.row{border-bottom:1px solid var(--line)}
 .check.done{background:var(--pri);color:var(--pri-ink)}
 .late{color:var(--bad);font-weight:700}
 .today{color:var(--acc);font-weight:700}
-.grp{margin:16px 2px 6px;font-size:14px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.grp{margin:16px 2px 6px;line-height:1.4;font-size:14px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .fld{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
 .fld>label,.fld>.flb{font-size:14px;color:var(--mut);font-weight:600}
 .fld input,.fld select,.fld textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--campo);background:var(--card);padding:10px 14px;font-size:16px}

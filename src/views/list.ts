@@ -28,9 +28,9 @@ export function nag(){
 export function viewList(){
   const potreros=[...new Set(S.animals.map(a=>a.potrero).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+avisoPestanaHTML(entornoActual(),S.animals.length>0)+nag()+
-  '<div class="searchbar"><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
-  '<div class="chips">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
-    '<button class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'">'+l+"</button>").join("")+
+  '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
+  '<div class="chips" role="group" aria-label="Filtrar">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
+    '<button type="button" class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'" aria-pressed="'+(ui.estado===v)+'">'+l+"</button>").join("")+
   (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+
   '</div><div id="lista" class="list"></div><a class="fab" href="#nuevo" aria-label="Agregar animal">+</a>';
 }
@@ -53,6 +53,6 @@ export function animalCard(a:Animal){
   const m=[SEXO[a.sexo],edad(a.nacimiento),a.potrero].filter(Boolean).join(" · ");
   return'<a class="card animal" href="#animal-'+esc(a.id)+'">'+(c?'<img class="thumb" alt="" loading="lazy" decoding="async" src="'+esc(thumbURL(c))+'">':'<div class="thumb">'+ph_svg+"</div>")+
   '<div class="info"><div class="t">'+esc(nombreA(a))+"</div>"+(a.nombre&&a.arete?'<div class="n">'+esc(a.nombre)+"</div>":"")+'<div class="m">'+esc(m)+(a.estado!=="finca"?" · "+(a.estado==="vendido"?"Vendido":"Muerto"):"")+"</div></div>"+
-  (pn?'<span class="badge '+(late?"red":"")+'">'+pn+"</span>":"")+"</a>";
+  (pn?'<span class="badge '+(late?"red":"")+'">'+pn+'<span class="solo-lector">'+(pn===1?" recordatorio pendiente":" recordatorios pendientes")+(late?", con alguno para hoy o vencido":"")+"</span></span>":"")+"</a>";
 }
 

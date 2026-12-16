@@ -6,5 +6,6 @@ export function tabs(active:"hato"|"pendientes"|"ajustes"|null){
   const n=urgentes();
   const t=$("#tabs");t.hidden=!active;if(!active)return;
   t.innerHTML=([["","hato","Mi hato"],["pendientes","pend","Pendientes"],["ajustes","ajus","Respaldo"]] as const).map(([h,i,l])=>
-    '<a href="#'+h+'" class="'+(active===(h||"hato")?"on":"")+'">'+IC[i]+l+(h==="pendientes"&&n?'<span class="dot">'+n+"</span>":"")+"</a>").join("");
+    '<a href="#'+h+'" class="'+(active===(h||"hato")?"on":"")+'"'+(active===(h||"hato")?' aria-current="page"':"")+">"+IC[i]+l+
+    (h==="pendientes"&&n?'<span class="dot">'+n+'<span class="solo-lector">'+(n===1?" para hoy o vencido":" para hoy o vencidos")+"</span></span>":"")+"</a>").join("");
 }
