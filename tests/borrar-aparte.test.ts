@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { eventSheetHTML } from "../src/sheets/event";
 import { remSheetHTML } from "../src/sheets/reminder";
 import { visorHTML } from "../src/ui/lightbox";
+import { hojaRestaurarHTML } from "../src/backup/restore";
 
 /** Contenido de la primera fila de botones `.btns` del HTML. */
 const filaBotones = (html: string) => /<div class="btns[^"]*">([\s\S]*?)<\/div>/.exec(html)![1];
@@ -37,4 +38,10 @@ test("en el visor, Borrar está arriba, en el lado opuesto a Cerrar, y no junto 
   expect(arriba).toMatch(/^<button data-lb="close">Cerrar<\/button><span id="lbn"><\/span><button class="del" data-lb="del">Borrar<\/button>$/);
   expect(abajo).not.toContain("del");
   expect(abajo).toMatch(/data-lb="prev"[\s\S]*data-lb="cover"[\s\S]*data-lb="edit"[\s\S]*data-lb="next"/);
+});
+
+test("al restaurar, «Reemplazar todo» se ve de peligro, no como el botón principal", () => {
+  const html = hojaRestaurarHTML({ animals: [], photos: [], fecha: "2026-12-16T00:00:00Z" });
+  expect(html).toContain('<button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button>');
+  expect(html).not.toMatch(/class="btn primary"[^>]*data-x="rep"/);
 });

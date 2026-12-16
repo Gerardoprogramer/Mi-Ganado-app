@@ -112,7 +112,7 @@ export function contarReemplazos(data:Actual,actual:Actual){
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
-  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(Number(data.animals.length))+" animales y "+esc(Number(data.photos.length))+" fotos."+esc(cuando)+'</p><div class="btns col"><button class="btn primary" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
+  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(Number(data.animals.length))+" animales y "+esc(Number(data.photos.length))+" fotos."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
 
 type Actuales={animals:unknown[];photos:unknown[];lastBackup:string|null};
