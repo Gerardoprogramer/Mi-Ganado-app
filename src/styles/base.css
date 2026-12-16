@@ -13,7 +13,9 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 @supports(font:-apple-system-body){html.letra-sistema{font:-apple-system-body}}
 /* Alto de las pestañas (crece con la letra) y del aviso de versión nueva: lo usan el botón + y los mensajes. */
 :root{--alto-tabs:calc(45px + min(1.1rem,28px));--alto-aviso:calc(84px + 1.4rem)}
-body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(var(--alto-tabs) + 26px + env(safe-area-inset-bottom))}
+/* Una palabra más larga que la pantalla (un código, un enlace pegado) se corta donde haga falta:
+   si no, ensancha la página y las hojas quedan corridas y cortadas (lo encontró e2e/inyeccion.spec.ts). */
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere;padding-bottom:calc(var(--alto-tabs) + 26px + env(safe-area-inset-bottom))}
 body.noscroll{overflow:hidden}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}

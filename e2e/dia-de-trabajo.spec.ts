@@ -142,3 +142,22 @@ test("eliminar un animal pide confirmar; Cancelar lo deja y Eliminar lo borra co
   await expect(page.locator("#lista").getByRole("heading", { name: "Todavía no hay animales" })).toBeVisible();
   expect(errores, "Errores de JavaScript en la página").toEqual([]);
 });
+
+test("una palabra más larga que la pantalla no ensancha ninguna pantalla", async ({ page }) => {
+  // Un código de lote o un enlace pegado: sin espacios por donde cortar la línea.
+  const largo = "LoteSENASA-2026-0001-ABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789";
+  await abrirApp(page);
+  const ancho = page.viewportSize()!.width;
+  const revisarAncho = async (pantalla: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), `[${pantalla}] la página quedó más ancha que la pantalla`).toBeLessThanOrEqual(ancho);
+  await agregarAnimal(page, { arete: largo, nombre: largo, areteOficial: largo, raza: largo, madre: largo, padre: largo, potrero: largo, notas: largo });
+  await registrar(page, { tipo: "Cambio de potrero", potrero: largo + "2", detalle: largo });
+  await recordar(page, largo);
+  await revisarAncho("ficha");
+  await page.locator(".acts-ficha").getByRole("button", { name: "Registrar" }).click();
+  await revisarAncho("hoja de registro");
+  await tocarEnHoja(page, "Cancelar");
+  await irALista(page);
+  await revisarAncho("lista");
+  await pestana(page, "Pendientes");
+  await revisarAncho("Pendientes");
+});
