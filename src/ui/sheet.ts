@@ -1,4 +1,5 @@
 import { $, esc, closestFrom } from "../lib/dom";
+import { avisarCambio } from "../lib/ocupado";
 
 const sheets:HTMLElement[]=[];
 /**
@@ -9,9 +10,9 @@ export function sheet(html:string,fija=false){
   const o=document.createElement("div");o.className="overlay";
   o.innerHTML='<div class="sheet">'+html+"</div>";
   if(!fija)o.addEventListener("click",e=>{if(e.target===o)closeSheet(o)});
-  document.body.appendChild(o);sheets.push(o);return $(".sheet",o);
+  document.body.appendChild(o);sheets.push(o);avisarCambio();return $(".sheet",o);
 }
-export function closeSheet(o?:HTMLElement){o=o||sheets[sheets.length-1];if(!o)return;o.remove();const i=sheets.indexOf(o);if(i>=0)sheets.splice(i,1)}
+export function closeSheet(o?:HTMLElement){o=o||sheets[sheets.length-1];if(!o)return;o.remove();const i=sheets.indexOf(o);if(i>=0)sheets.splice(i,1);avisarCambio()}
 /** Fondo de una hoja abierta con `sheet()`. */
 export const fondo=(s:HTMLElement)=>s.parentNode as HTMLElement;
 /** Pregunta Sí/Cancelar. Resuelve true si confirma. */

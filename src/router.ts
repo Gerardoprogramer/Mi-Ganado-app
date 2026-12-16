@@ -10,6 +10,7 @@ import { viewPend } from "./views/pendientes";
 import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
+import { avisarCambio } from "./lib/ocupado";
 
 // Rutas: "" hato, #pendientes, #ajustes (Respaldo), #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?:boolean){
@@ -25,6 +26,7 @@ export function render(keep?:boolean){
   else{app.innerHTML=viewList();renderList();tab="hato"}
   tabs(tab);
   if(keep)window.scrollTo(0,y);else if(h===""&&ui.scroll)window.scrollTo(0,ui.scroll);else window.scrollTo(0,0);
+  avisarCambio();
 }
 let lastHash="";
 /** Registra render en el estado y escucha cambios de hash. Guarda el scroll de la lista al salir de ella. */

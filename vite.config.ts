@@ -1,6 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
 import { cspMeta } from "./csp";
+import { MANIFIESTO } from "./manifest";
+
+/** Navegadores más viejos que la app soporta (ver tests/compilacion.test.ts). */
+export const NAVEGADORES = ["safari16", "ios16", "chrome109", "edge109", "firefox115"];
 
 export default defineConfig({
   // Rutas relativas: la app funciona en la raíz o en una subcarpeta.
@@ -21,40 +25,35 @@ export default defineConfig({
       manifestFilename: "manifest.json",
       // El registro lo hace src/pwa.ts, sin recargar la página.
       injectRegister: false,
-      // generateSW con skipWaiting + clientsClaim: la versión nueva entra al abrir la app otra vez.
-      registerType: "autoUpdate",
+      // La versión nueva se descarga y espera; src/pwa.ts avisa con el botón Actualizar, que le manda
+      // SKIP_WAITING. Sin skipWaiting aquí: nunca se activa (ni recarga) sin que el usuario lo pida.
+      registerType: "prompt",
       // Los íconos ya entran por globPatterns; así no se repiten en el precache.
       includeManifestIcons: false,
-      manifest: {
-        name: "Mi Ganado",
-        short_name: "Mi Ganado",
-        description: "Control del hato con fotos, aretes, notas y recordatorios.",
-        lang: "es",
-        start_url: "./",
-        scope: "./",
-        display: "standalone",
-        orientation: "portrait",
-        background_color: "#f5f1e6",
-        theme_color: "#2f6b3a",
-        icons: [
-          { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-        ],
-      },
+      manifest: MANIFIESTO,
       workbox: {
         // Todo lo que la app necesita para abrir sin internet.
         globPatterns: ["**/*.{js,css,html,png}"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
-        skipWaiting: true,
+        skipWaiting: false,
         clientsClaim: true,
+        // Transición desde las versiones que se actualizaban solas (public/sw-transicion.js).
+        importScripts: ["sw-transicion.js"],
       },
     }),
   ],
+  build: {
+    // Fijo para que una versión nueva de Vite no lo suba sin avisar: la app debe correr en
+    // Safari 16 (iPhone) y en el Chrome de Android de los últimos años.
+    target: NAVEGADORES,
+  },
   // Solo para las pruebas: el respaldo ZIP congelado (tests/fixtures/respaldo-v2.zip) se importa con ?inline.
   assetsInclude: ["**/*.zip"],
   test: {
     environment: "node",
     setupFiles: ["tests/setup.ts"],
+    // Sin esto Vitest entrega vacío el CSS, también con ?raw (tests/estilos.test.ts lo lee).
+    css: true,
   },
 });

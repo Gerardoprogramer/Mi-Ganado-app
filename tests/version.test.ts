@@ -1,0 +1,193 @@
+// Versión nueva de la app: se avisa con «Actualizar», nunca se recarga sola, y el aviso no sale
+// durante un respaldo, una restauración, una hoja abierta o el formulario de animal.
+import { expect, test, vi } from "vitest";
+import { crearActualizador, CADA_REVISION, type ContenedorSW, type RegistroSW } from "../src/pwa";
+import { montarAvisoVersion, puedeAvisar, avisoVersionHTML, TEXTO_VERSION, type Pantalla, type VistaAviso } from "../src/ui/version";
+import { empezarTrabajo, conTrabajo, hayTrabajo, avisarCambio } from "../src/lib/ocupado";
+import CONFIG from "../vite.config.ts?raw";
+import ACCIONES from "../src/actions.ts?raw";
+import RESTAURAR from "../src/backup/restore.ts?raw";
+import FOTOS from "../src/photos/intake.ts?raw";
+import HOJAS from "../src/ui/sheet.ts?raw";
+import VISOR from "../src/ui/lightbox.ts?raw";
+import RUTAS from "../src/router.ts?raw";
+
+/** Service worker falso: estado y mensajes recibidos. */
+class SWFalso extends EventTarget {
+  mensajes: unknown[] = [];
+  constructor(public state: string) { super() }
+  postMessage(m: unknown) { this.mensajes.push(m) }
+  pasarA(s: string) { this.state = s; this.dispatchEvent(new Event("statechange")) }
+}
+class Contenedor extends EventTarget implements ContenedorSW { controller: ServiceWorker | null = null }
+class Registro extends EventTarget implements RegistroSW {
+  waiting: ServiceWorker | null = null; installing: ServiceWorker | null = null;
+  update = vi.fn(async () => undefined);
+}
+const sw = (s: string) => new SWFalso(s) as unknown as ServiceWorker;
+
+function armar(controlada = true) {
+  const c = new Contenedor(), r = new Registro();
+  if (controlada) c.controller = sw("activated");
+  let t = 1_000_000;
+  const o = { recargar: vi.fn(), alHayNueva: vi.fn() };
+  const a = crearActualizador({ sw: c, reg: r, ahora: () => t, ...o });
+  /** Llega una versión nueva: se instala y queda esperando. */
+  const llega = () => {
+    const w = new SWFalso("installing");
+    r.installing = w as unknown as ServiceWorker; r.dispatchEvent(new Event("updatefound"));
+    r.installing = null; r.waiting = w as unknown as ServiceWorker; w.pasarA("installed");
+    return w;
+  };
+  return { c, r, a, o, llega, pasar: (ms: number) => { t += ms } };
+}
+
+test("una versión nueva que llega y espera avisa; la primera instalación no", () => {
+  const x = armar();
+  expect(x.a.hayNueva()).toBe(false);
+  x.llega();
+  expect(x.o.alHayNueva).toHaveBeenCalledTimes(1);
+  expect(x.a.hayNueva()).toBe(true);
+
+  const primera = armar(false); // sin controller: es la primera visita
+  primera.llega();
+  expect(primera.o.alHayNueva).not.toHaveBeenCalled();
+  expect(primera.a.hayNueva()).toBe(false);
+});
+
+test("si ya había una versión esperando al abrir, avisa enseguida", () => {
+  const c = new Contenedor(), r = new Registro();
+  c.controller = sw("activated"); r.waiting = sw("installed");
+  const alHayNueva = vi.fn();
+  crearActualizador({ sw: c, reg: r, ahora: () => 0, recargar: vi.fn(), alHayNueva });
+  expect(alHayNueva).toHaveBeenCalledTimes(1);
+});
+
+test("nunca recarga sola: un cambio de versión sin pedirlo no recarga", () => {
+  const x = armar();
+  x.llega();
+  x.c.dispatchEvent(new Event("controllerchange")); // por ejemplo, otra ventana tocó Actualizar
+  expect(x.o.recargar).not.toHaveBeenCalled();
+});
+
+test("Actualizar manda SKIP_WAITING y recarga una sola vez cuando la versión nueva ya manda", () => {
+  const x = armar();
+  const w = x.llega();
+  x.a.actualizar();
+  expect(w.mensajes).toEqual([{ type: "SKIP_WAITING" }]);
+  expect(x.o.recargar).not.toHaveBeenCalled();
+  x.c.dispatchEvent(new Event("controllerchange"));
+  expect(x.o.recargar).toHaveBeenCalledTimes(1);
+});
+
+test("revisa al volver a la app como mucho una vez por hora; un fallo de red no rompe nada", () => {
+  const x = armar();
+  x.a.revisar();
+  expect(x.r.update).not.toHaveBeenCalled(); // recién abierta: el navegador ya revisó
+  x.pasar(CADA_REVISION);
+  x.a.revisar(); x.a.revisar();
+  expect(x.r.update).toHaveBeenCalledTimes(1);
+  x.r.update.mockImplementation(async () => { throw new Error("sin red") });
+  x.a.revisar(true);
+  x.r.update.mockImplementation(() => new Promise(() => {})); // señal mala: nunca responde
+  x.a.revisar(true);
+  expect(x.r.update).toHaveBeenCalledTimes(3);
+});
+
+const LIBRE: Pantalla = { trabajo: false, hojas: 0, visor: false, ruta: "" };
+
+test("cuándo se puede avisar: cada caso", () => {
+  expect(puedeAvisar(LIBRE)).toBe(true);
+  expect(puedeAvisar({ ...LIBRE, ruta: "pendientes" })).toBe(true);
+  expect(puedeAvisar({ ...LIBRE, ruta: "animal-abc" })).toBe(true);
+  expect(puedeAvisar({ ...LIBRE, trabajo: true })).toBe(false); // respaldo, restauración o fotos
+  expect(puedeAvisar({ ...LIBRE, hojas: 1 })).toBe(false); // registro, recordatorio, progreso, preguntas
+  expect(puedeAvisar({ ...LIBRE, visor: true })).toBe(false);
+  expect(puedeAvisar({ ...LIBRE, ruta: "nuevo" })).toBe(false); // formulario de animal
+  expect(puedeAvisar({ ...LIBRE, ruta: "editar-abc" })).toBe(false);
+});
+
+/** Aviso con pantalla y vista falsas. */
+function aviso(hayNueva = true) {
+  const p: Pantalla = { ...LIBRE };
+  let visible = false, tocar: (b: "luego" | "ya") => void = () => {}, volver = () => {};
+  const vista: VistaAviso = { mostrar: v => { visible = v }, alTocar: f => { tocar = f }, alVolver: f => { volver = f } };
+  const a = { hayNueva: () => hayNueva, revisar: vi.fn(), actualizar: vi.fn() };
+  const refrescar = montarAvisoVersion(a, () => ({ ...p, trabajo: hayTrabajo() }), vista);
+  refrescar();
+  return { p, a, visto: () => visible, tocar: (b: "luego" | "ya") => tocar(b), volver: () => volver(), refrescar };
+}
+
+test("durante un respaldo o una restauración el aviso no sale, y sale al terminar", async () => {
+  const x = aviso();
+  expect(x.visto()).toBe(true);
+  const fin = empezarTrabajo(); // crear respaldo
+  expect(x.visto()).toBe(false);
+  fin(); fin(); // llamarlo de más no descuenta otro trabajo
+  expect(x.visto()).toBe(true);
+  let durante: boolean | null = null;
+  await conTrabajo(async () => { durante = x.visto() }); // restaurar
+  expect(durante).toBe(false);
+  expect(x.visto()).toBe(true);
+  await expect(conTrabajo(async () => { throw new Error("falló") })).rejects.toThrow();
+  expect(hayTrabajo()).toBe(false);
+  expect(x.visto()).toBe(true);
+});
+
+test("con el formulario de animal o una hoja abierta (registro a medio llenar) no sale", () => {
+  const x = aviso();
+  x.p.ruta = "nuevo"; avisarCambio();
+  expect(x.visto()).toBe(false);
+  x.p.ruta = "editar-abc"; avisarCambio();
+  expect(x.visto()).toBe(false);
+  x.p.ruta = "animal-abc"; x.p.hojas = 1; avisarCambio();
+  expect(x.visto()).toBe(false);
+  x.p.hojas = 0; x.p.visor = true; avisarCambio();
+  expect(x.visto()).toBe(false);
+  x.p.visor = false; avisarCambio();
+  expect(x.visto()).toBe(true);
+});
+
+test("Actualizar solo actúa si en ese momento no hay nada en curso", () => {
+  const x = aviso();
+  const fin = empezarTrabajo();
+  x.tocar("ya");
+  expect(x.a.actualizar).not.toHaveBeenCalled();
+  fin();
+  x.tocar("ya");
+  expect(x.a.actualizar).toHaveBeenCalledTimes(1);
+  expect(x.visto()).toBe(false);
+});
+
+test("Más tarde lo esconde hasta volver a la app", () => {
+  const x = aviso();
+  x.tocar("luego");
+  expect(x.visto()).toBe(false);
+  avisarCambio();
+  expect(x.visto()).toBe(false);
+  x.volver();
+  expect(x.visto()).toBe(true);
+  expect(x.a.actualizar).not.toHaveBeenCalled();
+});
+
+test("sin versión nueva no hay aviso; el texto es claro y con dos botones", () => {
+  expect(aviso(false).visto()).toBe(false);
+  expect(avisoVersionHTML()).toContain(TEXTO_VERSION);
+  expect(avisoVersionHTML()).toContain('data-v="ya">Actualizar</button>');
+  expect(avisoVersionHTML()).toContain('data-v="luego">Más tarde</button>');
+});
+
+test("el service worker no se activa solo: modo prompt y sin skipWaiting", () => {
+  expect(CONFIG).toContain('registerType: "prompt"');
+  expect(CONFIG).toContain("skipWaiting: false");
+  expect(CONFIG).not.toContain("skipWaiting: true");
+});
+
+test("respaldo, restauración y fotos se marcan como trabajo; hojas, visor y rutas avisan el cambio", () => {
+  expect(ACCIONES).toMatch(/case"bk-prepare":\{const out=\$\("#bkout"\),fin=empezarTrabajo\(\);try\{[\s\S]*?\}finally\{fin\(\)\}break\}/);
+  expect(RESTAURAR).toContain("if(f)conTrabajo(()=>restaurar(f))");
+  expect(FOTOS.match(/conTrabajo\(\(\)=>recibirFotos/g)?.length).toBe(2);
+  expect(HOJAS.match(/avisarCambio\(\)/g)?.length).toBe(2);
+  expect(VISOR.match(/avisarCambio\(\)/g)?.length).toBe(2);
+  expect(RUTAS).toContain("avisarCambio();");
+});

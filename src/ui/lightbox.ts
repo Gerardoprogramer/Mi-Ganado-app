@@ -1,4 +1,5 @@
 import { getOne, put } from "../db/idb";
+import { avisarCambio } from "../lib/ocupado";
 import { borrarFoto } from "../db/repo";
 import { fmt, edad } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
@@ -19,12 +20,12 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML='<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span></div><div class="lb-track">'+urls.map(u=>'<div class="lb-slide"><img alt="" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc"></div><div class="lb-bar"><button data-lb="prev" aria-label="Anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button class="del" data-lb="del">Borrar</button><button data-lb="next" aria-label="Siguiente">›</button></div>';
-  document.body.appendChild(el);
+  document.body.appendChild(el);avisarCambio();
   const tr=$(".lb-track",el);let t:ReturnType<typeof setTimeout>|undefined;
   const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" / "+ph.length;
     $("#lbc",el).innerHTML="<b>"+esc(fmt(p.fecha))+"</b>"+(a.nacimiento&&edad(a.nacimiento,p.fecha)?" · "+esc(edad(a.nacimiento,p.fecha)):"")+(p.nota?"<small>"+esc(p.nota)+"</small>":"")+(a.portadaId===p.id?"<small>Foto de portada</small>":"")};
   const go=(i:number)=>{idx=Math.min(ph.length-1,Math.max(0,i));tr.scrollTo({left:idx*tr.clientWidth,behavior:"smooth"});cap()};
-  const close=()=>{document.removeEventListener("keydown",key);el.remove();document.body.classList.remove("noscroll");urls.forEach((u,i)=>{if(fulls[i])URL.revokeObjectURL(u)})};
+  const close=()=>{document.removeEventListener("keydown",key);el.remove();document.body.classList.remove("noscroll");avisarCambio();urls.forEach((u,i)=>{if(fulls[i])URL.revokeObjectURL(u)})};
   const key=(e:KeyboardEvent)=>{if(e.key==="Escape")close();if(e.key==="ArrowLeft")go(idx-1);if(e.key==="ArrowRight")go(idx+1)};
   document.addEventListener("keydown",key);
   tr.addEventListener("scroll",()=>{clearTimeout(t);t=setTimeout(()=>{const i=Math.round(tr.scrollLeft/tr.clientWidth);if(i!==idx){idx=i;cap()}},90)});
