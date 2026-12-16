@@ -68,3 +68,9 @@ test("todo lo que se toca mide 44 px o más (uso con guantes o manos sucias)", (
   for (const sel of [".back", ".fab", ".check", ".lb-top button"])
     expect(Math.max(px(sel, "min-width") ?? 0, px(sel, "width") ?? 0), sel).toBeGreaterThanOrEqual(44);
 });
+
+test("el atributo hidden esconde aunque la clase ponga display (Peso y Nuevo potrero en la hoja de registro)", () => {
+  expect(BASE).toContain("[hidden]{display:none!important}");
+  // Los campos que se esconden con hidden tienen una clase con display propio.
+  expect(reglasDe(".fld").some(r => /display:flex/.test(r.decl))).toBe(true);
+});
