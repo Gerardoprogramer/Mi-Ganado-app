@@ -95,3 +95,8 @@ test("los campos de escritura usan el borde --campo; las tarjetas, sombra y no b
   expect(card).toContain("box-shadow:var(--sombra)");
   expect(card).not.toContain("--campo");
 });
+
+test("en modo oscuro, los controles del sistema (calendario, listas) también se dibujan oscuros", () => {
+  // Sin color-scheme, Chrome pinta el ícono del calendario negro sobre el campo oscuro.
+  expect(BASE).toMatch(/:root\{color-scheme:light dark\}/);
+});

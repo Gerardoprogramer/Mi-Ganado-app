@@ -1,5 +1,7 @@
 :root{--bg:#f5f1e6;--card:#fffdf7;--ink:#1e2b1f;--mut:#4b5449;--pri:#2f6b3a;--pri-ink:#fff;--acc:#965a00;--bad:#b3392b;--line:#e3dccb;--campo:#8a8170;--sombra:0 1px 3px rgba(70,55,20,.14);--tono-ink:#fff;--ejemplo:#6b7468;--soft:#ebe5d3;--r:16px}
 @media(prefers-color-scheme:dark){:root{--bg:#131913;--card:#1c251c;--ink:#eef0e6;--mut:#b3bcaf;--pri:#6fbf7c;--pri-ink:#0f1a10;--acc:#e0a13a;--bad:#ef7b6c;--line:#2d392d;--campo:#6f7d6c;--sombra:0 1px 3px rgba(0,0,0,.55);--tono-ink:#131913;--ejemplo:#8a9487;--soft:#263126}}
+/* Los controles del sistema (calendario, listas, barras) se dibujan claros u oscuros según el modo. */
+:root{color-scheme:light dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* hidden siempre esconde, aunque la clase ponga display (por ejemplo .fld es flex). */
 [hidden]{display:none!important}
