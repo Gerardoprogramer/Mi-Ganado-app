@@ -3,7 +3,6 @@
 // «¿Guardar primero un respaldo?», la falta de espacio y los errores. Lo que pasa en la base se revisa
 // tabla por tabla; las fotos no se recodifican (jsdom no tiene canvas).
 import ZIP from "./fixtures/respaldo-v2.zip?inline";
-import { Blob as BlobNode } from "node:buffer";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 // navigator.storage se lee al cargar db/errores.ts: hay que ponerlo antes de cualquier import de la app.
@@ -107,9 +106,10 @@ test("Reemplazar sin guardar: deja solo lo del archivo y lo dice", async () => {
 });
 
 test("Guardar respaldo primero: lo prepara, lo entrega, anota la fecha y después reemplaza", async () => {
-  // El Blob de jsdom no tiene arrayBuffer(), que el ZIP usa para el CRC: miniaturas con el de Node.
+  // El Blob de jsdom no tiene arrayBuffer(), que el ZIP usa para el CRC: miniaturas con el de Node
+  // (Response viene de Node; jsdom no lo trae).
   // TextEncoder da un Uint8Array de otro «realm» que crearZip no reconoce: se copia a uno de aquí.
-  for (const f of S.photos) f.thumb = new BlobNode(["jpeg"], { type: "image/jpeg" }) as unknown as Blob;
+  for (const f of S.photos) f.thumb = await new Response("jpeg", { headers: { "content-type": "image/jpeg" } }).blob();
   globalThis.TextEncoder = class extends TextEncoderJsdom { override encode(t?: string) { return new Uint8Array(super.encode(t)) as Uint8Array<ArrayBuffer>; } };
   const p = restaurar(archivoZip());
   await hojaCon("Restaurar respaldo"); await tocarBoton("Reemplazar todo lo que hay ahora");
