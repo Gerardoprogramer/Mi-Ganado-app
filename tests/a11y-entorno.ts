@@ -7,6 +7,7 @@ import INDEX from "../index.html?raw";
 import FIXTURE from "./fixtures/respaldo-v1.json";
 import { S, ui } from "../src/state";
 import { baseNueva } from "./helpers";
+import { put, clear } from "../src/db/idb";
 import type { Animal, Evento, Foto, Recordatorio } from "../src/model/types";
 
 let listo = false;
@@ -30,24 +31,30 @@ export async function montarApp() {
     initActions(); initRouter(); startRouter();
     listo = true;
   }
-  cargarEjemplo();
+  await cargarEjemplo();
 }
 
-/** Pone en S los datos del respaldo de ejemplo (las fotos con una miniatura cualquiera). */
-export function cargarEjemplo() {
+/** Pone en la base y en S los datos del respaldo de ejemplo (las fotos con una miniatura cualquiera). */
+export async function cargarEjemplo() {
   const f = FIXTURE as unknown as { animals: Animal[]; events: Evento[]; reminders: Recordatorio[]; photos: (Omit<Foto, "thumb"> & { data: string })[] };
   S.animals = structuredClone(f.animals);
   S.events = structuredClone(f.events);
   S.reminders = structuredClone(f.reminders);
   S.photos = f.photos.map(({ data: _, ...p }) => ({ ...p, thumb: new Blob(["x"], { type: "image/jpeg" }) }));
   S.lastBackup = null;
+  for (const t of ["animals", "events", "reminders", "photos", "full", "meta"] as const) await clear(t);
+  for (const a of S.animals) await put("animals", a);
+  for (const e of S.events) await put("events", e);
+  for (const r of S.reminders) await put("reminders", r);
+  for (const p of S.photos) await put("photos", p);
   Object.assign(ui, { q: "", estado: "finca", potrero: "" });
 }
 
 /** Cierra hojas y visor que hayan quedado abiertos y va a `hash`. */
 export async function ir(hash: string) {
-  document.querySelectorAll(".overlay,.lb").forEach(x => x.remove());
-  document.body.classList.remove("noscroll");
+  const { cerrarHojas } = await import("../src/ui/sheet");
+  const { cerrarVisor } = await import("../src/ui/lightbox");
+  cerrarHojas(); cerrarVisor();
   location.hash = hash;
   window.dispatchEvent(new HashChangeEvent("hashchange"));
   await new Promise(r => setTimeout(r, 0));

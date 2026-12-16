@@ -11,6 +11,8 @@ import { initActions } from "./actions";
 import { initRouter, startRouter } from "./router";
 import { registerSW } from "./pwa";
 import { initTeclado } from "./ui/teclado";
+import { cerrarHojas } from "./ui/sheet";
+import { cerrarVisor } from "./ui/lightbox";
 
 initPhotoInputs();
 initRestoreInput();
@@ -20,7 +22,7 @@ initTeclado();
 
 (async()=>{
   // Si otra ventana actualiza la base, esta cierra su conexión: quitar hojas abiertas y mostrar el aviso.
-  alCerrarPorVersion(()=>{document.querySelectorAll(".overlay,.lb").forEach(x=>x.remove());document.body.classList.remove("noscroll");requestRender()});
+  alCerrarPorVersion(()=>{cerrarHojas();cerrarVisor();document.body.classList.remove("noscroll");requestRender()});
   try{
     setDB(await openDB(()=>{$("#app").innerHTML=avisoBaseHTML("bloqueada");tabs(null)}));
     await loadAll();

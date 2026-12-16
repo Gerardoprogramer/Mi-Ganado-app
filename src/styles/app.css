@@ -8,6 +8,8 @@
 .searchbar input{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:17px}
 /* Texto de ejemplo: se lee (4,5:1), pero más claro que lo escrito, para que no parezca un campo lleno. */
 :is(input,textarea)::placeholder{color:var(--ejemplo);opacity:1}
+/* Títulos que reciben el foco por código (hojas, pantallas): VoiceOver los lee; no hace falta el marco. */
+[tabindex="-1"]:focus{outline:none}
 .searchbar input:focus,.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}

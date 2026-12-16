@@ -11,11 +11,14 @@ import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { avisarCambio } from "./lib/ocupado";
+import { claveFoco, enfocar } from "./ui/ventana";
 
 // Rutas: "" hato, #pendientes, #ajustes (Respaldo), #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?:boolean){
   const h=location.hash.slice(1);const y=window.scrollY;
   const app=$("#app");let tab:"hato"|"pendientes"|"ajustes"|null=null;
+  // Al volver a pintar la misma pantalla, el foco sigue en el botón equivalente (si no, se perdería en body).
+  const clave=keep&&app.contains(document.activeElement)?claveFoco(document.activeElement):null;
   if(!db){app.innerHTML=avisoBaseHTML(falloBase??"sin-soporte");tabs(null);return}
   if(h===""){app.innerHTML=viewList();renderList();tab="hato"}
   else if(h==="pendientes"){app.innerHTML=viewPend();tab="pendientes"}
@@ -25,6 +28,7 @@ export function render(keep?:boolean){
   else if(/^animal-/.test(h)){app.innerHTML=viewAnimal(currentId())}
   else{app.innerHTML=viewList();renderList();tab="hato"}
   tabs(tab);
+  if(clave)enfocar(app.querySelector<HTMLElement>(clave));
   if(keep)window.scrollTo(0,y);else if(h===""&&ui.scroll)window.scrollTo(0,ui.scroll);else window.scrollTo(0,0);
   avisarCambio();
 }
