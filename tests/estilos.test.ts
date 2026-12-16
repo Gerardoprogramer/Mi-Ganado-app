@@ -74,3 +74,8 @@ test("el atributo hidden esconde aunque la clase ponga display (Peso y Nuevo pot
   // Los campos que se esconden con hidden tienen una clase con display propio.
   expect(reglasDe(".fld").some(r => /display:flex/.test(r.decl))).toBe(true);
 });
+
+test("lo que pasó de div a botón (portada, filas) conserva el texto a la izquierda, como antes", () => {
+  for (const sel of [".hero", "button.row", ".row-main"])
+    expect(reglasDe(sel).map(r => r.decl).join(";"), sel).toContain("text-align:left");
+});
