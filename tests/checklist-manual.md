@@ -104,3 +104,17 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 5. Al editar un registro o un recordatorio, «Borrar este registro» está abajo, aparte de Guardar.
 6. En el visor, Borrar está arriba a la derecha; abajo solo ‹ Portada Editar ›.
 7. Restaurar: «Reemplazar todo lo que hay ahora» se ve en rojo.
+
+### VoiceOver (iPhone) y teclado
+
+Activar VoiceOver: Ajustes → Accesibilidad → VoiceOver (o triple clic al botón lateral si está configurado).
+
+1. Lista: el buscador se lee «Buscar animal». Los filtros dicen «seleccionado» en el que está puesto. La insignia se lee «2 recordatorios pendientes, con alguno para hoy o vencido»; la pestaña, «Pendientes, 1 para hoy o vencido».
+2. Abre un animal: VoiceOver empieza en su título. La portada se lee «Ver fotos: …, botón». Las filas del historial y de recordatorios se leen como botones; el círculo dice «Marcar como hecho: <texto>».
+3. Toca Registrar: VoiceOver lee «Nuevo registro». Con un dedo deslizando no se sale de la hoja a la página de atrás. Toca Cancelar: vuelve a «Registrar».
+4. Guarda un registro: se oye «Guardado».
+5. Visor: «Fotos de <animal>», cada foto con su fecha, «Foto siguiente», «2 de 3». Cierra: vuelve a la portada.
+6. Formulario de animal nuevo vacío → Guardar: el error queda debajo del arete y VoiceOver lo lee con el campo.
+7. Error (por ejemplo, restaurar un archivo que no es respaldo): sale una hoja con «Entendido», que no se va sola.
+8. Vuelve a la lista desde un animal: VoiceOver queda en la tarjeta de ese animal.
+9. Con teclado (Chrome de escritorio): Tab recorre todo; en una hoja, Tab da la vuelta adentro y Escape la cierra.
