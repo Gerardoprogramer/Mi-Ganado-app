@@ -10,7 +10,8 @@ export function fechaTag(f:string){const d=daysDiff(f,today());
 
 export function remRow(r:Recordatorio,showAnimal?:boolean){
   const a=byId(r.animalId);
-  return'<div class="row" data-act="'+(showAnimal?"go":"rem-edit")+'" data-v="animal-'+esc(r.animalId)+'" data-id="'+esc(r.id)+'">'+
-  '<button class="check '+(r.hecho?"done":"")+'" data-act="rem-toggle" data-id="'+esc(r.id)+'" aria-label="Marcar">'+(r.hecho?"✓":"")+"</button>"+
-  '<div class="grow">'+(showAnimal&&a?'<div class="tp">'+esc(nombreA(a))+(a.nombre&&a.arete?" · "+esc(a.nombre):"")+"</div>":"")+'<div class="'+(showAnimal?"tx":"tp")+'">'+esc(r.texto)+'</div><div class="dt">'+(r.hecho?"Hecho "+esc(fmt(r.hechoFecha||r.fecha)):fechaTag(r.fecha))+"</div></div></div>";
+  // Dos botones hermanos (no uno dentro del otro): marcar hecho, y abrir el recordatorio o el animal.
+  return'<div class="row">'+
+  '<button type="button" class="check '+(r.hecho?"done":"")+'" data-act="rem-toggle" data-id="'+esc(r.id)+'" aria-label="Marcar">'+(r.hecho?"✓":"")+"</button>"+
+  '<button type="button" class="row-main grow" data-act="'+(showAnimal?"go":"rem-edit")+'" data-v="animal-'+esc(r.animalId)+'" data-id="'+esc(r.id)+'">'+(showAnimal&&a?'<span class="tp">'+esc(nombreA(a))+(a.nombre&&a.arete?" · "+esc(a.nombre):"")+"</span>":"")+'<span class="'+(showAnimal?"tx":"tp")+'">'+esc(r.texto)+'</span><span class="dt">'+(r.hecho?"Hecho "+esc(fmt(r.hechoFecha||r.fecha)):fechaTag(r.fecha))+"</span></button></div>";
 }

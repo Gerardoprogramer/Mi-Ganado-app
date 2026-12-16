@@ -110,3 +110,10 @@ test("el visor es una ventana con nombre, el foco en Cerrar, Escape cierra y el 
   expect(document.querySelector("#app")!.hasAttribute("inert")).toBe(false);
   expect(document.activeElement).toBe(foto);
 });
+
+test("al cerrar el visor abierto desde la portada, el foco vuelve a la portada (ahora es un botón)", async () => {
+  const hero = document.querySelector<HTMLElement>(".hero")!;
+  hero.focus(); hero.click(); await tanda(); await tanda();
+  tecla("Escape");
+  expect(document.activeElement).toBe(hero);
+});
