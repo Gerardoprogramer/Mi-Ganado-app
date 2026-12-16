@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+// Recibir fotos de la cámara o la galería, desde los campos de archivo de index.html: al borrador del
+// animal nuevo o a un animal ya guardado, con la fecha de cada una y los mensajes si alguna falla.
+// La foto no se recodifica (jsdom no tiene canvas): las que se llaman «heic» fallan como en Android.
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+
+const repo = vi.hoisted(() => ({ falla: false }));
+vi.mock("../src/photos/process", async orig => {
+  const o = await orig<typeof import("../src/photos/process")>();
+  return {
+    ...o,
+    procesarFoto: async (f: File) => {
+      if (f.name.includes("heic")) throw new o.FotoIlegible();
+      if (f.name.includes("rota")) throw new Error("canvas");
+      return { full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) };
+    },
+  };
+});
+vi.mock("../src/db/repo", async orig => {
+  const o = await orig<typeof import("../src/db/repo")>();
+  return { ...o, agregarFotos: (...a: Parameters<typeof o.agregarFotos>) => repo.falla ? Promise.reject(new Error("se cayó")) : o.agregarFotos(...a) };
+});
+
+import { ir, montarApp, tanda } from "./a11y-entorno";
+import { filas } from "./helpers";
+import { ui } from "../src/state";
+import { today } from "../src/lib/dates";
+import { initPhotoInputs } from "../src/photos/intake";
+import { cerrarHojas } from "../src/ui/sheet";
+
+const MARZO = new Date(2026, 2, 5, 10).getTime();
+const archivo = (nombre: string) => new File([new Uint8Array([1, 2, 3])], nombre + ".jpg", { type: "image/jpeg", lastModified: MARZO });
+const toast = () => document.querySelector("#toast")!.textContent;
+const hoja = () => document.querySelector<HTMLElement>(".overlay .sheet");
+
+/** Elige `files` en el campo de la cámara o de la galería, como el celular, y espera a que termine. */
+async function elegir(campo: "inCam" | "inGal", files: File[]) {
+  const input = document.querySelector<HTMLInputElement>("#" + campo)!;
+  Object.defineProperty(input, "files", { configurable: true, value: files });
+  input.dispatchEvent(new Event("change"));
+  expect(input.value).toBe("");
+  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 5)); if (!/^Guardando/.test(toast() ?? "") || hoja()) break; }
+  await tanda();
+}
+const fotosDe = async (id: string) => (await filas("photos")).filter(p => p.animalId === id);
+
+beforeAll(async () => { await montarApp(); initPhotoInputs(); });
+beforeEach(async () => { await montarApp(); cerrarHojas(); repo.falla = false; ui.target = null; document.querySelector("#toast")!.textContent = ""; });
+
+test("cámara en la ficha: guarda la foto con la fecha de hoy, completa y miniatura, y lo dice", async () => {
+  await ir("animal-a1");
+  const antes = (await fotosDe("a1")).length;
+  ui.target = { type: "animal", id: "a1" };
+  await elegir("inCam", [archivo("vaca")]);
+  const ahora = await fotosDe("a1");
+  expect(ahora).toHaveLength(antes + 1);
+  const nueva = ahora.sort((a, b) => b.creado - a.creado)[0];
+  expect(nueva.fecha).toBe(today());
+  expect((await filas("full")).map(f => f.id)).toContain(nueva.id);
+  expect(toast()).toBe("Foto guardada");
+});
+
+test("galería: la fecha sale del archivo (sin EXIF, la de modificación) y varias dicen «Fotos guardadas»", async () => {
+  ui.target = { type: "animal", id: "a2" };
+  const antes = (await fotosDe("a2")).length;
+  await elegir("inGal", [archivo("una"), archivo("otra")]);
+  const ahora = await fotosDe("a2");
+  expect(ahora).toHaveLength(antes + 2);
+  expect(ahora.filter(p => p.fecha === "2026-03-05")).toHaveLength(2);
+  expect(toast()).toBe("Fotos guardadas");
+});
+
+test("si una no se abre (HEIC), se guardan las demás y una hoja explica por qué", async () => {
+  ui.target = { type: "animal", id: "a2" };
+  const antes = (await fotosDe("a2")).length;
+  await elegir("inGal", [archivo("buena"), archivo("foto-heic")]);
+  expect(await fotosDe("a2")).toHaveLength(antes + 1);
+  expect(hoja()!.textContent).toContain("Se guardó 1 foto, pero 1 no se pudo abrir.");
+  expect(hoja()!.textContent).toContain("HEIC");
+});
+
+test("si ninguna se puede abrir, no cambia nada y lo dice", async () => {
+  ui.target = { type: "animal", id: "a2" };
+  const antes = await filas("photos");
+  await elegir("inGal", [archivo("rota")]);
+  expect(await filas("photos")).toEqual(antes);
+  expect(hoja()!.textContent).toContain("No se pudo abrir la foto.");
+  expect(hoja()!.textContent).toContain("No se cambió nada.");
+});
+
+test("si guardar falla, no cambia nada y lo dice", async () => {
+  repo.falla = true;
+  ui.target = { type: "animal", id: "a2" };
+  const antes = await filas("photos");
+  await elegir("inCam", [archivo("vaca")]);
+  expect(await filas("photos")).toEqual(antes);
+  expect(hoja()!.textContent).toContain("No se pudo guardar la foto.");
+});
+
+test("animal nuevo: las fotos van al borrador y se ven en el formulario, sin guardar nada todavía", async () => {
+  await ir("nuevo");
+  const antes = await filas("photos");
+  ui.target = { type: "draft" };
+  await elegir("inCam", [archivo("ternero")]);
+  await elegir("inGal", [archivo("a"), archivo("b")]);
+  expect(ui.draft!.photos).toHaveLength(3);
+  expect(ui.draft!.photos.map(p => p.fecha)).toEqual([today(), "2026-03-05", "2026-03-05"]);
+  expect(document.querySelectorAll("#draftph img")).toHaveLength(3);
+  expect(toast()).toBe("Fotos agregadas");
+  expect(await filas("photos")).toEqual(antes);
+});
+
+test("sin destino, sin archivos o con un animal que ya no existe, no hace nada", async () => {
+  const antes = await filas("photos");
+  ui.target = null;
+  await elegir("inCam", [archivo("x")]);
+  ui.target = { type: "animal", id: "a1" };
+  await elegir("inGal", []);
+  ui.target = { type: "animal", id: "no-existe" };
+  await elegir("inCam", [archivo("x")]);
+  expect(await filas("photos")).toEqual(antes);
+  expect(hoja()).toBeNull();
+});
