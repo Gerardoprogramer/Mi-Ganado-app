@@ -129,3 +129,9 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .cumplidos summary{cursor:pointer;color:var(--mut)}
 .cumplidos .card{margin-top:8px}
 .zona-borrar{margin:26px 0 8px}
+/* Aviso de versión nueva: fijo sobre las pestañas; el botón + y los mensajes suben para no taparse. */
+.aviso-version{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;z-index:30;background:var(--card);border:1.5px solid var(--pri);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:10px;font-weight:600}
+.aviso-version .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tabs[hidden]~.aviso-version{bottom:calc(12px + env(safe-area-inset-bottom))}
+body.con-version .fab{bottom:calc(206px + env(safe-area-inset-bottom))}
+body.con-version .toast{bottom:calc(218px + env(safe-area-inset-bottom))}

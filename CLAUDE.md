@@ -28,17 +28,17 @@ index.html              esqueleto: meta, #app, #tabs, inputs de archivo, #toast
 public/                 íconos (se copian tal cual a dist/)
 src/
   main.ts               arranque: abre la base, carga, primer render, registra el SW
-  pwa.ts                registro de sw.js y borrado de la caché vieja "mi-ganado-v1"
+  pwa.ts                registro de sw.js, versión nueva (revisar, Actualizar) y borrado de la caché vieja "mi-ganado-v1"
   state.ts              S (copia en memoria de la base), ui (estado de pantalla), loadAll, onRender/requestRender
   router.ts             render() por hash y manejo del scroll
   nav.ts                go(hash), currentId()
   actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
-  lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock)
+  lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock), ocupado (trabajos largos en curso y cambios de pantalla)
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
-  ui/                   toast, sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), icons (SVG)
+  ui/                   toast, sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
@@ -52,7 +52,11 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 - Patrón general: cada cambio escribe en IndexedDB, actualiza `S` (a menudo con `loadAll()`) y llama a `requestRender(true)` (`true` = conservar el scroll). Los módulos no importan el router: `router.ts` registra `render` con `onRender`.
 - Fotos: completa 1400 px (JPEG 0.78) en la tabla `full`; miniatura 360 px (JPEG 0.7) en `photos`. Cada imagen se suelta al terminar (`close()`, `revokeObjectURL`, canvas a 0×0: Safari tiene tope de memoria para canvas). Si de varias fotos alguna no se puede abrir (por ejemplo HEIC en Chrome de Android), se guardan las demás y se dice cuántas fallaron.
 - Manifiesto: `manifest.ts`, que `vite.config.ts` escribe como `manifest.json` (`id: "/"`, nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos 192 y 512 `any` y uno `maskable` aparte con el dibujo dentro del círculo seguro). No cambiar el `id`: Android vería otra app.
-- Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`. `skipWaiting` + `clientsClaim` sin recargar la página: la versión nueva se ve al volver a abrir la app.
+- Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`. Versión nueva (modo `prompt`, sin `skipWaiting`):
+  - se revisa al abrir y al volver a la app (como mucho cada hora); se descarga y queda esperando;
+  - aviso «Hay una versión nueva de Mi Ganado» con **Más tarde** y **Actualizar**. Actualizar manda `SKIP_WAITING` y recarga una vez cuando la versión nueva ya manda;
+  - nunca se recarga sola. El aviso no sale con un respaldo, una restauración o fotos en curso (`lib/ocupado.ts`), con una hoja abierta, el visor o el formulario de animal;
+  - si nadie toca Actualizar, la versión nueva entra al abrir la app desde cero.
 
 ## Modelo de datos
 

@@ -6,6 +6,7 @@
 //    "Reemplazar", vacía antes lo que había). Si algo falla, no cambia nada.
 // Si la app se cierra a mitad del paso 2, al abrir se vacía `etapa` y los datos quedan intactos.
 import type { FilaEtapa, RespaldoV1 } from "../model/types";
+import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
 import { daysDiff, fmt, today } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
@@ -185,5 +186,5 @@ export async function restaurar(file:File){
     else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
 }
 export function initRestoreInput(){
-  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)restaurar(f)});
+  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)conTrabajo(()=>restaurar(f))});
 }

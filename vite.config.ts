@@ -25,8 +25,9 @@ export default defineConfig({
       manifestFilename: "manifest.json",
       // El registro lo hace src/pwa.ts, sin recargar la página.
       injectRegister: false,
-      // generateSW con skipWaiting + clientsClaim: la versión nueva entra al abrir la app otra vez.
-      registerType: "autoUpdate",
+      // La versión nueva se descarga y espera; src/pwa.ts avisa con el botón Actualizar, que le manda
+      // SKIP_WAITING. Sin skipWaiting aquí: nunca se activa (ni recarga) sin que el usuario lo pida.
+      registerType: "prompt",
       // Los íconos ya entran por globPatterns; así no se repiten en el precache.
       includeManifestIcons: false,
       manifest: MANIFIESTO,
@@ -35,7 +36,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,png}"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
-        skipWaiting: true,
+        skipWaiting: false,
         clientsClaim: true,
       },
     }),

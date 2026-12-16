@@ -7,6 +7,7 @@ import { byId } from "../model/queries";
 import { toast, avisarFallo } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
 import { fechaExif } from "./exif";
+import { conTrabajo } from "../lib/ocupado";
 
 /** Fotos que se pudieron preparar y cuántas no (`ilegibles`: el celular no pudo abrir el archivo). */
 export interface Recibidas{fotos:FotoNueva[];fallidas:number;ilegibles:number}
@@ -61,6 +62,6 @@ async function recibirFotos(files:File[],camara:boolean){
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }
 export function initPhotoInputs(){
-  $<HTMLInputElement>("#inCam").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";recibirFotos(f,true)});
-  $<HTMLInputElement>("#inGal").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";recibirFotos(f,false)});
+  $<HTMLInputElement>("#inCam").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";conTrabajo(()=>recibirFotos(f,true))});
+  $<HTMLInputElement>("#inGal").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";conTrabajo(()=>recibirFotos(f,false))});
 }
