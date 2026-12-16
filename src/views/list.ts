@@ -28,18 +28,31 @@ export function nag(){
 export function viewList(){
   const potreros=[...new Set(S.animals.map(a=>a.potrero).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+avisoPestanaHTML(entornoActual(),S.animals.length>0)+nag()+
-  '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
+  '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
   '<div class="chips" role="group" aria-label="Filtrar">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
     '<button type="button" class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'" aria-pressed="'+(ui.estado===v)+'">'+l+"</button>").join("")+
   (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Filtrar por potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+
   '</div><div id="lista" class="list"></div><a class="fab" href="#nuevo" aria-label="Agregar animal">+</a>';
 }
-export function renderList(){
+/**
+ * Animales que muestra la lista con la búsqueda y los filtros de ahora. Si lo buscado es justo el arete
+ * (o el arete oficial) de un animal, ese va primero: escribir «12» no deja al 12 debajo del 112 o del 120.
+ */
+export function filtrados(){
   const q=norm(ui.q.trim());
   let L=S.animals.filter(a=>ui.estado==="todos"||a.estado===ui.estado);
   if(ui.potrero)L=L.filter(a=>a.potrero===ui.potrero);
   if(q)L=L.filter(a=>norm([a.arete,a.areteOficial,a.nombre,a.potrero,a.raza,a.madre,a.notas].join(" ")).includes(q));
-  L.sort((a,b)=>(a.arete||a.nombre||"~").localeCompare(b.arete||b.nombre||"~","es",{numeric:true}));
+  const exacto=(a:Animal)=>q!==""&&(norm(a.arete.trim())===q||norm(a.areteOficial.trim())===q)?0:1;
+  return L.sort((a,b)=>exacto(a)-exacto(b)||(a.arete||a.nombre||"~").localeCompare(b.arete||b.nombre||"~","es",{numeric:true}));
+}
+/** «Ir» del teclado en el buscador: si queda un solo animal, abre su ficha. */
+export function irAlUnico(){
+  const L=filtrados();
+  return L.length===1?L[0].id:null;
+}
+export function renderList(){
+  const L=filtrados();
   const enF=S.animals.filter(a=>a.estado==="finca");
   $("#contador").textContent=enF.length+(enF.length===1?" animal en finca":" animales en finca")+(L.length!==enF.length||ui.estado!=="finca"?" · mostrando "+L.length:"");
   const el=$("#lista");

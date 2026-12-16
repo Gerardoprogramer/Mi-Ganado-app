@@ -20,7 +20,7 @@ import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
 import { ajustesExtra } from "./views/ajustes";
-import { renderList } from "./views/list";
+import { irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
 /** Hay un guardado del formulario de animal en curso. */
@@ -72,6 +72,9 @@ export function initActions(){
     }
   });
   document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}limpiarFaltaIdentificacion(el)});
+  // Enter / «Buscar» del teclado: con un solo animal en la lista abre su ficha; si no, esconde el teclado para ver la lista.
+  document.addEventListener("keydown",e=>{const el=e.target as HTMLInputElement;if(el.id!=="q"||e.key!=="Enter")return;
+    e.preventDefault();const id=irAlUnico();el.blur();if(id)go("animal-"+id)});
   document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;
     if(el.id==="fpot"){ui.potrero=el.value;el.classList.toggle("on",!!ui.potrero);renderList()}
     if(el.id==="f-est"){$("#salida").hidden=el.value==="finca";if(el.value!=="finca"&&!$<HTMLInputElement>("#f-ef").value)$<HTMLInputElement>("#f-ef").value=today()}
