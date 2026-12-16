@@ -86,17 +86,17 @@ Primero en Chrome (modo dispositivo iPhone) y, antes de publicar, en un iPhone r
 
 ### Zoom y orientación
 
-1. En la lista, toca el filtro de potrero: la pantalla no se agranda.
+1. En la lista, toca el filtro de potrero y el buscador (también con «123» puesto): la pantalla no se agranda.
 2. Toca dos veces rápido un texto de la ficha: no hace zoom. Con dos dedos sí se puede agrandar.
 3. Gira el iPhone a horizontal (sin bloqueo de rotación): nada queda debajo del notch o de la isla, ni en la lista, ni en las hojas, ni en el visor de fotos.
 
 ### Fotos
 
-1. **Tomar foto**: se guarda derecha (prueba vertical y horizontal) con la fecha de hoy.
-2. **Galería**: elige 10 fotos a la vez, entre ellas una HEIC normal y, si tienes, una de 48 MP («HEIF Máx»). Se guardan todas, sin cerrarse la app.
+1. **Foto** en la ficha (o **Tomar foto** en el formulario de animal): abre la cámara sin hoja de por medio y se guarda derecha (prueba vertical y horizontal) con la fecha de hoy.
+2. **Agregar fotos de la galería** en la ficha (o **Galería** en el formulario): elige 10 fotos a la vez, entre ellas una HEIC normal y, si tienes, una de 48 MP («HEIF Máx»). Se guardan todas, sin cerrarse la app.
 3. Elige de la galería una foto vieja (de hace meses): debe quedar con la fecha en que se tomó, no la de hoy.
 4. Android (Chrome): elige una foto HEIC (por ejemplo, una que te pasaron por Drive) junto con otras JPG. Las JPG se guardan y sale «…1 no se pudo abrir. Puede estar en un formato que este celular no abre (como HEIC)…».
-5. Android: **Tomar foto** abre la cámara.
+5. Android: **Foto** en la ficha y **Tomar foto** en el formulario abren la cámara.
 
 ## Accesibilidad
 

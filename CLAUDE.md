@@ -5,7 +5,7 @@
 **Mi Ganado** es una PWA (aplicación web instalable) para llevar el control del hato de un productor ganadero en Costa Rica.
 
 - Corre **100 % en el celular**. No hay servidor, ni cuentas, ni sincronización.
-- Los datos viven en **IndexedDB** del navegador, incluidas las fotos (como `Blob` JPEG).
+- Los datos viven en **IndexedDB** del navegador, incluidas las fotos (como `Blob` JPEG). Solo una preferencia de pantalla va en `localStorage`: `mi-ganado-teclado-numeros` (botón «123» puesto). No entra en el respaldo.
 - Funciona **sin internet** gracias a un service worker (Workbox) que guarda la app en caché.
 - Se publica en **https://ganado.gerardomartinez.dev** (Netlify, desde GitHub). IndexedDB depende del origen: cambiar el dominio deja la app vacía para los usuarios (sus datos quedan en el dominio viejo).
 - La única forma de sacar o mover los datos es el **respaldo**: un archivo `.zip` (`mi-ganado-respaldo-AAAA-MM-DD.zip`) que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular. Los respaldos `.json` de antes se siguen restaurando.
@@ -42,9 +42,10 @@ src/
   ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio)
-  styles/               base.css (variables, modo oscuro), app.css (componentes)
+  styles/               base.css (variables, modo oscuro con color-scheme, letra en rem), app.css (componentes)
 tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md;
-                        a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja)
+                        a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja);
+                        contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest
 manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
