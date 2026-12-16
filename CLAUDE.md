@@ -44,13 +44,14 @@ src/
   styles/               base.css (variables, modo oscuro), app.css (componentes)
 tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md
 vite.config.ts          Vite, vite-plugin-pwa (manifiesto + sw.js) y Vitest
+manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 ```
 
 - Rutas: `""` (hato), `#pendientes`, `#ajustes` (pestaña «Respaldo»), `#nuevo`, `#animal-<id>`, `#editar-<id>`.
 - Patrón general: cada cambio escribe en IndexedDB, actualiza `S` (a menudo con `loadAll()`) y llama a `requestRender(true)` (`true` = conservar el scroll). Los módulos no importan el router: `router.ts` registra `render` con `onRender`.
 - Fotos: completa 1400 px (JPEG 0.78) en la tabla `full`; miniatura 360 px (JPEG 0.7) en `photos`.
-- Manifiesto: se genera desde `vite.config.ts` como `manifest.json` (nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos).
+- Manifiesto: `manifest.ts`, que `vite.config.ts` escribe como `manifest.json` (`id: "/"`, nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos 192 y 512 `any` y uno `maskable` aparte con el dibujo dentro del círculo seguro). No cambiar el `id`: Android vería otra app.
 - Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`. `skipWaiting` + `clientsClaim` sin recargar la página: la versión nueva se ve al volver a abrir la app.
 
 ## Modelo de datos
