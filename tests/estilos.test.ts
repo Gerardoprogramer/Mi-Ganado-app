@@ -1,0 +1,56 @@
+// Zoom accidental y zonas seguras en iPhone. iOS agranda la pantalla al tocar un campo con letra
+// de menos de 16 px, y en horizontal el notch tapa lo que no respete safe-area-inset-left/right.
+import BASE from "../src/styles/base.css?raw";
+import APP from "../src/styles/app.css?raw";
+import INDEX from "../index.html?raw";
+import { expect, test } from "vitest";
+
+const FUENTES = import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true });
+const CSS = (BASE + "\n" + APP).replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** Reglas sencillas: [selectores, declaraciones]. Las de dentro de @media también salen. */
+const REGLAS = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim().split(",").map(x => x.trim()), decl: m[2] }));
+const tamano = (decl: string) => { const m = /font-size:([\d.]+)px/.exec(decl); return m ? +m[1] : null };
+const reglasDe = (sel: string) => REGLAS.filter(r => r.sel.includes(sel));
+
+test("ninguna regla para campos de texto o listas baja de 16 px", () => {
+  const campos = REGLAS.filter(r => r.sel.some(s => /\b(input|select|textarea)\b/.test(s)) && tamano(r.decl) !== null);
+  expect(campos.length).toBeGreaterThan(1);
+  for (const r of campos) expect(tamano(r.decl)!, r.sel.join(",")).toBeGreaterThanOrEqual(16);
+  expect(BASE).toMatch(/body\{[^}]*font:16px/);
+});
+
+test("un campo con clase de letra chica (como el filtro de potrero) lleva su propia regla de 16 px", () => {
+  const usos = new Set<string>();
+  for (const t of Object.values(FUENTES))
+    for (const m of t.matchAll(/<(input|select|textarea)\b[^>]*class="([^"]+)"/g))
+      for (const c of m[2].split(/\s+/)) if (/^[\w-]+$/.test(c)) usos.add(m[1] + "." + c);
+  expect(usos).toContain("select.chip");
+  for (const u of usos) {
+    const clase = "." + u.split(".")[1];
+    const chica = reglasDe(clase).some(r => (tamano(r.decl) ?? 16) < 16);
+    if (!chica) continue;
+    const propia = reglasDe(u).map(r => tamano(r.decl)).filter(x => x !== null);
+    expect(propia.length, u).toBeGreaterThan(0);
+    expect(propia.at(-1)!, u).toBeGreaterThanOrEqual(16);
+  }
+});
+
+test("sin zoom por doble toque, pero el zoom con dos dedos sigue permitido", () => {
+  expect(reglasDe("html").some(r => /touch-action:manipulation/.test(r.decl))).toBe(true);
+  const vp = /<meta name="viewport" content="([^"]+)">/.exec(INDEX)![1];
+  expect(vp).toContain("viewport-fit=cover");
+  expect(vp).not.toMatch(/maximum-scale|user-scalable/);
+});
+
+test("lo que llega a los bordes respeta las zonas seguras de los lados (horizontal con notch)", () => {
+  for (const sel of ["#app", ".tabs", ".sheet", ".lb-top", ".lb-cap", ".lb-bar", ".fab"]) {
+    const d = reglasDe(sel).map(r => r.decl).join(";");
+    expect(d, sel).toContain("safe-area-inset-right");
+    if (sel !== ".fab") expect(d, sel).toContain("safe-area-inset-left");
+  }
+  for (const sel of [".top", ".tabs", ".sheet", ".lb-top", ".lb-bar", ".fab", ".toast"]) {
+    const d = reglasDe(sel).map(r => r.decl).join(";");
+    expect(d, sel).toMatch(/safe-area-inset-(top|bottom)/);
+  }
+});

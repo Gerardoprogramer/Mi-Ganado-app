@@ -50,5 +50,7 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["tests/setup.ts"],
+    // Sin esto Vitest entrega vacío el CSS, también con ?raw (tests/estilos.test.ts lo lee).
+    css: true,
   },
 });
