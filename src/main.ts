@@ -11,9 +11,11 @@ import { initActions } from "./actions";
 import { initRouter, startRouter } from "./router";
 import { registerSW } from "./pwa";
 import { initTeclado } from "./ui/teclado";
+import { initLetra } from "./ui/letra";
 import { cerrarHojas } from "./ui/sheet";
 import { cerrarVisor } from "./ui/lightbox";
 
+initLetra();
 initPhotoInputs();
 initRestoreInput();
 initActions();

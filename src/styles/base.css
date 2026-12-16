@@ -5,7 +5,13 @@
 [hidden]{display:none!important}
 /* touch-action: sin zoom por doble toque (el de dos dedos sigue funcionando). */
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+/* Letra: todo en rem, así crece con el tamaño de letra del sistema. En iPhone, html.letra-sistema
+   (ui/letra.ts) toma el tamaño de Ajustes → Pantalla y brillo → Tamaño del texto; si eso rompe algo,
+   el plan B es LETRA_SISTEMA = false: queda solo rem (16 px y el tamaño de letra del navegador). */
+@supports(font:-apple-system-body){html.letra-sistema{font:-apple-system-body}}
+/* Alto de las pestañas (crece con la letra) y del aviso de versión nueva: lo usan el botón + y los mensajes. */
+:root{--alto-tabs:calc(45px + min(1.1rem,28px));--alto-aviso:calc(84px + 1.4rem)}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(var(--alto-tabs) + 26px + env(safe-area-inset-bottom))}
 body.noscroll{overflow:hidden}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}

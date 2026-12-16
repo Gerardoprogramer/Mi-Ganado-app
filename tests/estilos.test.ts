@@ -10,14 +10,15 @@ const CSS = (BASE + "\n" + APP).replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** Reglas sencillas: [selectores, declaraciones]. Las de dentro de @media también salen. */
 const REGLAS = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim().split(",").map(x => x.trim()), decl: m[2] }));
-const tamano = (decl: string) => { const m = /font-size:([\d.]+)px/.exec(decl); return m ? +m[1] : null };
+/** Tamaño mínimo en px de una regla: "16px", o "max(16px,…)" (nunca baja de 16 px aunque la letra del sistema sea chica). */
+const tamano = (decl: string) => { const m = /font-size:(?:max\()?([\d.]+)px/.exec(decl); return m ? +m[1] : null };
 const reglasDe = (sel: string) => REGLAS.filter(r => r.sel.includes(sel));
 
 test("ninguna regla para campos de texto o listas baja de 16 px", () => {
   const campos = REGLAS.filter(r => r.sel.some(s => /\b(input|select|textarea)\b/.test(s)) && tamano(r.decl) !== null);
   expect(campos.length).toBeGreaterThan(1);
   for (const r of campos) expect(tamano(r.decl)!, r.sel.join(",")).toBeGreaterThanOrEqual(16);
-  expect(BASE).toMatch(/body\{[^}]*font:16px/);
+  expect(BASE).toMatch(/body\{[^}]*font:1rem/);
 });
 
 test("un campo con clase de letra chica (como el filtro de potrero) lleva su propia regla de 16 px", () => {
