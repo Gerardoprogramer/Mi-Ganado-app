@@ -73,6 +73,8 @@ select.chip{grid-column:1/-1;width:100%;text-align:left;padding:9px 15px;font-si
 .dl{display:flex;flex-wrap:wrap;column-gap:14px;padding:12px 14px}
 .dl dt{flex:0 0 min(100%,7rem);color:var(--mut);font-size:.875rem;padding:6px 0}
 .dl dd{flex:1 0 calc(100% - 7rem - 14px);min-width:min(100%,9rem);margin:0;padding:6px 0;font-weight:500;overflow-wrap:anywhere}
+.btn.galeria{margin-bottom:10px}
+.btn.galeria svg{width:22px;height:22px;flex:none}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .grid button{border:0;padding:0;background:none;text-align:left;cursor:pointer;min-width:0}
 .grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;background:var(--soft)}

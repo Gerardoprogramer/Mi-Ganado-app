@@ -40,7 +40,7 @@ src/
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
   ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
-  sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
+  sheets/               event (registro), reminder (recordatorio)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
 tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md;
                         a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja)

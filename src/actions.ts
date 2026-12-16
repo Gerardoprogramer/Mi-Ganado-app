@@ -14,7 +14,6 @@ import { avisoGrande } from "./backup/duracion";
 import { hojaProgreso } from "./ui/progreso";
 import { empezarTrabajo } from "./lib/ocupado";
 import { eventSheet } from "./sheets/event";
-import { photoSheet } from "./sheets/photo";
 import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
@@ -34,7 +33,9 @@ export function initActions(){
       case"go":go(t.dataset.v!);break;
       case"teclado-num":cambiarTecladoNumeros($<HTMLInputElement>("#q"),t);break;
       case"estado":ui.estado=t.dataset.v as typeof ui.estado;requestRender();break;
-      case"photo-sheet":ui.target={type:"animal",id:aid};photoSheet();break;
+      // «Foto» abre la cámara directo; la galería tiene su propio botón en la sección Fotos.
+      case"foto-cam":ui.target={type:"animal",id:aid};$("#inCam").click();break;
+      case"foto-gal":ui.target={type:"animal",id:aid};$("#inGal").click();break;
       case"draft-cam":ui.target={type:"draft"};$("#inCam").click();break;
       case"draft-gal":ui.target={type:"draft"};$("#inGal").click();break;
       case"open-photo":openLightbox(aid,id);break;
