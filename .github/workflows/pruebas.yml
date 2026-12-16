@@ -1,0 +1,64 @@
+# Pruebas en cada pull request (y en main): tipos, Vitest con el tope de cobertura, build y e2e.
+# Los e2e corren solo con Chromium, con pantalla de iPhone y de Android: instalar WebKit y sus
+# dependencias en Linux suma minutos a cada corrida (ver CLAUDE.md, «Cómo correr y probar»).
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    name: Tipos, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Revisión de tipos
+        run: npm run check
+      - name: Pruebas (Vitest)
+        run: npm test
+      - name: Cobertura de la lógica de datos (tope 90 %)
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: Extremo a extremo (Chromium, iPhone y Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas e2e
+        run: npm run test:e2e
+        env:
+          E2E_SOLO_CHROMIUM: "1"
+      - name: Informe de Playwright (si algo falló)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

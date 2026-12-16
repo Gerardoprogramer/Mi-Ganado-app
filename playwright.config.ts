@@ -4,6 +4,7 @@
 //   En Windows, Chromium con esa misma pantalla: el WebKit de Playwright para Windows no guarda
 //   Blob en IndexedDB (la transacción queda colgada sin error), así que no se pueden guardar fotos.
 //   IPHONE_WEBKIT=1 lo fuerza igual (para revisar si una versión nueva de Playwright ya lo corrigió).
+//   E2E_SOLO_CHROMIUM=1 (el CI) usa Chromium también para el iPhone: un solo navegador que instalar.
 // - android: Chromium con pantalla, toque y user agent de Pixel 7.
 // WebKit de Playwright no es Safari de iOS: la cámara, «Guardar en Archivos» y la pantalla de
 // inicio se siguen probando a mano (tests/checklist-manual.md).
@@ -13,7 +14,7 @@ import { defineConfig, devices } from "@playwright/test";
 declare const process: { env: Record<string, string | undefined>; platform: string };
 const CI = !!process.env.CI;
 const PUERTO = 4173;
-const IPHONE_WEBKIT = process.platform !== "win32" || process.env.IPHONE_WEBKIT === "1";
+const IPHONE_WEBKIT = process.env.IPHONE_WEBKIT === "1" || (process.platform !== "win32" && process.env.E2E_SOLO_CHROMIUM !== "1");
 const { defaultBrowserType: _, ...pantallaIPhone } = devices["iPhone 13"];
 
 export default defineConfig({
