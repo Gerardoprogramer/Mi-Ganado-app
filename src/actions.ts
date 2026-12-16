@@ -66,7 +66,8 @@ export function initActions(){
         try{await limpiarHuerfanos()}catch(x){avisarFallo(x,"No se pudieron limpiar. No se cambió nada.");break}
         await loadAll();toast("Datos sueltos borrados");requestRender(true);break}
       case"wipe":if(await confirmBox("¿Borrar TODOS los datos de este celular?","Borrar todo",true)&&await confirmBox("Esta acción no se puede deshacer. ¿Seguro?","Sí, borrar todo",true)){
-        await borrarTodo();S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
+        try{await borrarTodo()}catch(x){avisarFallo(x,"No se pudieron borrar los datos. No se cambió nada: vuelve a intentar.");break}
+        S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
     }
   });
   document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}});
