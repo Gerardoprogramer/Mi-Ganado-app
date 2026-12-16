@@ -43,7 +43,7 @@ src/
   sheets/               event (registro), reminder (recordatorio), photo (cámara o galería)
   styles/               base.css (variables, modo oscuro), app.css (componentes)
 tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md
-vite.config.ts          Vite, vite-plugin-pwa (manifiesto + sw.js) y Vitest
+vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest
 manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 ```

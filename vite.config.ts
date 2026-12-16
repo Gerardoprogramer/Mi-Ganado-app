@@ -3,6 +3,9 @@ import { VitePWA } from "vite-plugin-pwa";
 import { cspMeta } from "./csp";
 import { MANIFIESTO } from "./manifest";
 
+/** Navegadores más viejos que la app soporta (ver tests/compilacion.test.ts). */
+export const NAVEGADORES = ["safari16", "ios16", "chrome109", "edge109", "firefox115"];
+
 export default defineConfig({
   // Rutas relativas: la app funciona en la raíz o en una subcarpeta.
   base: "./",
@@ -37,6 +40,11 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Fijo para que una versión nueva de Vite no lo suba sin avisar: la app debe correr en
+    // Safari 16 (iPhone) y en el Chrome de Android de los últimos años.
+    target: NAVEGADORES,
+  },
   // Solo para las pruebas: el respaldo ZIP congelado (tests/fixtures/respaldo-v2.zip) se importa con ?inline.
   assetsInclude: ["**/*.zip"],
   test: {
