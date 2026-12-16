@@ -46,6 +46,8 @@ const TEXTO: [string, string, string][] = [
 ];
 // Partes que no son texto: 3:1.
 const NO_TEXTO: [string, string, string][] = [
+  ["borde de campo en tarjeta", "campo", "card"],
+  ["borde de campo en hoja o fondo", "campo", "bg"],
   ["foco verde en el fondo", "pri", "bg"],
 ];
 
@@ -80,4 +82,12 @@ test("el nombre sobre la portada se lee aunque la foto sea blanca", () => {
   expect(d).toContain(",rgba(0,0,0,.65) 34px");
   const peor = Math.min(...opac.slice(1));
   expect(contraste([255, 255, 255], mezcla([0, 0, 0], peor, [255, 255, 255]))).toBeGreaterThanOrEqual(4.5);
+});
+
+test("los campos de escritura usan el borde --campo; las tarjetas, sombra y no borde fuerte", () => {
+  for (const sel of [".searchbar input", ".fld input"])
+    expect(APP, sel).toMatch(new RegExp(sel.replace(/\./g, "\\.") + "[^{]*\\{[^}]*border:1\\.5px solid var\\(--campo\\)"));
+  const card = /\n\.card\{([^}]*)\}/.exec(APP)![1];
+  expect(card).toContain("box-shadow:var(--sombra)");
+  expect(card).not.toContain("--campo");
 });

@@ -5,7 +5,7 @@
 .top .grow{flex:1;min-width:0}
 .back{border:0;background:var(--soft);width:44px;height:44px;border-radius:50%;font-size:22px;display:grid;place-items:center;cursor:pointer;flex:none}
 .searchbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px}
-.searchbar input{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-size:17px}
+.searchbar input{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:17px}
 :is(input,textarea)::placeholder{color:var(--mut);opacity:1}
 .searchbar input:focus,.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
@@ -14,7 +14,8 @@
 .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
 select.chip{appearance:none;padding-right:15px;font-size:16px}
 .list{display:flex;flex-direction:column;gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+/* Tarjetas: se separan del fondo con sombra suave; el borde fuerte es solo para los campos de escritura. */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sombra)}
 .animal{display:flex;gap:12px;align-items:center;padding:10px;min-height:92px}
 .thumb{width:76px;height:76px;border-radius:12px;object-fit:cover;background:var(--soft);flex:none;display:grid;place-items:center;color:var(--mut)}
 .info{min-width:0;flex:1}
@@ -81,7 +82,7 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .grp{margin:16px 2px 6px;font-size:14px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .fld{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
 .fld>label,.fld>.flb{font-size:14px;color:var(--mut);font-weight:600}
-.fld input,.fld select,.fld textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:10px 14px;font-size:16px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--campo);background:var(--card);padding:10px 14px;font-size:16px}
 .fld textarea{min-height:90px;resize:vertical}
 .fld small{color:var(--mut);font-size:12.5px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>*{min-width:0}.fld input[type=date]{min-width:0;-webkit-appearance:none;appearance:none}
