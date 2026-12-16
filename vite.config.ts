@@ -3,6 +3,10 @@ import { VitePWA } from "vite-plugin-pwa";
 import { cspMeta } from "./csp";
 import { MANIFIESTO } from "./manifest";
 
+/** Lógica de datos: base, respaldo, modelo, utilidades, fotos y la copia en memoria. Lleva tope de cobertura. */
+const LOGICA_DATOS = "src/{db,backup,model,lib,photos}/**/*.ts";
+const TOPE = { statements: 90, branches: 90, functions: 90, lines: 90 };
+
 /** Navegadores más viejos que la app soporta (ver tests/compilacion.test.ts). */
 export const NAVEGADORES = ["safari16", "ios16", "chrome109", "edge109", "firefox115"];
 
@@ -51,9 +55,27 @@ export default defineConfig({
   // Solo para las pruebas: el respaldo ZIP congelado (tests/fixtures/respaldo-v2.zip) se importa con ?inline.
   assetsInclude: ["**/*.zip"],
   test: {
+    // Solo las pruebas de Vitest; las de extremo a extremo (e2e/*.spec.ts) las corre Playwright.
+    include: ["tests/**/*.test.ts"],
     environment: "node",
     setupFiles: ["tests/setup.ts"],
     // Sin esto Vitest entrega vacío el CSS, también con ?raw (tests/estilos.test.ts lo lee).
     css: true,
+    // npm run test:coverage. El tope es solo para la lógica de datos (en conjunto y en los archivos
+    // que antes estaban flojos); las pantallas se prueban también con Playwright, que no cuenta aquí.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      reporter: ["text", "html"],
+      reportsDirectory: "coverage",
+      thresholds: {
+        [LOGICA_DATOS]: TOPE,
+        "src/state.ts": { statements: 90, branches: 90, lines: 90 },
+        "src/backup/restore.ts": TOPE,
+        "src/backup/export.ts": TOPE,
+        "src/photos/intake.ts": TOPE,
+        "src/db/idb.ts": TOPE,
+      },
+    },
   },
 });
