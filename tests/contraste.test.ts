@@ -42,7 +42,7 @@ const TEXTO: [string, string, string][] = [
   ["insignia naranja y botón Respaldar", "tono-ink", "acc"],
   ["insignia roja, punto de Pendientes, «Vendido»", "tono-ink", "bad"],
   ["insignia gris", "tono-ink", "mut"],
-  ["texto de ejemplo (placeholder) en campo", "mut", "card"],
+  ["texto de ejemplo (placeholder) en campo", "ejemplo", "card"],
 ];
 // Partes que no son texto: 3:1.
 const NO_TEXTO: [string, string, string][] = [
@@ -57,6 +57,10 @@ describe.each(Object.entries(MODOS))("modo %s", (_, v) => {
   });
   test.each(NO_TEXTO)("%s: 3:1 o más", (_q, fg, bg) => {
     expect(contraste(hex(v[fg]), hex(v[bg]))).toBeGreaterThanOrEqual(3);
+  });
+  test("el texto de ejemplo se distingue de lo escrito (no parece un campo lleno)", () => {
+    expect(contraste(hex(v.ink), hex(v.ejemplo))).toBeGreaterThanOrEqual(2.5);
+    expect(APP).toContain(":is(input,textarea)::placeholder{color:var(--ejemplo);opacity:1}");
   });
   test("al sol: el gris pide 7:1 en la tarjeta", () => {
     expect(contraste(hex(v.mut), hex(v.card))).toBeGreaterThanOrEqual(7);
