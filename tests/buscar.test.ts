@@ -62,3 +62,34 @@ test("con varios animales, «Buscar» solo esconde el teclado y se queda en la l
   expect(document.activeElement).not.toBe(q);
   ui.q = "";
 });
+
+test("«123» cambia el teclado a números, se recuerda y no impide escribir letras", async () => {
+  localStorage.clear();
+  await ir("");
+  let q = document.querySelector<HTMLInputElement>("#q")!;
+  const boton = () => document.querySelector<HTMLButtonElement>('[data-act="teclado-num"]')!;
+  expect(boton().getAttribute("aria-label")).toBe("123, teclado de números");
+  expect(boton().getAttribute("aria-pressed")).toBe("false");
+  expect(q.inputMode).toBe("search");
+
+  boton().click();
+  expect(q.inputMode).toBe("numeric");
+  expect(boton().getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement).toBe(q); // el teclado se vuelve a abrir, ya con números
+  // Solo cambia el teclado: sigue siendo un campo de búsqueda sin patrón, y las letras sirven.
+  expect(q.type).toBe("search");
+  expect(q.hasAttribute("pattern")).toBe(false);
+  q.value = "Lucera"; q.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(q.value).toBe("Lucera");
+  ui.q = ""; q.value = "";
+
+  // Al volver a la lista (o abrir la app otra vez) sigue puesto.
+  await ir("pendientes"); await ir("");
+  q = document.querySelector<HTMLInputElement>("#q")!;
+  expect(q.inputMode).toBe("numeric");
+  expect(boton().getAttribute("aria-pressed")).toBe("true");
+
+  boton().click();
+  expect(q.inputMode).toBe("search");
+  expect(localStorage.getItem("mi-ganado-teclado-numeros")).toBeNull();
+});

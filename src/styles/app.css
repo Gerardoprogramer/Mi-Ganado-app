@@ -4,8 +4,11 @@
 .top .sub{color:var(--mut);font-size:.875rem}
 .top .grow{flex:1;min-width:0}
 .back{border:0;background:var(--soft);width:44px;height:44px;border-radius:50%;font-size:22px;display:grid;place-items:center;cursor:pointer;flex:none}
-.searchbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px}
-.searchbar input{width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:max(16px,min(1.0625rem,34px))}
+.searchbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px;display:flex;gap:8px}
+.searchbar input{flex:1;min-width:0;width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:max(16px,min(1.0625rem,34px))}
+/* «123»: teclado de números para buscar aretes; verde cuando está puesto. */
+.searchbar .num{flex:none;min-width:58px;min-height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);font-weight:700;font-size:min(1rem,28px);cursor:pointer}
+.searchbar .num.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* Texto de ejemplo: se lee (4,5:1), pero más claro que lo escrito, para que no parezca un campo lleno. */
 :is(input,textarea)::placeholder{color:var(--ejemplo);opacity:1}
 /* Títulos que reciben el foco por código (hojas, pantallas): VoiceOver los lee; no hace falta el marco. */

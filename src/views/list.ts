@@ -25,10 +25,26 @@ export function nag(){
   if(d!==null&&d<=14)return"";
   return'<div class="banner"><span>'+(d===null?"Todavía no has hecho un respaldo.":"Hace "+d+" días que no haces un respaldo.")+'</span><button data-act="go" data-v="ajustes">Respaldar</button></div>';
 }
+/**
+ * Botón «123» del buscador: cambia el teclado a números (para aretes) y se recuerda en este celular.
+ * Solo cambia el teclado: el campo sigue aceptando letras (pegadas, o con el botón apagado).
+ */
+const CLAVE_NUMEROS="mi-ganado-teclado-numeros";
+export function tecladoNumeros(){try{return localStorage.getItem(CLAVE_NUMEROS)==="1"}catch{return false}}
+export function cambiarTecladoNumeros(q:HTMLInputElement,boton:HTMLElement){
+  const si=!tecladoNumeros();
+  try{if(si)localStorage.setItem(CLAVE_NUMEROS,"1");else localStorage.removeItem(CLAVE_NUMEROS)}catch{/* sin almacenamiento: vale para esta vez */}
+  q.inputMode=si?"numeric":"search";boton.setAttribute("aria-pressed",String(si));boton.classList.toggle("on",si);
+  // El teclado abierto no cambia solo: se cierra y se vuelve a abrir con el nuevo.
+  q.blur();q.focus();
+  return si;
+}
 export function viewList(){
+  const num=tecladoNumeros();
   const potreros=[...new Set(S.animals.map(a=>a.potrero).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   return'<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>'+avisoPestanaHTML(entornoActual(),S.animals.length>0)+nag()+
-  '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'"></div>'+
+  '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="'+(num?"numeric":"search")+'" enterkeyhint="search" placeholder="Buscar arete, nombre, potrero…" autocomplete="off" value="'+esc(ui.q)+'">'+
+  '<button type="button" class="num'+(num?" on":"")+'" data-act="teclado-num" aria-pressed="'+num+'" aria-label="123, teclado de números">123</button></div>'+
   '<div class="chips" role="group" aria-label="Filtrar">'+[["finca","En finca"],["vendido","Vendidos"],["muerto","Muertos"],["todos","Todos"]].map(([v,l])=>
     '<button type="button" class="chip '+(ui.estado===v?"on":"")+'" data-act="estado" data-v="'+v+'" aria-pressed="'+(ui.estado===v)+'">'+l+"</button>").join("")+
   (potreros.length?'<select class="chip '+(ui.potrero?"on":"")+'" id="fpot" aria-label="Filtrar por potrero"><option value="">Todos los potreros</option>'+potreros.map(p=>'<option '+(ui.potrero===p?"selected":"")+' value="'+esc(p)+'">'+esc(p)+"</option>").join("")+"</select>":"")+

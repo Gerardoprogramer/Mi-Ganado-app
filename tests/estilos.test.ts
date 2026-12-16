@@ -80,3 +80,9 @@ test("lo que pasó de div a botón (portada, filas) conserva el texto a la izqui
   for (const sel of [".hero", "button.row", ".row-main"])
     expect(reglasDe(sel).map(r => r.decl).join(";"), sel).toContain("text-align:left");
 });
+
+test("el botón «123» del buscador mide al menos 44 px", () => {
+  const d = REGLAS.filter(r => r.sel.includes(".searchbar .num")).map(r => r.decl).join(";");
+  expect(+/min-width:(\d+)px/.exec(d)![1]).toBeGreaterThanOrEqual(44);
+  expect(+/min-height:(\d+)px/.exec(d)![1]).toBeGreaterThanOrEqual(44);
+});

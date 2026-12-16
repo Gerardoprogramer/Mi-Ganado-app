@@ -20,7 +20,7 @@ import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
 import { ajustesExtra } from "./views/ajustes";
-import { irAlUnico, renderList } from "./views/list";
+import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
 /** Hay un guardado del formulario de animal en curso. */
@@ -32,6 +32,7 @@ export function initActions(){
     const act=t.dataset.act,id=t.dataset.id;const aid=currentId();
     switch(act){
       case"go":go(t.dataset.v!);break;
+      case"teclado-num":cambiarTecladoNumeros($<HTMLInputElement>("#q"),t);break;
       case"estado":ui.estado=t.dataset.v as typeof ui.estado;requestRender();break;
       case"photo-sheet":ui.target={type:"animal",id:aid};photoSheet();break;
       case"draft-cam":ui.target={type:"draft"};$("#inCam").click();break;
