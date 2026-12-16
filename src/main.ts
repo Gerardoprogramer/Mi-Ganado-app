@@ -10,11 +10,13 @@ import { initRestoreInput, vaciarEtapa } from "./backup/restore";
 import { initActions } from "./actions";
 import { initRouter, startRouter } from "./router";
 import { registerSW } from "./pwa";
+import { initTeclado } from "./ui/teclado";
 
 initPhotoInputs();
 initRestoreInput();
 initActions();
 initRouter();
+initTeclado();
 
 (async()=>{
   // Si otra ventana actualiza la base, esta cierra su conexión: quitar hojas abiertas y mostrar el aviso.

@@ -94,7 +94,7 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 .panel li{margin:4px 0}
 .ok{color:var(--pri);font-weight:700}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:45;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:22px 22px 0 0;padding:18px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .sheet h3{margin:0 0 14px;font-size:20px}
 .sheet .btns{display:flex;gap:10px;margin-top:6px}
 .sheet .btns .btn{flex:1}
@@ -135,3 +135,8 @@ select.chip{appearance:none;padding-right:15px;font-size:16px}
 #tabs[hidden]~.aviso-version{bottom:calc(12px + env(safe-area-inset-bottom))}
 body.con-version .fab{bottom:calc(206px + env(safe-area-inset-bottom))}
 body.con-version .toast{bottom:calc(218px + env(safe-area-inset-bottom))}
+/* Teclado (ui/teclado.ts). En iPhone la hoja se pone en la parte que se ve sobre el teclado; si no,
+   queda el plan B: hoja de 92 % de alto como mucho, que se desplaza por dentro. */
+html.teclado .overlay{top:var(--vv-arriba);bottom:auto;height:var(--vv-alto)}
+html.teclado .sheet{max-height:calc(var(--vv-alto) - 8px)}
+body.escribiendo .tabs,body.escribiendo .fab,body.escribiendo .aviso-version{display:none}

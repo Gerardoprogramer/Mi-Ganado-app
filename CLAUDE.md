@@ -244,3 +244,4 @@ Pruebas en iPhone:
 - iOS:
   - En una pestaña de Safari los datos se pueden borrar solos: la lista muestra un aviso fijo para instalarla.
   - En la app instalada, borrar el ícono borra los datos: Respaldo lo avisa.
+  - Teclado (`ui/teclado.ts`): el teclado no achica la página y tapa las hojas de abajo. Con `visualViewport` la hoja se pone en la parte visible (clase `teclado` en `<html>`). Si eso falla en algún iPhone, `AJUSTE_TECLADO = false` deja el plan B: hoja de 92 % de alto como mucho, desplazable. En Android lo resuelve `interactive-widget=resizes-content` en el viewport. Mientras se escribe se esconden pestañas, botón + y aviso de versión.
