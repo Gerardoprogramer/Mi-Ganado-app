@@ -19,6 +19,7 @@ import { toast, avisarFallo, avisoError, ocultarToast, escuchar } from "../ui/to
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
 import { avisoGrande } from "./duracion";
 import { faltaEspacio } from "../db/errores";
+import { guardaFotos, SIN_FOTOS } from "../db/blobs";
 import { buildBackup, entregarRespaldo } from "./export";
 import { ArchivoDemasiadoGrande, RespaldoInvalido } from "./validar";
 import { desdeV1, leerArchivoRespaldo, NoEsRespaldo, type Respaldo } from "./leer";
@@ -299,6 +300,11 @@ export async function restaurar(file: File) {
   } catch (e) {
     console.warn("Respaldo rechazado:", e);
     avisoError(mensajeArchivo(e, file.size));
+    return;
+  }
+  // Sin poder guardar fotos, la restauración se quedaría esperando a mitad: no se empieza.
+  if (r.photos.length && !(await guardaFotos())) {
+    avisoError(SIN_FOTOS + " Este respaldo trae fotos: no se cambió nada.");
     return;
   }
   ocultarToast();

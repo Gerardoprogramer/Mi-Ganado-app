@@ -31,6 +31,7 @@ import { ui } from "../src/state";
 import { today } from "../src/lib/dates";
 import { initPhotoInputs } from "../src/photos/intake";
 import { cerrarHojas } from "../src/ui/sheet";
+import { usarPrueba } from "../src/db/blobs";
 
 const MARZO = new Date(2026, 2, 5, 10).getTime();
 const archivo = (nombre: string) =>
@@ -63,6 +64,7 @@ beforeEach(async () => {
   await montarApp();
   cerrarHojas();
   repo.falla = false;
+  usarPrueba(async () => true);
   ui.target = null;
   document.querySelector("#toast")!.textContent = "";
 });
@@ -115,6 +117,48 @@ test("si guardar falla, no cambia nada y lo dice", async () => {
   await elegir("inCam", [archivo("vaca")]);
   expect(await filas("photos")).toEqual(antes);
   expect(hoja()!.textContent).toContain("No se pudo guardar la foto.");
+});
+
+test("la prueba de fotos (Blob) corre al guardar la primera foto, no al abrir, y una sola vez", async () => {
+  const p = vi.fn(async () => true);
+  usarPrueba(p);
+  await montarApp();
+  expect(p).not.toHaveBeenCalled();
+  ui.target = { type: "animal", id: "a2" };
+  await elegir("inCam", [archivo("vaca")]);
+  await elegir("inGal", [archivo("otra")]);
+  expect(p).toHaveBeenCalledTimes(1);
+  expect(toast()).toBe("Foto guardada");
+});
+
+test("si la primera prueba falla (celular lento) y la segunda no, la foto se guarda", async () => {
+  const r = [false, true];
+  const p = vi.fn(async () => r.shift()!);
+  usarPrueba(p);
+  ui.target = { type: "animal", id: "a2" };
+  const antes = (await fotosDe("a2")).length;
+  await elegir("inCam", [archivo("vaca")]);
+  expect(p).toHaveBeenCalledTimes(2);
+  expect(await fotosDe("a2")).toHaveLength(antes + 1);
+  expect(hoja()).toBeNull();
+});
+
+test("si el navegador no guarda fotos (Blob), no se queda en «Guardando foto…»: avisa y no cambia nada", async () => {
+  const p = vi.fn(async () => false);
+  usarPrueba(p);
+  ui.target = { type: "animal", id: "a2" };
+  const antes = await filas("photos");
+  await elegir("inCam", [archivo("vaca")]);
+  expect(await filas("photos")).toEqual(antes);
+  expect(p).toHaveBeenCalledTimes(2); // reintentó una vez antes de bloquear
+  expect(hoja()!.textContent).toContain("no puede guardar fotos");
+  expect(hoja()!.textContent).toContain("Los animales y los registros sí se guardan.");
+  expect(document.querySelector<HTMLElement>("#toast")!.hidden).toBe(true); // «Guardando…» se fue
+  // La segunda vez ya lo sabe: avisa sin volver a probar.
+  cerrarHojas();
+  await elegir("inGal", [archivo("otra")]);
+  expect(p).toHaveBeenCalledTimes(2);
+  expect(hoja()!.textContent).toContain("no puede guardar fotos");
 });
 
 test("animal nuevo: las fotos van al borrador y se ven en el formulario, sin guardar nada todavía", async () => {

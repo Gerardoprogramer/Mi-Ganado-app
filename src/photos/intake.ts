@@ -8,6 +8,7 @@ import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
 import { fechaExif } from "./exif";
 import { conTrabajo } from "../lib/ocupado";
+import { guardaFotos, SIN_FOTOS } from "../db/blobs";
 
 /** Fotos que se pudieron preparar y cuántas no (`ilegibles`: el celular no pudo abrir el archivo). */
 export interface Recibidas {
@@ -94,6 +95,11 @@ async function recibirFotos(files: File[], camara: boolean) {
   const t = ui.target;
   if (!t || !files.length) return;
   toast(files.length > 1 ? "Guardando fotos…" : "Guardando foto…", 60000);
+  // Donde el navegador no guarda Blob, guardar la foto se quedaría esperando para siempre.
+  if (!(await guardaFotos())) {
+    avisoError(SIN_FOTOS);
+    return;
+  }
   try {
     if (t.type === "draft") {
       const borrador = ui.draft;

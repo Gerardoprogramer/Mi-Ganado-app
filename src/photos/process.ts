@@ -61,7 +61,9 @@ export function drawBlob(src: ImageBitmap | HTMLImageElement, max: number, q: nu
     c.toBlob(
       (b) => {
         vaciar();
-        if (b) res(b);
+        // Si el navegador no sabe hacer JPEG, toBlob entrega PNG sin avisar (así lo dice el estándar).
+        // Guardarlo como foto haría un respaldo que no se puede restaurar (allí se exige JPEG).
+        if (b && b.type === "image/jpeg") res(b);
         else rej(new Error("No se pudo convertir la foto"));
       },
       "image/jpeg",
