@@ -22,7 +22,7 @@ initActions();
 initRouter();
 initTeclado();
 
-(async()=>{
+void (async()=>{
   // Si otra ventana actualiza la base, esta cierra su conexión: quitar hojas abiertas y mostrar el aviso.
   alCerrarPorVersion(()=>{cerrarHojas();cerrarVisor();document.body.classList.remove("noscroll");requestRender()});
   try{

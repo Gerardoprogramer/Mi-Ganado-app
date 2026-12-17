@@ -33,7 +33,7 @@ export function montarProgreso(el:HTMLElement,titulo:string,nota=""):Progreso{
   const pantalla=mantenerPantalla();
   // VoiceOver: el avance se anuncia cada 25 % (no con cada foto, que serían miles de avisos).
   let tramo=-1;
-  pantalla.listo.then(ok=>{const b=q("planb");if(b&&!ok)b.hidden=false});
+  void pantalla.listo.then(ok=>{const b=q("planb");if(b&&!ok)b.hidden=false});
   return{
     avance(etiqueta,h,t){const x=q("txt"),b=q("barra") as HTMLProgressElement|null;const txt=textoAvance(etiqueta,h,t);if(x)x.textContent=txt;if(b)b.value=t?h/t:1;
       const k=t?Math.floor(h*4/t):4;if(k!==tramo){tramo=k;anunciar(txt)}},

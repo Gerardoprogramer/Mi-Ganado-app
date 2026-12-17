@@ -51,9 +51,9 @@ async function revisarSueltos(){
 }
 const cuantos=()=>plural(S.animals.length,"animal","animales")+", "+plural(S.photos.length,"foto","fotos");
 export async function ajustesExtra(){
-  revisarSueltos();revisarSinInternet();
+  void revisarSueltos();void revisarSinInternet();
   // La primera vez, el service worker toma la página al terminar de guardar la app: actualizar el texto.
-  if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{revisarSinInternet()})}
+  if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{void revisarSinInternet()})}
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
     $("#stor").textContent=cuantos()+". Espacio usado: "+mb(e.usage||0)+".";

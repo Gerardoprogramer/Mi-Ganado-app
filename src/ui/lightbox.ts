@@ -58,10 +58,10 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
         s.addEventListener("click",x=>{if(closestFrom(x,'[data-x="c"]'))closeSheet(o)});
         $("form",s).addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(x.target as HTMLFormElement);
           try{await put("photos",{...p,fecha:d.fecha,nota:d.nota.trim()})}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
-          p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
+          p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);void openLightbox(aid,p.id)});break}
       case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
           try{await borrarFoto(a,p.id)}catch(x){avisarFallo(x,"No se pudo borrar la foto. No se cambió nada.");break}
-          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)openLightbox(aid,nx.id)}break}
+          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)void openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});
 }

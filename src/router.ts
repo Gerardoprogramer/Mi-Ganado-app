@@ -30,7 +30,7 @@ export function render(keep?:boolean){
   if(!db){app.innerHTML=avisoBaseHTML(falloBase??"sin-soporte");tabs(null);return}
   if(h===""){app.innerHTML=viewList();renderList();tab="hato"}
   else if(h==="pendientes"){app.innerHTML=viewPend();tab="pendientes"}
-  else if(h==="ajustes"){app.innerHTML=viewAjustes();tab="ajustes";ajustesExtra()}
+  else if(h==="ajustes"){app.innerHTML=viewAjustes();tab="ajustes";void ajustesExtra()}
   else if(h==="nuevo"){app.innerHTML=viewForm(null)}
   else if(/^editar-/.test(h)){app.innerHTML=viewForm(currentId())}
   else if(/^animal-/.test(h)){app.innerHTML=viewAnimal(currentId())}

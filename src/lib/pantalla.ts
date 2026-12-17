@@ -21,7 +21,7 @@ export function mantenerPantalla(nav:ConWakeLock=navigator as ConWakeLock,doc:Do
     try{const c=await nav.wakeLock.request("screen");if(!activo){c.release().catch(()=>{});return false}centinela=c;return true}
     catch{return false}
   };
-  const alVolver=()=>{if(activo&&doc.visibilityState==="visible"&&(!centinela||centinela.released))pedir()};
+  const alVolver=()=>{if(activo&&doc.visibilityState==="visible"&&(!centinela||centinela.released))void pedir()};
   doc.addEventListener("visibilitychange",alVolver);
   return{
     listo:pedir(),

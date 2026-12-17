@@ -192,5 +192,5 @@ export async function restaurar(file:File){
   olvidarMiniaturas();p.cerrar();if(await recargarDatos())toast("Respaldo restaurado");requestRender(true);
 }
 export function initRestoreInput(){
-  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)conTrabajo(()=>restaurar(f))});
+  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)void conTrabajo(()=>restaurar(f))});
 }

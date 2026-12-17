@@ -159,7 +159,7 @@ test("exploit: si otra ventana vieja no suelta la base, se avisa y se espera; al
   const vieja = await abrirCruda(1, crearV1); // como la app publicada hoy: sin onversionchange
   const alBloquear = vi.fn();
   const abriendo = openDB(alBloquear);
-  let lista = false; abriendo.then(() => { lista = true; });
+  let lista = false; void abriendo.then(() => { lista = true; });
   await vi.waitFor(() => expect(alBloquear).toHaveBeenCalled());
   expect(lista).toBe(false);
   vieja.close();

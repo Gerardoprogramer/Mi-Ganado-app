@@ -40,7 +40,7 @@ export function initActions(){
       case"foto-gal":ui.target={type:"animal",id:aid};$("#inGal").click();break;
       case"draft-cam":ui.target={type:"draft"};$("#inCam").click();break;
       case"draft-gal":ui.target={type:"draft"};$("#inGal").click();break;
-      case"open-photo":openLightbox(aid,id);break;
+      case"open-photo":void openLightbox(aid,id);break;
       case"ev-new":eventSheet(aid);break;
       case"ev-edit":eventSheet(aid,S.events.find(x=>x.id===id));break;
       case"rem-new":remSheet(aid);break;
@@ -66,7 +66,7 @@ export function initActions(){
       case"restore":$("#inRestore").click();break;
       case"persist":{let ok:boolean;
         try{ok=await navigator.storage.persist()}catch(x){console.warn("No se pudo pedir la protección:",x);toast("No se pudo pedir la protección. Vuelve a intentar.");break}
-        toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra();break}
+        toast(ok?"Datos protegidos":"El navegador no lo permitió");void ajustesExtra();break}
       case"recargar":location.reload();break;
       case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
         if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;
