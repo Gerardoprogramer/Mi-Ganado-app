@@ -1,0 +1,5 @@
+# Commits de solo formato: «git blame» los salta.
+# GitHub lo usa solo; en local: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: formato con Prettier (printWidth 100)
+be76242cf7ecf6ea0d608f8aef06ab62507ddbd6

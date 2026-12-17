@@ -8,7 +8,8 @@ import { cortar } from "../src/lib/text";
 import { cerrarHojas } from "../src/ui/sheet";
 
 /** ¿Tiene una mitad de emoji suelta? */
-const mitadSuelta = (s: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+const mitadSuelta = (s: string) =>
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
 
 test("cortar no parte caracteres y no pasa del tope", () => {
   expect(cortar("hola", 40)).toBe("hola");
@@ -29,22 +30,27 @@ test("sin Intl.Segmenter (navegador viejo): tampoco parte un emoji suelto", () =
   try {
     expect(cortar("x".repeat(39) + "🐄", 40)).toBe("x".repeat(39));
     expect(cortar("x".repeat(38) + "🐄z", 40)).toBe("x".repeat(38) + "🐄");
-  } finally { vi.unstubAllGlobals(); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 beforeAll(montarApp);
-beforeEach(async () => { await montarApp(); await ir("animal-a1"); });
+beforeEach(async () => {
+  await montarApp();
+  await ir("animal-a1");
+});
 afterEach(() => cerrarHojas());
 
 test("el recordatorio de «repetir» no queda con medio emoji", async () => {
-  const antes = new Set((await filas("reminders")).map(r => r.id));
+  const antes = new Set((await filas("reminders")).map((r) => r.id));
   tocar('[data-act="ev-new"]');
   const s = document.querySelector<HTMLElement>(".overlay .sheet")!;
   s.querySelector<HTMLTextAreaElement>("#e-det")!.value = "x".repeat(39) + "🐄 vacuna";
   s.querySelector<HTMLInputElement>("#e-rep")!.value = "30";
   s.querySelector("form")!.requestSubmit();
   for (let i = 0; i < 10; i++) await tanda();
-  const nuevo = (await filas("reminders")).find(r => !antes.has(r.id))!;
+  const nuevo = (await filas("reminders")).find((r) => !antes.has(r.id))!;
   expect(mitadSuelta(nuevo.texto)).toBe(false);
   expect(nuevo.texto).toBe("Vacuna: " + "x".repeat(39) + " (repetir)");
 });

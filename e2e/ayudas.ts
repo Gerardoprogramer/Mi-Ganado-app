@@ -14,15 +14,37 @@ export const FOTO_1 = "e2e/fixtures/vaca-1.jpg";
 export const FOTO_2 = "e2e/fixtures/vaca-2.jpg";
 
 export interface DatosAnimal {
-  arete?: string; nombre?: string; areteOficial?: string; sexo?: "Hembra" | "Macho"; raza?: string;
-  nacimiento?: string; meses?: string; madre?: string; padre?: string; potrero?: string;
-  estado?: "En finca" | "Vendido" | "Muerto"; estadoFecha?: string; estadoNota?: string; notas?: string;
+  arete?: string;
+  nombre?: string;
+  areteOficial?: string;
+  sexo?: "Hembra" | "Macho";
+  raza?: string;
+  nacimiento?: string;
+  meses?: string;
+  madre?: string;
+  padre?: string;
+  potrero?: string;
+  estado?: "En finca" | "Vendido" | "Muerto";
+  estadoFecha?: string;
+  estadoNota?: string;
+  notas?: string;
 }
 /** Etiqueta en pantalla de cada campo del formulario de animal. */
 export const CAMPOS_ANIMAL: Record<keyof DatosAnimal, string> = {
-  arete: "Arete", nombre: "Nombre", areteOficial: "Arete oficial de trazabilidad", sexo: "Sexo", raza: "Raza",
-  nacimiento: "Fecha de nacimiento", meses: "o edad aprox. (meses)", madre: "Arete de la madre", padre: "Padre / toro",
-  potrero: "Potrero actual", estado: "Estado", estadoFecha: "Fecha de salida", estadoNota: "Detalle", notas: "Notas",
+  arete: "Arete",
+  nombre: "Nombre",
+  areteOficial: "Arete oficial de trazabilidad",
+  sexo: "Sexo",
+  raza: "Raza",
+  nacimiento: "Fecha de nacimiento",
+  meses: "o edad aprox. (meses)",
+  madre: "Arete de la madre",
+  padre: "Padre / toro",
+  potrero: "Potrero actual",
+  estado: "Estado",
+  estadoFecha: "Fecha de salida",
+  estadoNota: "Detalle",
+  notas: "Notas",
 };
 
 /**
@@ -32,11 +54,21 @@ export const CAMPOS_ANIMAL: Record<keyof DatosAnimal, string> = {
 export async function abrirApp(page: Page, opciones: { compartir?: boolean } = {}) {
   await sinUpgradeEnWebKit(page);
   await page.clock.install({ time: HOY });
-  if (!opciones.compartir) await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, "share", { value: undefined, configurable: true }); Object.defineProperty(Navigator.prototype, "canShare", { value: undefined, configurable: true }); });
+  if (!opciones.compartir)
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "share", { value: undefined, configurable: true });
+      Object.defineProperty(Navigator.prototype, "canShare", {
+        value: undefined,
+        configurable: true,
+      });
+    });
   const errores: string[] = [];
-  page.on("pageerror", e => errores.push(e.message));
+  page.on("pageerror", (e) => errores.push(e.message));
   await page.goto("./");
-  await expect(page.getByRole("heading", { level: 1, name: "Mi Ganado" }), "La app no abrió la lista del hato").toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Mi Ganado" }),
+    "La app no abrió la lista del hato",
+  ).toBeVisible();
   return errores;
 }
 
@@ -48,11 +80,14 @@ export async function abrirApp(page: Page, opciones: { compartir?: boolean } = {
  */
 export async function sinUpgradeEnWebKit(page: Page) {
   if (page.context().browser()?.browserType().name() !== "webkit") return;
-  await page.route(r => r.pathname.endsWith("/") || r.pathname.endsWith("/index.html"), async route => {
-    const r = await route.fetch();
-    const html = (await r.text()).replace(/;\s*upgrade-insecure-requests/, "");
-    await route.fulfill({ response: r, body: html });
-  });
+  await page.route(
+    (r) => r.pathname.endsWith("/") || r.pathname.endsWith("/index.html"),
+    async (route) => {
+      const r = await route.fetch();
+      const html = (await r.text()).replace(/;\s*upgrade-insecure-requests/, "");
+      await route.fulfill({ response: r, body: html });
+    },
+  );
 }
 
 /** Título de la pantalla (h1). */
@@ -86,20 +121,33 @@ export async function llenarAnimal(page: Page, d: DatosAnimal) {
  * Agrega un animal desde el botón + de la lista, con fotos opcionales de la cámara, y espera su ficha.
  * `revisarTitulo: false` deja el título para después (las pruebas de inyección revisan antes qué se ejecutó).
  */
-export async function agregarAnimal(page: Page, d: DatosAnimal, fotos: string[] = [], { revisarTitulo = true } = {}) {
+export async function agregarAnimal(
+  page: Page,
+  d: DatosAnimal,
+  fotos: string[] = [],
+  { revisarTitulo = true } = {},
+) {
   await page.goto("./#");
   await page.getByRole("link", { name: "Agregar animal" }).first().click();
   await expect(titulo(page)).toHaveText("Nuevo animal");
   for (const f of fotos) {
     await elegirArchivos(page, () => page.getByRole("button", { name: "Tomar foto" }).click(), [f]);
-    await expect(page.locator("#draftph img"), "Formulario nuevo: la foto no se agregó al borrador").toHaveCount(fotos.indexOf(f) + 1);
+    await expect(
+      page.locator("#draftph img"),
+      "Formulario nuevo: la foto no se agregó al borrador",
+    ).toHaveCount(fotos.indexOf(f) + 1);
   }
   await llenarAnimal(page, d);
   await page.locator("#fa").getByRole("button", { name: "Guardar" }).click();
   // Si el arete se repite, la app pregunta; quien llama decide.
   if (await page.locator(".overlay").count()) return;
-  await expect(page, "Formulario: al guardar no se abrió la ficha del animal").toHaveURL(/#animal-/);
-  if (revisarTitulo) await expect(titulo(page), "Ficha nueva: el título no es el del animal").toHaveText(d.arete ? "Arete " + d.arete : d.nombre || "Sin identificar");
+  await expect(page, "Formulario: al guardar no se abrió la ficha del animal").toHaveURL(
+    /#animal-/,
+  );
+  if (revisarTitulo)
+    await expect(titulo(page), "Ficha nueva: el título no es el del animal").toHaveText(
+      d.arete ? "Arete " + d.arete : d.nombre || "Sin identificar",
+    );
 }
 
 /** Vuelve a la lista del hato con la búsqueda vacía (la app recuerda lo último buscado). */
@@ -117,18 +165,41 @@ export async function abrirFicha(page: Page, buscar: string, tituloFicha: string
 }
 
 /** Toca algo que abre el selector de archivos (cámara, galería, restaurar) y elige `archivos`. */
-export async function elegirArchivos(page: Page, tocar: () => Promise<unknown>, archivos: (string | { name: string; mimeType: string; buffer: Uint8Array })[]) {
+export async function elegirArchivos(
+  page: Page,
+  tocar: () => Promise<unknown>,
+  archivos: (string | { name: string; mimeType: string; buffer: Uint8Array })[],
+) {
   const [selector] = await Promise.all([page.waitForEvent("filechooser"), tocar()]);
   await selector.setFiles(archivos as Parameters<typeof selector.setFiles>[0]);
 }
 
 /** Un archivo en memoria para el selector (respaldos armados en la prueba). */
-export const archivoEnMemoria = async (nombre: string, datos: Blob | Uint8Array | string, mimeType = "application/zip") => ({
-  name: nombre, mimeType,
-  buffer: Buffer.from(typeof datos === "string" ? new TextEncoder().encode(datos) : datos instanceof Uint8Array ? datos : new Uint8Array(await datos.arrayBuffer())),
+export const archivoEnMemoria = async (
+  nombre: string,
+  datos: Blob | Uint8Array | string,
+  mimeType = "application/zip",
+) => ({
+  name: nombre,
+  mimeType,
+  buffer: Buffer.from(
+    typeof datos === "string"
+      ? new TextEncoder().encode(datos)
+      : datos instanceof Uint8Array
+        ? datos
+        : new Uint8Array(await datos.arrayBuffer()),
+  ),
 });
 
-export interface Registro { tipo: string; fecha?: string; detalle?: string; peso?: string; potrero?: string; repetir?: string; usadoAntes?: string }
+export interface Registro {
+  tipo: string;
+  fecha?: string;
+  detalle?: string;
+  peso?: string;
+  potrero?: string;
+  repetir?: string;
+  usadoAntes?: string;
+}
 /** Desde la ficha: Registrar, llenar la hoja y Guardar. */
 export async function registrar(page: Page, r: Registro) {
   await page.locator(".acts-ficha").getByRole("button", { name: "Registrar" }).click();
@@ -138,11 +209,21 @@ export async function registrar(page: Page, r: Registro) {
   if (r.fecha) await h.getByLabel("Fecha").fill(r.fecha);
   if (r.peso !== undefined) await h.getByLabel("Peso (kg)").fill(r.peso);
   if (r.potrero !== undefined) await h.getByLabel("Nuevo potrero").fill(r.potrero);
-  if (r.usadoAntes) await h.getByRole("group", { name: "Usados antes" }).getByRole("button", { name: r.usadoAntes, exact: true }).click();
+  if (r.usadoAntes)
+    await h
+      .getByRole("group", { name: "Usados antes" })
+      .getByRole("button", { name: r.usadoAntes, exact: true })
+      .click();
   if (r.detalle !== undefined) await h.getByLabel("Detalle").fill(r.detalle);
-  if (r.repetir) await h.getByRole("group", { name: "Repetir en" }).getByRole("button", { name: r.repetir }).click();
+  if (r.repetir)
+    await h
+      .getByRole("group", { name: "Repetir en" })
+      .getByRole("button", { name: r.repetir })
+      .click();
   await h.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.locator(".overlay"), "La hoja de registro no se cerró al guardar").toHaveCount(0);
+  await expect(page.locator(".overlay"), "La hoja de registro no se cerró al guardar").toHaveCount(
+    0,
+  );
 }
 
 /** Desde la ficha: Recordar, escribir qué hacer y Guardar. */
@@ -152,7 +233,10 @@ export async function recordar(page: Page, texto: string, atajo?: string) {
   await h.getByLabel("¿Qué hay que hacer?").fill(texto);
   if (atajo) await h.getByRole("button", { name: atajo, exact: true }).click();
   await h.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.locator(".overlay"), "La hoja de recordatorio no se cerró al guardar").toHaveCount(0);
+  await expect(
+    page.locator(".overlay"),
+    "La hoja de recordatorio no se cerró al guardar",
+  ).toHaveCount(0);
 }
 
 /** Pestaña Respaldo: Preparar y Descargar. Devuelve el archivo descargado. */
@@ -160,15 +244,26 @@ export async function descargarRespaldo(page: Page): Promise<Download> {
   await pestana(page, "Respaldo");
   await page.getByRole("button", { name: "Preparar respaldo" }).click();
   await expect(page.locator(".bk-listo"), "Respaldo: no dijo «Respaldo listo»").toBeVisible();
-  const [descarga] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Guardar / compartir archivo" }).click()]);
+  const [descarga] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Guardar / compartir archivo" }).click(),
+  ]);
   return descarga;
 }
 
 /** Pestaña Respaldo: elegir un archivo para restaurar. */
-export async function elegirRespaldo(page: Page, archivo: Parameters<typeof elegirArchivos>[2][number]) {
+export async function elegirRespaldo(
+  page: Page,
+  archivo: Parameters<typeof elegirArchivos>[2][number],
+) {
   await pestana(page, "Respaldo");
-  await elegirArchivos(page, () => page.getByRole("button", { name: "Elegir archivo de respaldo" }).click(), [archivo]);
+  await elegirArchivos(
+    page,
+    () => page.getByRole("button", { name: "Elegir archivo de respaldo" }).click(),
+    [archivo],
+  );
 }
 
 /** Toca el botón con ese nombre en la hoja de arriba. */
-export const tocarEnHoja = (page: Page, nombre: string) => hoja(page).getByRole("button", { name: nombre, exact: true }).click();
+export const tocarEnHoja = (page: Page, nombre: string) =>
+  hoja(page).getByRole("button", { name: nombre, exact: true }).click();

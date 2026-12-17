@@ -2,15 +2,27 @@
 // Cada fila se vuelve a armar campo por campo, en el mismo orden en que la app la guarda:
 // los campos que no conocemos (incluido "__proto__") se descartan y un tipo incorrecto
 // rechaza el archivo entero. Así nada raro llega a IndexedDB ni al HTML.
-import type { Animal, DatosV2, Evento, FotoMeta, FotoRespaldo, Recordatorio, RespaldoV1 } from "../model/types";
+import type {
+  Animal,
+  DatosV2,
+  Evento,
+  FotoMeta,
+  FotoRespaldo,
+  Recordatorio,
+  RespaldoV1,
+} from "../model/types";
 import { TIPOS } from "../model/constants";
 import { parse, ymd } from "../lib/dates";
 
 /** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
-export class RespaldoInvalido extends Error { override name = "RespaldoInvalido"; }
+export class RespaldoInvalido extends Error {
+  override name = "RespaldoInvalido";
+}
 
 /** El archivo pesa más de lo que el celular puede leer con seguridad. */
-export class ArchivoDemasiadoGrande extends RespaldoInvalido { override name = "ArchivoDemasiadoGrande"; }
+export class ArchivoDemasiadoGrande extends RespaldoInvalido {
+  override name = "ArchivoDemasiadoGrande";
+}
 
 // Topes contra archivos gigantes (B-2). Un respaldo real de 1000 fotos ronda 300 MB.
 /** Tamaño máximo del archivo JSON (v1), en bytes: se revisa antes de leerlo (se lee entero en memoria). */
@@ -31,25 +43,49 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]*={0,2}$/;
 
 type Obj = Record<string, unknown>;
-const fallo = (ruta: string, que: string): never => { throw new RespaldoInvalido(ruta + ": " + que); };
-const objeto = (v: unknown, r: string): Obj => typeof v === "object" && v !== null && !Array.isArray(v) ? v as Obj : fallo(r, "no es un objeto");
-const lista = (v: unknown, r: string): unknown[] => Array.isArray(v) ? v : fallo(r, "no es una lista");
-const id = (v: unknown, r: string) => typeof v === "string" && ID.test(v) ? v : fallo(r, "id inválido");
-const texto = (v: unknown, r: string, max: number) => typeof v === "string" && v.length <= max ? v : fallo(r, "texto inválido o demasiado largo");
+const fallo = (ruta: string, que: string): never => {
+  throw new RespaldoInvalido(ruta + ": " + que);
+};
+const objeto = (v: unknown, r: string): Obj =>
+  typeof v === "object" && v !== null && !Array.isArray(v)
+    ? (v as Obj)
+    : fallo(r, "no es un objeto");
+const lista = (v: unknown, r: string): unknown[] =>
+  Array.isArray(v) ? v : fallo(r, "no es una lista");
+const id = (v: unknown, r: string) =>
+  typeof v === "string" && ID.test(v) ? v : fallo(r, "id inválido");
+const texto = (v: unknown, r: string, max: number) =>
+  typeof v === "string" && v.length <= max ? v : fallo(r, "texto inválido o demasiado largo");
 /** "YYYY-MM-DD" que existe en el calendario. `vacia` acepta "". */
 const fecha = (v: unknown, r: string, vacia = false) =>
-  typeof v === "string" && ((vacia && v === "") || (FECHA.test(v) && ymd(parse(v)) === v)) ? v : fallo(r, "fecha inválida");
-const numero = (v: unknown, r: string) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallo(r, "número inválido");
-const opcion = <T extends string>(v: unknown, r: string, ops: readonly T[]) => ops.includes(v as T) ? v as T : fallo(r, "valor no permitido");
+  typeof v === "string" && ((vacia && v === "") || (FECHA.test(v) && ymd(parse(v)) === v))
+    ? v
+    : fallo(r, "fecha inválida");
+const numero = (v: unknown, r: string) =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallo(r, "número inválido");
+const opcion = <T extends string>(v: unknown, r: string, ops: readonly T[]) =>
+  ops.includes(v as T) ? (v as T) : fallo(r, "valor no permitido");
 
 // Largo máximo de los textos libres, en caracteres.
-const CORTO = 200, MEDIO = 2000, LARGO = 20000;
+const CORTO = 200,
+  MEDIO = 2000,
+  LARGO = 20000;
 /**
  * Topes de cada texto libre, por tabla. Los formularios los usan como maxlength: lo que la app deja
  * escribir tiene que poder restaurarse después.
  */
 export const LIMITES = {
-  animal: { arete: CORTO, nombre: CORTO, areteOficial: CORTO, raza: CORTO, madre: CORTO, padre: CORTO, potrero: CORTO, estadoNota: MEDIO, notas: LARGO },
+  animal: {
+    arete: CORTO,
+    nombre: CORTO,
+    areteOficial: CORTO,
+    raza: CORTO,
+    madre: CORTO,
+    padre: CORTO,
+    potrero: CORTO,
+    estadoNota: MEDIO,
+    notas: LARGO,
+  },
   evento: { detalle: LARGO, peso: 20, potrero: CORTO },
   recordatorio: { texto: MEDIO },
   foto: { nota: MEDIO },
@@ -58,7 +94,8 @@ export const LIMITES = {
  * Fechas que acepta el respaldo: años de 4 cifras. Antes de 1900 no hay ganado que registrar, y
  * new Date() lee los años 0 a 99 como 1900 a 1999.
  */
-export const FECHA_MIN = "1900-01-01", FECHA_MAX = "9999-12-31";
+export const FECHA_MIN = "1900-01-01",
+  FECHA_MAX = "9999-12-31";
 
 function animal(v: unknown, r: string): Animal {
   const o = objeto(v, r);
@@ -103,7 +140,9 @@ function recordatorio(v: unknown, r: string): Recordatorio {
     texto: texto(o.texto, r + ".texto", LIMITES.recordatorio.texto),
     hecho: typeof o.hecho === "boolean" ? o.hecho : fallo(r + ".hecho", "no es verdadero/falso"),
     // hechoFecha falta en los recordatorios creados desde un registro: se conserva así.
-    ...("hechoFecha" in o ? { hechoFecha: o.hechoFecha === null ? null : fecha(o.hechoFecha, r + ".hechoFecha") } : {}),
+    ...("hechoFecha" in o
+      ? { hechoFecha: o.hechoFecha === null ? null : fecha(o.hechoFecha, r + ".hechoFecha") }
+      : {}),
     creado: numero(o.creado, r + ".creado"),
   };
 }
@@ -122,14 +161,24 @@ function foto(v: unknown, r: string): FotoRespaldo {
   const o = objeto(v, r);
   return {
     ...fotoMeta(o, r),
-    data: typeof o.data !== "string" ? fallo(r + ".data", "la foto no es una data URL")
-      : o.data.length > MAX_FOTO ? fallo(r + ".data", "la foto es demasiado grande")
-      : DATA_URL.test(o.data) ? o.data : fallo(r + ".data", "la foto no es una data URL de JPEG"),
+    data:
+      typeof o.data !== "string"
+        ? fallo(r + ".data", "la foto no es una data URL")
+        : o.data.length > MAX_FOTO
+          ? fallo(r + ".data", "la foto es demasiado grande")
+          : DATA_URL.test(o.data)
+            ? o.data
+            : fallo(r + ".data", "la foto no es una data URL de JPEG"),
   };
 }
 /** Valida cada fila con `fn` y rechaza ids repetidos dentro de la misma tabla. */
-function filas<T extends { id: string }>(v: unknown, nombre: string, fn: (x: unknown, r: string) => T): T[] {
-  const vistos = new Set<string>(), l = lista(v, nombre);
+function filas<T extends { id: string }>(
+  v: unknown,
+  nombre: string,
+  fn: (x: unknown, r: string) => T,
+): T[] {
+  const vistos = new Set<string>(),
+    l = lista(v, nombre);
   if (l.length > MAX_FILAS) fallo(nombre, "demasiadas filas");
   return l.map((x, i) => {
     const fila = fn(x, nombre + "[" + i + "]");

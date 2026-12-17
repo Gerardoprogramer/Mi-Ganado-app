@@ -6,12 +6,38 @@ import { guardarAnimal, type FotoNueva } from "../src/db/repo";
 import { baseNueva, filas } from "./helpers";
 import type { Animal } from "../src/model/types";
 
-const animal = (o: Partial<Animal> = {}): Animal => ({ id: "a1", creado: 1, portadaId: null, arete: "1", nombre: "", areteOficial: "", sexo: "H", raza: "", nacimiento: "", madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: "", estadoNota: "", notas: "", ...o });
-const foto = (n: string): FotoNueva => ({ full: new Blob(["full" + n], { type: "image/jpeg" }), thumb: new Blob(["mini" + n], { type: "image/jpeg" }), fecha: "2026-12-15" });
+const animal = (o: Partial<Animal> = {}): Animal => ({
+  id: "a1",
+  creado: 1,
+  portadaId: null,
+  arete: "1",
+  nombre: "",
+  areteOficial: "",
+  sexo: "H",
+  raza: "",
+  nacimiento: "",
+  madre: "",
+  padre: "",
+  potrero: "",
+  estado: "finca",
+  estadoFecha: "",
+  estadoNota: "",
+  notas: "",
+  ...o,
+});
+const foto = (n: string): FotoNueva => ({
+  full: new Blob(["full" + n], { type: "image/jpeg" }),
+  thumb: new Blob(["mini" + n], { type: "image/jpeg" }),
+  fecha: "2026-12-15",
+});
 /** Una foto que la base no puede guardar (DataCloneError): simula un fallo a mitad del guardado. */
 const fotoMala = (): FotoNueva => ({ ...foto("x"), thumb: (() => 1) as unknown as Blob });
 
-const contar = async () => ({ animals: (await filas("animals")).length, photos: (await filas("photos")).length, full: (await filas("full")).length });
+const contar = async () => ({
+  animals: (await filas("animals")).length,
+  photos: (await filas("photos")).length,
+  full: (await filas("full")).length,
+});
 
 beforeEach(baseNueva);
 
@@ -19,9 +45,9 @@ test("guarda el animal, sus fotos (miniatura y completa) y pone de portada la pr
   const g = await guardarAnimal(animal(), [{ ...foto("1"), nota: "primera" }, foto("2")]);
   expect(await contar()).toEqual({ animals: 1, photos: 2, full: 2 });
   const fotos = await filas("photos");
-  expect(g.portadaId).toBe(fotos.find(p => p.nota === "primera")!.id);
+  expect(g.portadaId).toBe(fotos.find((p) => p.nota === "primera")!.id);
   expect((await filas("animals"))[0].portadaId).toBe(g.portadaId);
-  expect((await filas("full")).map(f => f.id).sort()).toEqual(fotos.map(p => p.id).sort());
+  expect((await filas("full")).map((f) => f.id).sort()).toEqual(fotos.map((p) => p.id).sort());
 });
 
 test("exploit: si una foto falla a mitad, no queda nada guardado (ni el animal ni las otras fotos)", async () => {

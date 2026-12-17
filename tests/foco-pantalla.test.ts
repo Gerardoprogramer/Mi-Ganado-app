@@ -5,7 +5,10 @@ import { beforeEach, expect, test } from "vitest";
 import { montarApp, ir } from "./a11y-entorno";
 import { tituloDocumento } from "../src/router";
 
-beforeEach(async () => { await montarApp(); await ir(""); });
+beforeEach(async () => {
+  await montarApp();
+  await ir("");
+});
 
 test.each([
   ["animal-a1", "Arete 1234 · Mi Ganado"],
@@ -31,8 +34,9 @@ test("al volver a la lista desde un animal, el foco queda en la tarjeta de ese a
 test("volver a pintar la misma pantalla (por ejemplo al marcar un recordatorio) no mueve el foco al título", async () => {
   await ir("animal-a1");
   const b = document.querySelector<HTMLElement>("[data-act=rem-toggle]")!;
-  b.focus(); b.click();
-  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
+  b.focus();
+  b.click();
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
   expect((document.activeElement as HTMLElement).dataset.act).toBe("rem-toggle");
 });
 

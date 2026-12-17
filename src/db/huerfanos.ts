@@ -2,56 +2,113 @@
 // No se borran solos: se cuentan en la pantalla Respaldo y solo se limpian si el usuario lo pide.
 import { db } from "./idb";
 
-export interface Huerfanos{
+export interface Huerfanos {
   /** Fotos completas sin su fila en `photos` (no se sabe de qué animal son). */
-  full:IDBValidKey[];
+  full: IDBValidKey[];
   /** Fotos, registros y recordatorios de un animal que ya no existe. */
-  photos:IDBValidKey[];events:IDBValidKey[];reminders:IDBValidKey[];
+  photos: IDBValidKey[];
+  events: IDBValidKey[];
+  reminders: IDBValidKey[];
 }
-export const totalHuerfanos=(h:Huerfanos)=>h.full.length+h.photos.length+h.events.length+h.reminders.length;
+export const totalHuerfanos = (h: Huerfanos) =>
+  h.full.length + h.photos.length + h.events.length + h.reminders.length;
 
-const CON_ANIMAL=["photos","events","reminders"] as const;
-export const TABLAS_HUERFANOS=["animals","photos","full","events","reminders"] as const;
+const CON_ANIMAL = ["photos", "events", "reminders"] as const;
+export const TABLAS_HUERFANOS = ["animals", "photos", "full", "events", "reminders"] as const;
 
 /**
  * Busca huérfanos dentro de `tx` leyendo solo claves (no carga fotos), y llama a `listo` dentro de la
  * misma transacción, así se puede borrar ahí mismo lo que se encontró.
  */
-function buscar(tx:IDBTransaction,listo:(h:Huerfanos)=>void){
-  const animales=new Set<IDBValidKey>(),fotos=new Set<IDBValidKey>();let fullKeys:IDBValidKey[]=[];
-  const filas:Record<typeof CON_ANIMAL[number],{todas:IDBValidKey[];conAnimal:[IDBValidKey,IDBValidKey][]}>={photos:{todas:[],conAnimal:[]},events:{todas:[],conAnimal:[]},reminders:{todas:[],conAnimal:[]}};
-  let pendientes=2+CON_ANIMAL.length*2;
-  const fin=()=>{if(--pendientes)return;
-    for(const k of filas.photos.todas)fotos.add(k);
-    const h:Huerfanos={full:fullKeys.filter(k=>!fotos.has(k)),photos:[],events:[],reminders:[]};
-    for(const n of CON_ANIMAL){
-      const vivas=new Set(filas[n].conAnimal.filter(([,a])=>animales.has(a)).map(([id])=>id));
-      h[n]=filas[n].todas.filter(id=>!vivas.has(id)); // incluye filas sin animalId (no están en el índice)
+function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
+  const animales = new Set<IDBValidKey>(),
+    fotos = new Set<IDBValidKey>();
+  let fullKeys: IDBValidKey[] = [];
+  const filas: Record<
+    (typeof CON_ANIMAL)[number],
+    { todas: IDBValidKey[]; conAnimal: [IDBValidKey, IDBValidKey][] }
+  > = {
+    photos: { todas: [], conAnimal: [] },
+    events: { todas: [], conAnimal: [] },
+    reminders: { todas: [], conAnimal: [] },
+  };
+  let pendientes = 2 + CON_ANIMAL.length * 2;
+  const fin = () => {
+    if (--pendientes) return;
+    for (const k of filas.photos.todas) fotos.add(k);
+    const h: Huerfanos = {
+      full: fullKeys.filter((k) => !fotos.has(k)),
+      photos: [],
+      events: [],
+      reminders: [],
+    };
+    for (const n of CON_ANIMAL) {
+      const vivas = new Set(
+        filas[n].conAnimal.filter(([, a]) => animales.has(a)).map(([id]) => id),
+      );
+      h[n] = filas[n].todas.filter((id) => !vivas.has(id)); // incluye filas sin animalId (no están en el índice)
     }
     listo(h);
   };
-  const ka=tx.objectStore("animals").getAllKeys();ka.onsuccess=()=>{for(const k of ka.result)animales.add(k);fin()};
-  const kf=tx.objectStore("full").getAllKeys();kf.onsuccess=()=>{fullKeys=kf.result;fin()};
-  for(const n of CON_ANIMAL){
-    const t=tx.objectStore(n).getAllKeys();t.onsuccess=()=>{filas[n].todas=t.result;fin()};
-    const c=tx.objectStore(n).index("animalId").openKeyCursor();
-    c.onsuccess=()=>{const cur=c.result;if(cur){filas[n].conAnimal.push([cur.primaryKey,cur.key]);cur.continue()}else fin()};
+  const ka = tx.objectStore("animals").getAllKeys();
+  ka.onsuccess = () => {
+    for (const k of ka.result) animales.add(k);
+    fin();
+  };
+  const kf = tx.objectStore("full").getAllKeys();
+  kf.onsuccess = () => {
+    fullKeys = kf.result;
+    fin();
+  };
+  for (const n of CON_ANIMAL) {
+    const t = tx.objectStore(n).getAllKeys();
+    t.onsuccess = () => {
+      filas[n].todas = t.result;
+      fin();
+    };
+    const c = tx.objectStore(n).index("animalId").openKeyCursor();
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (cur) {
+        filas[n].conAnimal.push([cur.primaryKey, cur.key]);
+        cur.continue();
+      } else fin();
+    };
   }
 }
-function correr<T>(modo:IDBTransactionMode,fn:(tx:IDBTransaction,h:Huerfanos)=>T){return new Promise<T>((res,rej)=>{
-  const tx=db!.transaction([...TABLAS_HUERFANOS],modo);let r:T;
-  tx.oncomplete=()=>res(r);tx.onabort=()=>rej(tx.error??new Error("transacción cancelada"));
-  buscar(tx,h=>{try{r=fn(tx,h)}catch(e){rej(e);try{tx.abort()}catch{/* ya terminó */}}});
-});}
+function correr<T>(modo: IDBTransactionMode, fn: (tx: IDBTransaction, h: Huerfanos) => T) {
+  return new Promise<T>((res, rej) => {
+    const tx = db!.transaction([...TABLAS_HUERFANOS], modo);
+    let r: T;
+    tx.oncomplete = () => res(r);
+    tx.onabort = () => rej(tx.error ?? new Error("transacción cancelada"));
+    buscar(tx, (h) => {
+      try {
+        r = fn(tx, h);
+      } catch (e) {
+        rej(e);
+        try {
+          tx.abort();
+        } catch {
+          /* ya terminó */
+        }
+      }
+    });
+  });
+}
 
 /** Cuenta los huérfanos sin cambiar nada. */
-export const contarHuerfanos=()=>correr("readonly",(_tx,h)=>h);
+export const contarHuerfanos = () => correr("readonly", (_tx, h) => h);
 
 /** Borra los huérfanos (y la foto completa de cada foto huérfana) en una sola transacción. Devuelve cuántas filas borró. */
-export const limpiarHuerfanos=()=>correr("readwrite",(tx,h)=>{
-  for(const k of h.full)tx.objectStore("full").delete(k);
-  for(const k of h.photos){tx.objectStore("photos").delete(k);tx.objectStore("full").delete(k)}
-  for(const k of h.events)tx.objectStore("events").delete(k);
-  for(const k of h.reminders)tx.objectStore("reminders").delete(k);
-  return totalHuerfanos(h);
-});
+export const limpiarHuerfanos = () =>
+  correr("readwrite", (tx, h) => {
+    for (const k of h.full) tx.objectStore("full").delete(k);
+    for (const k of h.photos) {
+      tx.objectStore("photos").delete(k);
+      tx.objectStore("full").delete(k);
+    }
+    for (const k of h.events) tx.objectStore("events").delete(k);
+    for (const k of h.reminders) tx.objectStore("reminders").delete(k);
+    return totalHuerfanos(h);
+  });

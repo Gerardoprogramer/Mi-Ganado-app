@@ -6,8 +6,16 @@ import { baseNueva } from "./helpers";
 import type { Animal, Evento } from "../src/model/types";
 
 const animal = (potrero: string) => ({ id: "a1", arete: "1", potrero, estado: "finca" }) as Animal;
-const cambio = (id: string, fecha: string, potrero: string, creado = 1): Evento =>
-  ({ id, animalId: "a1", tipo: "Cambio de potrero", fecha, detalle: "", peso: "", potrero, creado });
+const cambio = (id: string, fecha: string, potrero: string, creado = 1): Evento => ({
+  id,
+  animalId: "a1",
+  tipo: "Cambio de potrero",
+  fecha,
+  detalle: "",
+  peso: "",
+  potrero,
+  creado,
+});
 const potreroGuardado = async () => (await getOne("animals", "a1"))!.potrero;
 
 beforeEach(baseNueva);

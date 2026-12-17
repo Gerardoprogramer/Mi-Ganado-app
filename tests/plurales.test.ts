@@ -17,19 +17,40 @@ test("plural()", () => {
 });
 
 test("hoja de restaurar y «¿Guardar primero un respaldo?» con un animal y una foto", () => {
-  expect(hojaRestaurarHTML({ animals: [{}], photos: [{}], fecha: "" })).toContain("1 animal y 1 foto.");
-  expect(hojaRestaurarHTML({ animals: [], photos: [{}, {}], fecha: "" })).toContain("0 animales y 2 fotos.");
-  expect(preguntaRespaldoHTML({ animals: [{}], photos: [{}], lastBackup: null })).toContain("1 animal y 1 foto.");
+  expect(hojaRestaurarHTML({ animals: [{}], photos: [{}], fecha: "" })).toContain(
+    "1 animal y 1 foto.",
+  );
+  expect(hojaRestaurarHTML({ animals: [], photos: [{}, {}], fecha: "" })).toContain(
+    "0 animales y 2 fotos.",
+  );
+  expect(preguntaRespaldoHTML({ animals: [{}], photos: [{}], lastBackup: null })).toContain(
+    "1 animal y 1 foto.",
+  );
 });
 
 test("historial con un solo registro", () => {
-  S.events = S.events.filter(e => e.animalId !== "a1").concat({ id: "e1", animalId: "a1", tipo: "Nota", fecha: "2026-01-01", detalle: "", peso: "", potrero: "", creado: 1 });
+  S.events = S.events
+    .filter((e) => e.animalId !== "a1")
+    .concat({
+      id: "e1",
+      animalId: "a1",
+      tipo: "Nota",
+      fecha: "2026-01-01",
+      detalle: "",
+      peso: "",
+      potrero: "",
+      creado: 1,
+    });
   expect(viewAnimal("a1")).toContain("<small>1 registro</small>");
 });
 
 test("Respaldo: espacio usado con un animal y una foto", async () => {
-  S.animals = S.animals.slice(0, 1); S.photos = S.photos.slice(0, 1);
-  Object.defineProperty(navigator, "storage", { configurable: true, value: { estimate: async () => ({ usage: 0 }), persisted: async () => true } });
+  S.animals = S.animals.slice(0, 1);
+  S.photos = S.photos.slice(0, 1);
+  Object.defineProperty(navigator, "storage", {
+    configurable: true,
+    value: { estimate: async () => ({ usage: 0 }), persisted: async () => true },
+  });
   await ir("ajustes");
   for (let i = 0; i < 10; i++) await tanda();
   expect(document.querySelector("#stor")!.textContent).toMatch(/^1 animal, 1 foto\./);

@@ -15,7 +15,9 @@ test("la hoja de progreso trae barra y el aviso de no cerrar la app ni bloquear 
   const html = progresoHTML("Restaurando respaldo", "Si se corta, no se cambia nada.");
   expect(NO_CIERRES).toBe("No cierres la app ni bloquees el celular hasta que termine.");
   expect(html).toContain(NO_CIERRES);
-  expect(html).toMatch(/<progress class="barra" data-p="barra" max="1" value="0" aria-label="[^"]+">/);
+  expect(html).toMatch(
+    /<progress class="barra" data-p="barra" max="1" value="0" aria-label="[^"]+">/,
+  );
   expect(html).toContain("Si se corta, no se cambia nada.");
   // El plan B está, oculto hasta saber que el navegador no deja mantener la pantalla.
   expect(html).toContain('data-p="planb" hidden>');
@@ -27,12 +29,32 @@ function falso(conWakeLock = true, falla = false) {
   const centinelas: { released: boolean; release: ReturnType<typeof vi.fn> }[] = [];
   const request = vi.fn(async () => {
     if (falla) throw new DOMException("no", "NotAllowedError");
-    const c = { released: false, release: vi.fn(async () => { c.released = true; }) };
-    centinelas.push(c); return c;
+    const c = {
+      released: false,
+      release: vi.fn(async () => {
+        c.released = true;
+      }),
+    };
+    centinelas.push(c);
+    return c;
   });
   let alCambiar: (() => void) | null = null;
-  const doc = { visibilityState: "visible", addEventListener: (_: string, f: () => void) => { alCambiar = f; }, removeEventListener: vi.fn(() => { alCambiar = null; }) };
-  return { nav: conWakeLock ? { wakeLock: { request } } : {}, doc, request, centinelas, cambiar: () => alCambiar?.() };
+  const doc = {
+    visibilityState: "visible",
+    addEventListener: (_: string, f: () => void) => {
+      alCambiar = f;
+    },
+    removeEventListener: vi.fn(() => {
+      alCambiar = null;
+    }),
+  };
+  return {
+    nav: conWakeLock ? { wakeLock: { request } } : {},
+    doc,
+    request,
+    centinelas,
+    cambiar: () => alCambiar?.(),
+  };
 }
 
 test("pide la pantalla encendida y la suelta al terminar", async () => {
@@ -49,7 +71,9 @@ test("si el celular la soltó al pasar a segundo plano, la vuelve a pedir al reg
   const f = falso();
   const p = mantenerPantalla(f.nav, f.doc);
   await p.listo;
-  f.centinelas[0].released = true; f.doc.visibilityState = "visible"; f.cambiar();
+  f.centinelas[0].released = true;
+  f.doc.visibilityState = "visible";
+  f.cambiar();
   await vi.waitFor(() => expect(f.request).toHaveBeenCalledTimes(2));
   p.soltar();
 });

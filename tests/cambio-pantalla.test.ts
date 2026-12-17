@@ -5,10 +5,13 @@
 // Si se sale de Respaldo mientras se prepara uno, el resultado espera en Respaldo.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-const armado = vi.hoisted(() => ({ soltar: (_f: File) => { } }));
-vi.mock("../src/backup/export", async orig => ({
+const armado = vi.hoisted(() => ({ soltar: (_f: File) => {} }));
+vi.mock("../src/backup/export", async (orig) => ({
   ...(await orig<typeof import("../src/backup/export")>()),
-  buildBackup: () => new Promise<File>(r => { armado.soltar = r; }),
+  buildBackup: () =>
+    new Promise<File>((r) => {
+      armado.soltar = r;
+    }),
 }));
 
 import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
@@ -19,14 +22,24 @@ import { avisoError } from "../src/ui/toast";
 
 /** Cambia el hash como el botón atrás (sin cerrar nada antes, a diferencia de `ir`). */
 async function cambiarA(hash: string) {
-  const listo = new Promise(r => window.addEventListener("hashchange", r, { once: true }));
-  location.hash = hash; await listo; await tanda();
+  const listo = new Promise((r) => window.addEventListener("hashchange", r, { once: true }));
+  location.hash = hash;
+  await listo;
+  await tanda();
 }
-const esperar = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 5)); };
+const esperar = async (f: () => boolean) => {
+  for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5));
+};
 
 beforeAll(montarApp);
-beforeEach(async () => { await montarApp(); await ir("animal-a1"); });
-afterEach(() => { cerrarHojas(); cerrarVisor(); });
+beforeEach(async () => {
+  await montarApp();
+  await ir("animal-a1");
+});
+afterEach(() => {
+  cerrarHojas();
+  cerrarVisor();
+});
 
 test("una hoja abierta se cierra al cambiar de pantalla", async () => {
   tocar('[data-act="ev-new"]');

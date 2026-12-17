@@ -7,7 +7,11 @@ import { ir, montarApp } from "./a11y-entorno";
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
 const CSS = APP.replace(/\/\*[\s\S]*?\*\//g, "");
-const decl = (sel: string) => [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].trim() === sel).map(m => m[2]).join(";");
+const decl = (sel: string) =>
+  [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((m) => m[1].trim() === sel)
+    .map((m) => m[2])
+    .join(";");
 
 test("los filtros no se deslizan: se acomodan en columnas y bajan de fila si no caben", () => {
   expect(decl(".chips")).not.toMatch(/overflow-x/);
@@ -23,11 +27,12 @@ test("el filtro de potrero va en su propia fila, a todo lo ancho, con la flecha 
 });
 
 test("el filtro de potrero está en la lista, después de los de estado, y dice qué filtra", async () => {
-  await montarApp(); await ir("");
+  await montarApp();
+  await ir("");
   const grupo = $(".chips");
   const sel = $<HTMLSelectElement>("#fpot");
   expect(sel.parentElement).toBe(grupo);
   expect(grupo.lastElementChild).toBe(sel);
   expect(sel.getAttribute("aria-label")).toBe("Filtrar por potrero");
-  expect([...sel.options].map(o => o.text)).toContain("Todos los potreros");
+  expect([...sel.options].map((o) => o.text)).toContain("Todos los potreros");
 });

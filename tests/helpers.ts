@@ -10,10 +10,15 @@ export async function baseNueva() {
 }
 
 /** Conexión abierta (falla si no hay). */
-export const conexion = () => { if (!db) throw new Error("sin base"); return db; };
+export const conexion = () => {
+  if (!db) throw new Error("sin base");
+  return db;
+};
 
 /** Lee todas las filas de una tabla. */
-export const filas = <T extends Tabla>(n: T) => new Promise<Tablas[T][]>((res, rej) => {
-  const r = conexion().transaction(n).objectStore(n).getAll();
-  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-});
+export const filas = <T extends Tabla>(n: T) =>
+  new Promise<Tablas[T][]>((res, rej) => {
+    const r = conexion().transaction(n).objectStore(n).getAll();
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });

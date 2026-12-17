@@ -1,0 +1,14 @@
+# Prettier ya salta lo de .gitignore (dist/, coverage/, informes de Playwright) y node_modules/.
+package-lock.json
+# Datos de prueba: tests/backup.test.ts compara el respaldo byte a byte con estos archivos.
+tests/fixtures/
+# Documentos: Prettier reacomoda tablas y listas del texto; no es código.
+*.md
+# Carpeta local con respaldos de prueba grandes (en .git/info/exclude, que Prettier no lee).
+respaldos-prueba/
+# Las pruebas leen el CSS e index.html como texto (contraste, 44 px, 16 px, letra, teclado, íconos):
+# se formatean el día que esas pruebas pasen a mirar el resultado y no el texto.
+src/styles/
+index.html
+# public/ se copia tal cual a dist/: formatearlo cambiaría sw.js y la app avisaría una versión nueva sin cambios.
+public/

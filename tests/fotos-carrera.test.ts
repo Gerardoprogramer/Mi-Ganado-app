@@ -4,10 +4,13 @@
 // ni dar un error engañoso.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-const pausa = vi.hoisted(() => ({ soltar: () => { }, lista: Promise.resolve() }));
-vi.mock("../src/photos/process", async orig => ({
+const pausa = vi.hoisted(() => ({ soltar: () => {}, lista: Promise.resolve() }));
+vi.mock("../src/photos/process", async (orig) => ({
   ...(await orig<typeof import("../src/photos/process")>()),
-  procesarFoto: async (f: Blob) => { await pausa.lista; return { full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) }; },
+  procesarFoto: async (f: Blob) => {
+    await pausa.lista;
+    return { full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) };
+  },
 }));
 
 import { ir, montarApp } from "./a11y-entorno";
@@ -19,31 +22,49 @@ import { cerrarHojas } from "../src/ui/sheet";
 
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1) ?? null;
 const toast = () => document.querySelector<HTMLElement>("#toast")!;
-const esperar = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 5)); };
+const esperar = async (f: () => boolean) => {
+  for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5));
+};
 /** Elige una foto con la cámara; la preparación queda en pausa hasta `pausa.soltar()`. */
 function elegirFoto() {
-  pausa.lista = new Promise<void>(r => { pausa.soltar = r; });
+  pausa.lista = new Promise<void>((r) => {
+    pausa.soltar = r;
+  });
   const input = document.querySelector<HTMLInputElement>("#inCam")!;
-  Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1])], "vaca.jpg", { type: "image/jpeg" })] });
+  Object.defineProperty(input, "files", {
+    configurable: true,
+    value: [new File([new Uint8Array([1])], "vaca.jpg", { type: "image/jpeg" })],
+  });
   input.dispatchEvent(new Event("change"));
 }
 /** Espera a que termine: sale un aviso o se va «Guardando foto…». */
-const terminar = async () => { pausa.soltar(); await esperar(() => !!hoja() || toast().textContent !== "Guardando foto…"); };
+const terminar = async () => {
+  pausa.soltar();
+  await esperar(() => !!hoja() || toast().textContent !== "Guardando foto…");
+};
 
-beforeAll(async () => { await montarApp(); initPhotoInputs(); });
-beforeEach(async () => { await montarApp(); cerrarHojas(); });
+beforeAll(async () => {
+  await montarApp();
+  initPhotoInputs();
+});
+beforeEach(async () => {
+  await montarApp();
+  cerrarHojas();
+});
 afterEach(() => cerrarHojas());
 
 test("editar el animal mientras se prepara su primera portada: la edición no se pierde", async () => {
   await ir("animal-a2");
   ui.target = { type: "animal", id: "a2" };
   elegirFoto();
-  const a2 = (await filas("animals")).find(a => a.id === "a2")!;
+  const a2 = (await filas("animals")).find((a) => a.id === "a2")!;
   await guardarAnimal({ ...a2, nombre: "Editada" });
   await terminar();
-  const ahora = (await filas("animals")).find(a => a.id === "a2")!;
+  const ahora = (await filas("animals")).find((a) => a.id === "a2")!;
   expect(ahora.nombre).toBe("Editada");
-  const nueva = (await filas("photos")).filter(p => p.animalId === "a2").sort((x, y) => y.creado - x.creado)[0];
+  const nueva = (await filas("photos"))
+    .filter((p) => p.animalId === "a2")
+    .sort((x, y) => y.creado - x.creado)[0];
   expect(ahora.portadaId).toBe(nueva.id);
 });
 
@@ -53,8 +74,8 @@ test("borrar el animal mientras se preparan sus fotos: no vuelve a aparecer ni q
   elegirFoto();
   await borrarAnimal("a2");
   await terminar();
-  expect((await filas("animals")).map(a => a.id)).not.toContain("a2");
-  expect((await filas("photos")).filter(p => p.animalId === "a2")).toEqual([]);
+  expect((await filas("animals")).map((a) => a.id)).not.toContain("a2");
+  expect((await filas("photos")).filter((p) => p.animalId === "a2")).toEqual([]);
   expect(hoja()?.textContent).toContain("Este animal ya no está.");
 });
 

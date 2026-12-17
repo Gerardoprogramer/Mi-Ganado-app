@@ -10,16 +10,31 @@ import { baseNueva, filas } from "./helpers";
 import type { Animal } from "../src/model/types";
 
 const HTML = "<script>alert(document.domain)</script>";
-const b64 = (bytes: number[] | string) => btoa(typeof bytes === "string" ? bytes : String.fromCharCode(...bytes));
-const conFoto = (data: string) => { const d = JSON.parse(TEXTO); d.photos[0].data = data; return JSON.stringify(d); };
+const b64 = (bytes: number[] | string) =>
+  btoa(typeof bytes === "string" ? bytes : String.fromCharCode(...bytes));
+const conFoto = (data: string) => {
+  const d = JSON.parse(TEXTO);
+  d.photos[0].data = data;
+  return JSON.stringify(d);
+};
 const recodificada = new Blob(["recodificada"], { type: "image/jpeg" });
-const procesar = vi.fn(async (_full: Blob) => ({ full: recodificada, thumb: new Blob(["mini"], { type: "image/jpeg" }) }));
+const procesar = vi.fn(async (_full: Blob) => ({
+  full: recodificada,
+  thumb: new Blob(["mini"], { type: "image/jpeg" }),
+}));
 
-beforeEach(async () => { await baseNueva(); procesar.mockClear(); });
+beforeEach(async () => {
+  await baseNueva();
+  procesar.mockClear();
+});
 
 test("exploit: data URL text/html se rechaza al validar", () => {
-  expect(() => leerRespaldo(conFoto("data:text/html;base64," + b64(HTML)))).toThrow(/photos\[0\]\.data/);
-  expect(() => leerRespaldo(conFoto("data:image/svg+xml;base64," + b64("<svg onload=alert(1)>")))).toThrow(/photos\[0\]\.data/);
+  expect(() => leerRespaldo(conFoto("data:text/html;base64," + b64(HTML)))).toThrow(
+    /photos\[0\]\.data/,
+  );
+  expect(() =>
+    leerRespaldo(conFoto("data:image/svg+xml;base64," + b64("<svg onload=alert(1)>"))),
+  ).toThrow(/photos\[0\]\.data/);
 });
 
 test("exploit: HTML disfrazado de image/jpeg se rechaza por los bytes mágicos y no cambia nada", async () => {
@@ -27,7 +42,7 @@ test("exploit: HTML disfrazado de image/jpeg se rechaza por los bytes mágicos y
   const d = leerRespaldo(conFoto("data:image/jpeg;base64," + b64(HTML)));
   await expect(aplicarRespaldo(d, "rep", procesar)).rejects.toThrow(/no es un JPEG/);
   expect(procesar).not.toHaveBeenCalled();
-  expect((await filas("animals")).map(a => a.id)).toEqual(["mio"]);
+  expect((await filas("animals")).map((a) => a.id)).toEqual(["mio"]);
 });
 
 test("bytes mágicos de JPEG", () => {

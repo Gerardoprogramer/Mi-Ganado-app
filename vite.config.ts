@@ -21,7 +21,13 @@ export default defineConfig({
       // se instaló, y solo lo renueva cuando cambia el contenido del archivo.
       name: "mi-ganado-csp",
       apply: "build",
-      transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: cspMeta }, injectTo: "head-prepend" }],
+      transformIndexHtml: () => [
+        {
+          tag: "meta",
+          attrs: { "http-equiv": "Content-Security-Policy", content: cspMeta },
+          injectTo: "head-prepend",
+        },
+      ],
     },
     VitePWA({
       // Mismos nombres que tenía la versión escrita a mano.

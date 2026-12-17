@@ -23,35 +23,60 @@ import { buildBackup, entregarRespaldo } from "./export";
 import { ArchivoDemasiadoGrande, RespaldoInvalido } from "./validar";
 import { desdeV1, leerArchivoRespaldo, NoEsRespaldo, type Respaldo } from "./leer";
 
-export { esJPEG, fotoDeRespaldo, leerRespaldo, leerArchivoRespaldo, desdeV1, NoEsRespaldo, type Respaldo } from "./leer";
+export {
+  esJPEG,
+  fotoDeRespaldo,
+  leerRespaldo,
+  leerArchivoRespaldo,
+  desdeV1,
+  NoEsRespaldo,
+  type Respaldo,
+} from "./leer";
 
-const TABLAS_RESPALDO=["animals","photos","full","events","reminders"] as const;
+const TABLAS_RESPALDO = ["animals", "photos", "full", "events", "reminders"] as const;
 /** Fotos por tanda al pasar a `etapa`: pocas, para no juntar muchas imágenes en memoria. */
-export const TANDA=8;
+export const TANDA = 8;
 
 /**
  * Cómo se procesa cada foto del respaldo: se vuelve a codificar con canvas (1400 px, JPEG 0.78)
  * para que no quede nada del archivo original (metadatos, datos escondidos) y se hace la miniatura.
  */
-export type ProcesarFoto=typeof procesarFoto;
-type Avance=(hechas:number,total:number)=>void;
+export type ProcesarFoto = typeof procesarFoto;
+type Avance = (hechas: number, total: number) => void;
 
-const normalizar=(d:Respaldo|RespaldoV1):Respaldo=>"leerFoto" in d?d:desdeV1(d);
+const normalizar = (d: Respaldo | RespaldoV1): Respaldo => ("leerFoto" in d ? d : desdeV1(d));
 
 /** Vacía la tabla `etapa`. Se llama al abrir la app (por si se cerró a mitad de una restauración) y antes y después de restaurar. */
-export const vaciarEtapa=()=>enTransaccion(["etapa"],w=>w.clear("etapa"));
+export const vaciarEtapa = () => enTransaccion(["etapa"], (w) => w.clear("etapa"));
 
 /** Paso 2: lee, revisa y recodifica cada foto, y la guarda en `etapa` en tandas. No toca las tablas reales. */
-export async function fotosAEtapa(r:Respaldo,procesar:ProcesarFoto=procesarFoto,alAvanzar?:Avance){
-  const total=r.photos.length;
-  for(let i=0;i<total;i+=TANDA){
-    const filas:FilaEtapa[]=[];
-    for(const p of r.photos.slice(i,i+TANDA)){
-      const pf=await procesar(await r.leerFoto(p.id));
-      filas.push({id:p.id,foto:{id:p.id,animalId:p.animalId,fecha:p.fecha,nota:p.nota||"",thumb:pf.thumb,creado:p.creado||Date.now()},full:pf.full});
+export async function fotosAEtapa(
+  r: Respaldo,
+  procesar: ProcesarFoto = procesarFoto,
+  alAvanzar?: Avance,
+) {
+  const total = r.photos.length;
+  for (let i = 0; i < total; i += TANDA) {
+    const filas: FilaEtapa[] = [];
+    for (const p of r.photos.slice(i, i + TANDA)) {
+      const pf = await procesar(await r.leerFoto(p.id));
+      filas.push({
+        id: p.id,
+        foto: {
+          id: p.id,
+          animalId: p.animalId,
+          fecha: p.fecha,
+          nota: p.nota || "",
+          thumb: pf.thumb,
+          creado: p.creado || Date.now(),
+        },
+        full: pf.full,
+      });
     }
-    await enTransaccion(["etapa"],w=>{for(const f of filas)w.put("etapa",f)});
-    alAvanzar?.(Math.min(i+TANDA,total),total);
+    await enTransaccion(["etapa"], (w) => {
+      for (const f of filas) w.put("etapa", f);
+    });
+    alAvanzar?.(Math.min(i + TANDA, total), total);
   }
 }
 
@@ -61,35 +86,75 @@ export async function fotosAEtapa(r:Respaldo,procesar:ProcesarFoto=procesarFoto,
  * Si en `etapa` no están todas las fotos del respaldo (otra ventana la vació), no cambia nada.
  * modo "mez" combina: put por id, así que un id repetido se sobrescribe.
  */
-export function etapaATablas(r:Respaldo,modo:string){return new Promise<void>((res,rej)=>{
-  const tx=db!.transaction([...TABLAS_RESPALDO,"etapa"],"readwrite");
-  tx.oncomplete=()=>res();
-  tx.onabort=()=>rej(tx.error??new Error("transacción cancelada"));
-  const fallo=(e:unknown)=>{rej(e);try{tx.abort()}catch{/* ya terminó */}};
-  try{
-    if(modo==="rep")for(const n of TABLAS_RESPALDO)tx.objectStore(n).clear();
-    for(const a of r.animals)tx.objectStore("animals").put(a);
-    for(const e of r.events)tx.objectStore("events").put(e);
-    for(const x of r.reminders)tx.objectStore("reminders").put(x);
-    const esperadas=new Set(r.photos.map(p=>p.id));let movidas=0;
-    const c=tx.objectStore("etapa").openCursor();
-    c.onsuccess=()=>{try{
-      const cur=c.result;
-      if(cur){const f=cur.value as FilaEtapa;
-        if(esperadas.has(f.id)){tx.objectStore("photos").put(f.foto);tx.objectStore("full").put({id:f.id,blob:f.full});movidas++}
-        cur.continue();return}
-      if(movidas!==esperadas.size)return fallo(new Error("faltan fotos en la etapa: "+movidas+" de "+esperadas.size));
-      tx.objectStore("etapa").clear();
-    }catch(e){fallo(e)}};
-  }catch(e){fallo(e)}
-});}
+export function etapaATablas(r: Respaldo, modo: string) {
+  return new Promise<void>((res, rej) => {
+    const tx = db!.transaction([...TABLAS_RESPALDO, "etapa"], "readwrite");
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(tx.error ?? new Error("transacción cancelada"));
+    const fallo = (e: unknown) => {
+      rej(e);
+      try {
+        tx.abort();
+      } catch {
+        /* ya terminó */
+      }
+    };
+    try {
+      if (modo === "rep") for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
+      for (const a of r.animals) tx.objectStore("animals").put(a);
+      for (const e of r.events) tx.objectStore("events").put(e);
+      for (const x of r.reminders) tx.objectStore("reminders").put(x);
+      const esperadas = new Set(r.photos.map((p) => p.id));
+      let movidas = 0;
+      const c = tx.objectStore("etapa").openCursor();
+      c.onsuccess = () => {
+        try {
+          const cur = c.result;
+          if (cur) {
+            const f = cur.value as FilaEtapa;
+            if (esperadas.has(f.id)) {
+              tx.objectStore("photos").put(f.foto);
+              tx.objectStore("full").put({ id: f.id, blob: f.full });
+              movidas++;
+            }
+            cur.continue();
+            return;
+          }
+          if (movidas !== esperadas.size)
+            return fallo(
+              new Error("faltan fotos en la etapa: " + movidas + " de " + esperadas.size),
+            );
+          tx.objectStore("etapa").clear();
+        } catch (e) {
+          fallo(e);
+        }
+      };
+    } catch (e) {
+      fallo(e);
+    }
+  });
+}
 
 /** Restaura un respaldo ya revisado: fotos a `etapa` en tandas y, al final, todo de una vez. Si falla, no cambia nada. */
-export async function aplicarRespaldo(data:Respaldo|RespaldoV1,modo:string,procesar:ProcesarFoto=procesarFoto,alAvanzar?:Avance){
-  const r=normalizar(data);
+export async function aplicarRespaldo(
+  data: Respaldo | RespaldoV1,
+  modo: string,
+  procesar: ProcesarFoto = procesarFoto,
+  alAvanzar?: Avance,
+) {
+  const r = normalizar(data);
   await vaciarEtapa();
-  try{await fotosAEtapa(r,procesar,alAvanzar);await etapaATablas(r,modo)}
-  catch(e){try{await vaciarEtapa()}catch{/* se vacía al abrir la app */}throw e}
+  try {
+    await fotosAEtapa(r, procesar, alAvanzar);
+    await etapaATablas(r, modo);
+  } catch (e) {
+    try {
+      await vaciarEtapa();
+    } catch {
+      /* se vacía al abrir la app */
+    }
+    throw e;
+  }
 }
 
 /**
@@ -97,104 +162,212 @@ export async function aplicarRespaldo(data:Respaldo|RespaldoV1,modo:string,proce
  * base) y el resto de los datos. Al reemplazar también se cuenta todo: mientras se guarda, lo viejo
  * y lo nuevo conviven hasta que termina la transacción.
  */
-export function bytesRespaldo(data:Respaldo|RespaldoV1){
-  const r=normalizar(data);
-  const resto=JSON.stringify([r.animals,r.events,r.reminders,r.photos]).length*2;
-  return Math.ceil(r.bytesFotos*1.15+resto);
+export function bytesRespaldo(data: Respaldo | RespaldoV1) {
+  const r = normalizar(data);
+  const resto = JSON.stringify([r.animals, r.events, r.reminders, r.photos]).length * 2;
+  return Math.ceil(r.bytesFotos * 1.15 + resto);
 }
 /** Lo que ya hay en el celular, tabla por tabla (como `S`). */
-type Actual={[K in "animals"|"events"|"reminders"|"photos"]:{id:string}[]};
+type Actual = { [K in "animals" | "events" | "reminders" | "photos"]: { id: string }[] };
 /** Cuántas filas del archivo tienen un id que ya existe en el celular: al combinar, esas se sobrescriben. */
-export function contarReemplazos(data:Actual,actual:Actual){
-  let n=0;
-  for(const t of ["animals","events","reminders","photos"] as const){const ids=new Set(actual[t].map(x=>x.id));for(const x of data[t])if(ids.has(x.id))n++}
+export function contarReemplazos(data: Actual, actual: Actual) {
+  let n = 0;
+  for (const t of ["animals", "events", "reminders", "photos"] as const) {
+    const ids = new Set(actual[t].map((x) => x.id));
+    for (const x of data[t]) if (ids.has(x.id)) n++;
+  }
   return n;
 }
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
-export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
+export function hojaRestaurarHTML(data: { animals: unknown[]; photos: unknown[]; fecha: string }) {
   // String() y Number() sobran según los tipos, pero el dato viene de un archivo: si algo raro pasara
   // la validación, la hoja muestra «NaN» en vez de romperse (tests/restaurar-hoja.test.ts).
-  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
-  const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
-  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
-  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(plural(Number(data.animals.length),"animal","animales")+" y "+plural(Number(data.photos.length),"foto","fotos"))+"."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
+  /* oxlint-disable typescript/no-unnecessary-type-conversion */
+  const f = String(data.fecha || "").slice(0, 10),
+    cuando = /^\d{4}-\d{2}-\d{2}$/.test(f) ? " Respaldo del " + fmt(f) + "." : "";
+  return (
+    '<h3>Restaurar respaldo</h3><p class="hoja-sub">' +
+    esc(
+      plural(Number(data.animals.length), "animal", "animales") +
+        " y " +
+        plural(Number(data.photos.length), "foto", "fotos"),
+    ) +
+    "." +
+    esc(cuando) +
+    '</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>'
+  );
+  /* oxlint-enable typescript/no-unnecessary-type-conversion */
 }
 
-type Actuales={animals:unknown[];photos:unknown[];lastBackup:string|null};
+type Actuales = { animals: unknown[]; photos: unknown[]; lastBackup: string | null };
 /** ¿Conviene ofrecer un respaldo antes de reemplazar? Si hay datos y el último respaldo no es de hoy. */
-export function convieneRespaldoAntes(s:Actuales,hoy=today()){
-  if(!s.animals.length&&!s.photos.length)return false;
-  return !s.lastBackup||diasDesde(s.lastBackup,hoy)>=1;
+export function convieneRespaldoAntes(s: Actuales, hoy = today()) {
+  if (!s.animals.length && !s.photos.length) return false;
+  return !s.lastBackup || diasDesde(s.lastBackup, hoy) >= 1;
 }
 /** Texto de la pregunta "¿Guardar primero un respaldo?". */
-export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
-  const d=s.lastBackup?diasDesde(s.lastBackup,hoy):null;
-  return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(plural(s.animals.length,"animal","animales")+" y "+plural(s.photos.length,"foto","fotos"))+". "+
-    (d===null?"Todavía no has hecho ningún respaldo.":"Tu último respaldo es de "+(d===1?"ayer":"hace "+esc(d)+" días")+".")+
-    '</p><div class="btns col"><button class="btn primary" data-x="guardar">Guardar respaldo primero</button><button class="btn danger" data-x="seguir">Reemplazar sin guardar</button><button class="btn" data-x="no">Cancelar</button></div>';
+export function preguntaRespaldoHTML(s: Actuales, hoy = today()) {
+  const d = s.lastBackup ? diasDesde(s.lastBackup, hoy) : null;
+  return (
+    '<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: ' +
+    esc(
+      plural(s.animals.length, "animal", "animales") +
+        " y " +
+        plural(s.photos.length, "foto", "fotos"),
+    ) +
+    ". " +
+    (d === null
+      ? "Todavía no has hecho ningún respaldo."
+      : "Tu último respaldo es de " + (d === 1 ? "ayer" : "hace " + esc(d) + " días") + ".") +
+    '</p><div class="btns col"><button class="btn primary" data-x="guardar">Guardar respaldo primero</button><button class="btn danger" data-x="seguir">Reemplazar sin guardar</button><button class="btn" data-x="no">Cancelar</button></div>'
+  );
 }
 /** Ofrece guardar un respaldo de lo actual antes de reemplazar. Resuelve true si hay que seguir con el reemplazo. */
-function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
-  const s=sheet(preguntaRespaldoHTML(S),true),o=fondo(s);let listo=false,ocupado=false,archivo:File|null=null;
-  const fin=(seguir:boolean)=>{if(listo)return;listo=true;closeSheet(o);res(seguir)};
-  // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
-  alCerrarHoja(o,()=>fin(false));
-  o.addEventListener("click",e=>{if(e.target===o&&!ocupado)fin(false)});
-  escuchar(s,"click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
-    switch(b.dataset.x){
-      case"no":fin(false);break;
-      case"seguir":fin(true);break;
-      case"guardar":{
-        ocupado=true;
-        const p=montarProgreso(s,"Preparando respaldo");
-        try{archivo=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t))}
-        catch(x){console.warn("No se pudo preparar el respaldo:",x);archivo=null}
-        finally{ocupado=false;p.terminar()}
-        s.innerHTML=archivo?'<h3>Respaldo listo ('+esc((archivo.size/1048576).toFixed(1))+' MB)</h3><p class="hoja-sub">Guárdalo en Archivos, iCloud o Drive. Después se hace el reemplazo.</p><div class="btns col"><button class="btn primary" data-x="entregar">Guardar / compartir archivo</button><button class="btn" data-x="no">Cancelar</button></div>'
-          :'<h3>No se pudo preparar el respaldo</h3><p class="hoja-sub">No se cambió nada.</p><div class="btns col"><button class="btn" data-x="no">Cancelar</button></div>';
-        break}
-      case"entregar":
-        if(archivo&&await entregarRespaldo(archivo))
-          s.innerHTML='<h3>Respaldo compartido</h3><p class="hoja-sub">Si quedó guardado en Archivos, iCloud o Drive, ya puedes reemplazar. ¿Reemplazar ahora con el archivo que elegiste?</p><div class="btns col"><button class="btn danger" data-x="seguir">Reemplazar ahora</button><button class="btn" data-x="no">Cancelar</button></div>';
-        break;
-    }
+function ofrecerRespaldoAntes() {
+  return new Promise<boolean>((res) => {
+    const s = sheet(preguntaRespaldoHTML(S), true),
+      o = fondo(s);
+    let listo = false,
+      ocupado = false,
+      archivo: File | null = null;
+    const fin = (seguir: boolean) => {
+      if (listo) return;
+      listo = true;
+      closeSheet(o);
+      res(seguir);
+    };
+    // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
+    alCerrarHoja(o, () => fin(false));
+    o.addEventListener("click", (e) => {
+      if (e.target === o && !ocupado) fin(false);
+    });
+    escuchar(s, "click", async (e) => {
+      const b = closestFrom(e, "[data-x]");
+      if (!b || ocupado) return;
+      switch (b.dataset.x) {
+        case "no":
+          fin(false);
+          break;
+        case "seguir":
+          fin(true);
+          break;
+        case "guardar": {
+          ocupado = true;
+          const p = montarProgreso(s, "Preparando respaldo");
+          try {
+            archivo = await buildBackup(new Date(), (h, t) => p.avance("Fotos", h, t));
+          } catch (x) {
+            console.warn("No se pudo preparar el respaldo:", x);
+            archivo = null;
+          } finally {
+            ocupado = false;
+            p.terminar();
+          }
+          s.innerHTML = archivo
+            ? "<h3>Respaldo listo (" +
+              esc((archivo.size / 1048576).toFixed(1)) +
+              ' MB)</h3><p class="hoja-sub">Guárdalo en Archivos, iCloud o Drive. Después se hace el reemplazo.</p><div class="btns col"><button class="btn primary" data-x="entregar">Guardar / compartir archivo</button><button class="btn" data-x="no">Cancelar</button></div>'
+            : '<h3>No se pudo preparar el respaldo</h3><p class="hoja-sub">No se cambió nada.</p><div class="btns col"><button class="btn" data-x="no">Cancelar</button></div>';
+          break;
+        }
+        case "entregar":
+          if (archivo && (await entregarRespaldo(archivo)))
+            s.innerHTML =
+              '<h3>Respaldo compartido</h3><p class="hoja-sub">Si quedó guardado en Archivos, iCloud o Drive, ya puedes reemplazar. ¿Reemplazar ahora con el archivo que elegiste?</p><div class="btns col"><button class="btn danger" data-x="seguir">Reemplazar ahora</button><button class="btn" data-x="no">Cancelar</button></div>';
+          break;
+      }
+    });
   });
-});}
+}
 
 /** Mensaje para el usuario cuando el archivo elegido no sirve. */
-export function mensajeArchivo(e:unknown,tam:number){
-  if(e instanceof ArchivoDemasiadoGrande)return"El archivo es demasiado grande ("+Math.round(tam/1048576)+" MB). No se cambió nada.";
-  if(e instanceof NoEsRespaldo)return"Ese archivo no es un respaldo de Mi Ganado. Elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes). No se cambió nada.";
-  return"Ese archivo no es un respaldo válido de Mi Ganado o está dañado. No se cambió nada.";
+export function mensajeArchivo(e: unknown, tam: number) {
+  if (e instanceof ArchivoDemasiadoGrande)
+    return (
+      "El archivo es demasiado grande (" + Math.round(tam / 1048576) + " MB). No se cambió nada."
+    );
+  if (e instanceof NoEsRespaldo)
+    return "Ese archivo no es un respaldo de Mi Ganado. Elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes). No se cambió nada.";
+  return "Ese archivo no es un respaldo válido de Mi Ganado o está dañado. No se cambió nada.";
 }
 
-export async function restaurar(file:File){
-  let r:Respaldo;
-  toast("Revisando el archivo…",30000);
-  try{r=await leerArchivoRespaldo(file)}catch(e){console.warn("Respaldo rechazado:",e);avisoError(mensajeArchivo(e,file.size));return}
+export async function restaurar(file: File) {
+  let r: Respaldo;
+  toast("Revisando el archivo…", 30000);
+  try {
+    r = await leerArchivoRespaldo(file);
+  } catch (e) {
+    console.warn("Respaldo rechazado:", e);
+    avisoError(mensajeArchivo(e, file.size));
+    return;
+  }
   ocultarToast();
-  const modo=await new Promise<string>(res=>{
-    const s=sheet(hojaRestaurarHTML(r)),o=fondo(s);let elegido="no";
+  const modo = await new Promise<string>((res) => {
+    const s = sheet(hojaRestaurarHTML(r)),
+      o = fondo(s);
+    let elegido = "no";
     // Toque fuera, Escape o cerrarHojas() también cierran la hoja: cuentan como Cancelar.
-    alCerrarHoja(o,()=>res(elegido));
-    s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){elegido=b.dataset.x!;closeSheet(o)}});});
-  if(modo==="no")return;
-  if(modo==="mez"){const n=contarReemplazos(r,S);
-    if(n&&!await confirmBox((n===1?"Se va a reemplazar 1 registro":"Se van a reemplazar "+n+" registros")+" de este celular con los del archivo. ¿Combinar de todos modos?","Combinar"))return}
-  if(modo==="rep"&&convieneRespaldoAntes(S)&&!await ofrecerRespaldoAntes())return;
-  const falta=await faltaEspacio(bytesRespaldo(r));
-  if(falta){avisoError("No hay espacio suficiente en el celular para este respaldo: faltan unos "+Math.max(1,Math.ceil(falta/1048576))+" MB. Libera espacio (fotos, videos o apps que no uses) y vuelve a intentar. No se cambió nada.");return}
-  const aviso=avisoGrande("restaurar",file.size,r.photos.length);
-  if(aviso&&!await confirmBox(aviso+" ¿Empezar ahora?","Empezar"))return;
-  const p=hojaProgreso("Restaurando respaldo","Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.");
-  try{
-    await aplicarRespaldo(r,modo,procesarFoto,(h,t)=>{if(h<t)p.avance("Revisando fotos",h,t);else p.paso("Guardando todo (último paso)…")});
-  }catch(e){p.cerrar();
-    if(e instanceof RespaldoInvalido){console.warn("Respaldo dañado:",e);avisoError("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.")}
-    else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.");
-    return}
-  olvidarMiniaturas();p.cerrar();if(await recargarDatos())toast("Respaldo restaurado");requestRender(true);
+    alCerrarHoja(o, () => res(elegido));
+    s.addEventListener("click", (e) => {
+      const b = closestFrom(e, "[data-x]");
+      if (b) {
+        elegido = b.dataset.x!;
+        closeSheet(o);
+      }
+    });
+  });
+  if (modo === "no") return;
+  if (modo === "mez") {
+    const n = contarReemplazos(r, S);
+    if (
+      n &&
+      !(await confirmBox(
+        (n === 1 ? "Se va a reemplazar 1 registro" : "Se van a reemplazar " + n + " registros") +
+          " de este celular con los del archivo. ¿Combinar de todos modos?",
+        "Combinar",
+      ))
+    )
+      return;
+  }
+  if (modo === "rep" && convieneRespaldoAntes(S) && !(await ofrecerRespaldoAntes())) return;
+  const falta = await faltaEspacio(bytesRespaldo(r));
+  if (falta) {
+    avisoError(
+      "No hay espacio suficiente en el celular para este respaldo: faltan unos " +
+        Math.max(1, Math.ceil(falta / 1048576)) +
+        " MB. Libera espacio (fotos, videos o apps que no uses) y vuelve a intentar. No se cambió nada.",
+    );
+    return;
+  }
+  const aviso = avisoGrande("restaurar", file.size, r.photos.length);
+  if (aviso && !(await confirmBox(aviso + " ¿Empezar ahora?", "Empezar"))) return;
+  const p = hojaProgreso(
+    "Restaurando respaldo",
+    "Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.",
+  );
+  try {
+    await aplicarRespaldo(r, modo, procesarFoto, (h, t) => {
+      if (h < t) p.avance("Revisando fotos", h, t);
+      else p.paso("Guardando todo (último paso)…");
+    });
+  } catch (e) {
+    p.cerrar();
+    if (e instanceof RespaldoInvalido) {
+      console.warn("Respaldo dañado:", e);
+      avisoError("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.");
+    } else avisarFallo(e, "No se pudo restaurar el respaldo. No se cambió nada.");
+    return;
+  }
+  olvidarMiniaturas();
+  p.cerrar();
+  if (await recargarDatos()) toast("Respaldo restaurado");
+  requestRender(true);
 }
-export function initRestoreInput(){
-  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)void conTrabajo(()=>restaurar(f))});
+export function initRestoreInput() {
+  $("#inRestore").addEventListener("change", (e) => {
+    const i = e.target as HTMLInputElement;
+    const f = i.files![0];
+    i.value = "";
+    if (f) void conTrabajo(() => restaurar(f));
+  });
 }

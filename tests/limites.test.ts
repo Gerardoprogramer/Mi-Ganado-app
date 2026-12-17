@@ -7,7 +7,9 @@ import { ArchivoDemasiadoGrande, MAX_ARCHIVO, MAX_FILAS, MAX_FOTO } from "../src
 test("exploit: archivo más grande que el tope se rechaza sin leerlo", async () => {
   const text = vi.fn(async () => TEXTO);
   const slice = () => new Blob(["{"]); // empieza como JSON
-  await expect(leerArchivoRespaldo({ size: MAX_ARCHIVO + 1, slice, text })).rejects.toThrow(ArchivoDemasiadoGrande);
+  await expect(leerArchivoRespaldo({ size: MAX_ARCHIVO + 1, slice, text })).rejects.toThrow(
+    ArchivoDemasiadoGrande,
+  );
   expect(text).not.toHaveBeenCalled();
 });
 
@@ -26,5 +28,7 @@ test("exploit: miles de registros por encima del tope", () => {
 test("exploit: una foto gigante dentro del archivo", () => {
   const d = JSON.parse(TEXTO);
   d.photos[0].data = "data:image/jpeg;base64," + "A".repeat(MAX_FOTO);
-  expect(() => leerRespaldo(JSON.stringify(d))).toThrow(/photos\[0\]\.data: la foto es demasiado grande/);
+  expect(() => leerRespaldo(JSON.stringify(d))).toThrow(
+    /photos\[0\]\.data: la foto es demasiado grande/,
+  );
 });

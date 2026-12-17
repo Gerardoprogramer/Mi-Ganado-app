@@ -4,30 +4,59 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { put } from "../src/db/idb";
 import { S, loadAll } from "../src/state";
 import { BYTES_FOTO } from "../src/backup/duracion";
-import { buildBackup, bytesUsados, descargar, entregarRespaldo, markBackup } from "../src/backup/export";
+import {
+  buildBackup,
+  bytesUsados,
+  descargar,
+  entregarRespaldo,
+  markBackup,
+} from "../src/backup/export";
 import { leerArchivoRespaldo } from "../src/backup/leer";
 import { baseNueva, conexion, filas } from "./helpers";
 import type { Animal, Foto } from "../src/model/types";
 
 /** DOM mínimo: el toast, la línea «Último respaldo» y lo que hace falta para descargar. */
-let toast: { textContent: string; hidden: boolean }, lastbk: { textContent: string } | null, enlaces: { href: string; download: string; click: () => void; remove: () => void }[];
+let toast: { textContent: string; hidden: boolean },
+  lastbk: { textContent: string } | null,
+  enlaces: { href: string; download: string; click: () => void; remove: () => void }[];
 const navOriginal = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-const conNavegador = (n: object) => Object.defineProperty(globalThis, "navigator", { value: n, configurable: true });
+const conNavegador = (n: object) =>
+  Object.defineProperty(globalThis, "navigator", { value: n, configurable: true });
 beforeEach(async () => {
   await baseNueva();
-  S.photos = []; S.lastBackup = null;
-  toast = { textContent: "", hidden: true }; lastbk = { textContent: "Todavía no has hecho ningún respaldo." }; enlaces = [];
+  S.photos = [];
+  S.lastBackup = null;
+  toast = { textContent: "", hidden: true };
+  lastbk = { textContent: "Todavía no has hecho ningún respaldo." };
+  enlaces = [];
   vi.stubGlobal("document", {
     querySelector: (s: string) => (s === "#toast" ? toast : s === "#lastbk" ? lastbk : null),
-    createElement: () => { const a = { href: "", download: "", click: vi.fn(), remove: vi.fn() }; enlaces.push(a); return a; },
-    body: { appendChild: () => { } },
+    createElement: () => {
+      const a = { href: "", download: "", click: vi.fn(), remove: vi.fn() };
+      enlaces.push(a);
+      return a;
+    },
+    body: { appendChild: () => {} },
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); if (navOriginal) Object.defineProperty(globalThis, "navigator", navOriginal); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  if (navOriginal) Object.defineProperty(globalThis, "navigator", navOriginal);
+});
 
 const archivo = new File(["x"], "mi-ganado-respaldo-2026-12-15.zip", { type: "application/zip" });
-const jpeg = (n: number) => new Blob([new Uint8Array([0xff, 0xd8, 0xff, n])], { type: "image/jpeg" });
-const foto = (id: string, thumb?: Blob): Foto => ({ id, animalId: "a1", fecha: "2026-01-01", nota: "", thumb: thumb as Blob, creado: 1 });
+const jpeg = (n: number) =>
+  new Blob([new Uint8Array([0xff, 0xd8, 0xff, n])], { type: "image/jpeg" });
+const foto = (id: string, thumb?: Blob): Foto => ({
+  id,
+  animalId: "a1",
+  fecha: "2026-01-01",
+  nota: "",
+  thumb: thumb as Blob,
+  creado: 1,
+});
 
 test("cuánto pesará: lo que dice el navegador; si no lo sabe o falla, las fotos por un peso típico", async () => {
   S.photos = [foto("p1"), foto("p2")];
@@ -35,7 +64,13 @@ test("cuánto pesará: lo que dice el navegador; si no lo sabe o falla, las foto
   expect(await bytesUsados()).toBe(12345);
   conNavegador({ storage: { estimate: async () => ({ usage: 0 }) } });
   expect(await bytesUsados()).toBe(2 * BYTES_FOTO);
-  conNavegador({ storage: { estimate: async () => { throw new Error("no"); } } });
+  conNavegador({
+    storage: {
+      estimate: async () => {
+        throw new Error("no");
+      },
+    },
+  });
   expect(await bytesUsados()).toBe(2 * BYTES_FOTO);
   conNavegador({});
   expect(await bytesUsados()).toBe(2 * BYTES_FOTO);
@@ -43,7 +78,7 @@ test("cuánto pesará: lo que dice el navegador; si no lo sabe o falla, las foto
 
 test("sin hoja de compartir, se descarga el archivo, se anota la fecha y lo dice", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const revocar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => { });
+  const revocar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:respaldo");
   conNavegador({});
   expect(await entregarRespaldo(archivo)).toBe(true);
@@ -53,7 +88,7 @@ test("sin hoja de compartir, se descarga el archivo, se anota la fecha y lo dice
   expect(enlaces[0].remove).toHaveBeenCalledOnce();
   expect(toast.textContent).toBe("Respaldo descargado");
   expect(lastbk!.textContent).toBe("Último respaldo: hoy.");
-  expect((await filas("meta")).map(m => m.k)).toEqual(["lastBackup"]);
+  expect((await filas("meta")).map((m) => m.k)).toEqual(["lastBackup"]);
   // La URL temporal se suelta un minuto después: con un respaldo grande, la descarga puede tardar
   // en empezar (en iOS se abre antes una vista previa) y soltarla antes la cortaría.
   expect(revocar).not.toHaveBeenCalled();
@@ -65,8 +100,13 @@ test("sin hoja de compartir, se descarga el archivo, se anota la fecha y lo dice
 
 test("si compartir falla por otra cosa que cancelar, se descarga igual", async () => {
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:respaldo");
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => { });
-  conNavegador({ canShare: () => true, share: async () => { throw new DOMException("no permitido", "NotAllowedError"); } });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  conNavegador({
+    canShare: () => true,
+    share: async () => {
+      throw new DOMException("no permitido", "NotAllowedError");
+    },
+  });
   expect(await entregarRespaldo(archivo)).toBe(true);
   expect(enlaces).toHaveLength(1);
   expect(toast.textContent).toBe("Respaldo descargado");
@@ -74,7 +114,7 @@ test("si compartir falla por otra cosa que cancelar, se descarga igual", async (
 
 test("si el celular no puede compartir archivos, se descarga", async () => {
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:respaldo");
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => { });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   const share = vi.fn();
   conNavegador({ canShare: () => false, share });
   expect(await entregarRespaldo(archivo)).toBe(true);
@@ -83,7 +123,7 @@ test("si el celular no puede compartir archivos, se descarga", async () => {
 });
 
 test("si no se puede anotar la fecha (sin espacio), el respaldo no falla y la pantalla dice «hoy»", async () => {
-  const aviso = vi.spyOn(console, "warn").mockImplementation(() => { });
+  const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
   conexion().close(); // cualquier escritura falla
   await expect(markBackup()).resolves.toBeUndefined();
   expect(aviso).toHaveBeenCalledWith("No se pudo anotar la fecha del respaldo:", expect.anything());
@@ -94,11 +134,28 @@ test("si no se puede anotar la fecha (sin espacio), el respaldo no falla y la pa
 test("fuera de la pestaña Respaldo (sin la línea del último respaldo) igual anota la fecha", async () => {
   lastbk = null;
   await markBackup();
-  expect((await filas("meta")).map(m => m.k)).toEqual(["lastBackup"]);
+  expect((await filas("meta")).map((m) => m.k)).toEqual(["lastBackup"]);
 });
 
 test("el avance cuenta las fotos; una foto sin completa ni miniatura no entra (no hay nada que guardar)", async () => {
-  await put("animals", { id: "a1", creado: 1, portadaId: null, arete: "1", nombre: "", areteOficial: "", sexo: "H", raza: "", nacimiento: "", madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: "", estadoNota: "", notas: "" } satisfies Animal);
+  await put("animals", {
+    id: "a1",
+    creado: 1,
+    portadaId: null,
+    arete: "1",
+    nombre: "",
+    areteOficial: "",
+    sexo: "H",
+    raza: "",
+    nacimiento: "",
+    madre: "",
+    padre: "",
+    potrero: "",
+    estado: "finca",
+    estadoFecha: "",
+    estadoNota: "",
+    notas: "",
+  } satisfies Animal);
   await put("photos", foto("p1", jpeg(1)));
   await put("photos", foto("p2", jpeg(2)));
   await put("full", { id: "p2", blob: jpeg(22) });
@@ -109,13 +166,15 @@ test("el avance cuenta las fotos; una foto sin completa ni miniatura no entra (n
   expect(avance.at(-1)).toEqual([2, 2]);
   expect(avance.every(([h, t]) => h >= 0 && h <= t && t === 2)).toBe(true);
   const r = await leerArchivoRespaldo(zip);
-  expect(r.photos.map(p => p.id)).toEqual(["p1", "p2"]);
-  expect([...new Uint8Array(await (await r.leerFoto("p2")).arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 22]);
+  expect(r.photos.map((p) => p.id)).toEqual(["p1", "p2"]);
+  expect([...new Uint8Array(await (await r.leerFoto("p2")).arrayBuffer())]).toEqual([
+    0xff, 0xd8, 0xff, 22,
+  ]);
 });
 
 test("descargar suelta la URL aunque nadie espere", () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const revocar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => { });
+  const revocar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
   descargar(archivo);
   vi.runAllTimers();

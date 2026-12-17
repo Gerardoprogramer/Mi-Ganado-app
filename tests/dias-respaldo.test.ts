@@ -2,7 +2,10 @@
 // «Último respaldo» cuenta días del calendario de aquí, no de UTC: en Costa Rica (UTC−6) un respaldo
 // de las 7 p. m. ya es «mañana» en UTC, y salía «hace -1 días».
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
-vi.hoisted(() => { (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ = "America/Costa_Rica"; });
+vi.hoisted(() => {
+  (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ =
+    "America/Costa_Rica";
+});
 import { montarApp } from "./a11y-entorno";
 import { S } from "../src/state";
 import { diasDesde } from "../src/lib/dates";

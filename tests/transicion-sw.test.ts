@@ -8,18 +8,38 @@ import { marcarAvisoVersion, CACHE_AJUSTES } from "../src/pwa";
 /** Caché falsa en memoria, compartida entre la página y el service worker. */
 function cachesFalsas() {
   const datos = new Map<string, Map<string, Response>>();
-  return { open: async (n: string) => { if (!datos.has(n)) datos.set(n, new Map()); const m = datos.get(n)!;
-    return { put: async (k: string, r: Response) => { m.set(k, r) }, match: async (k: string) => m.get(k) } as unknown as Cache } } as unknown as CacheStorage;
+  return {
+    open: async (n: string) => {
+      if (!datos.has(n)) datos.set(n, new Map());
+      const m = datos.get(n)!;
+      return {
+        put: async (k: string, r: Response) => {
+          m.set(k, r);
+        },
+        match: async (k: string) => m.get(k),
+      } as unknown as Cache;
+    },
+  } as unknown as CacheStorage;
 }
 /** Corre sw-transicion.js con un `self` falso y dispara install. Devuelve si llamó skipWaiting. */
 async function instalar(caches: CacheStorage, scope = "https://ganado.example/") {
   let alInstalar: ((e: { waitUntil(p: Promise<unknown>): void }) => void) | undefined;
-  const self = { registration: { scope }, skipWaiting: vi.fn(async () => {}), addEventListener: (t: string, f: typeof alInstalar) => { if (t === "install") alInstalar = f } };
+  const self = {
+    registration: { scope },
+    skipWaiting: vi.fn(async () => {}),
+    addEventListener: (t: string, f: typeof alInstalar) => {
+      if (t === "install") alInstalar = f;
+    },
+  };
   // Corre public/sw-transicion.js tal cual, como lo hace importScripts en el service worker.
   // oxlint-disable-next-line typescript/no-implied-eval -- el código es un archivo del repositorio
   new Function("self", "caches", CODIGO)(self, caches);
   let espera: Promise<unknown> = Promise.resolve();
-  alInstalar!({ waitUntil: p => { espera = p } });
+  alInstalar!({
+    waitUntil: (p) => {
+      espera = p;
+    },
+  });
   await espera;
   return self.skipWaiting.mock.calls.length > 0;
 }
@@ -39,7 +59,13 @@ test("la marca va por carpeta de la app; si la caché falla, no rompe la instala
   const c = cachesFalsas();
   await marcarAvisoVersion("https://x.example/otra/", c);
   expect(await instalar(c, "https://x.example/")).toBe(true);
-  expect(await instalar({ open: async () => { throw new Error("sin caché") } } as unknown as CacheStorage)).toBe(false);
+  expect(
+    await instalar({
+      open: async () => {
+        throw new Error("sin caché");
+      },
+    } as unknown as CacheStorage),
+  ).toBe(false);
 });
 
 test("sw.js carga la transición", () => {

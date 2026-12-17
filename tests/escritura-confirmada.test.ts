@@ -6,7 +6,14 @@ import { del, put } from "../src/db/idb";
 import { baseNueva, filas } from "./helpers";
 import type { Recordatorio } from "../src/model/types";
 
-const rem: Recordatorio = { id: "r1", animalId: "a1", fecha: "2026-03-10", texto: "Vacunar", hecho: false, creado: 1 };
+const rem: Recordatorio = {
+  id: "r1",
+  animalId: "a1",
+  fecha: "2026-03-10",
+  texto: "Vacunar",
+  hecho: false,
+  creado: 1,
+};
 
 beforeEach(baseNueva);
 afterEach(() => vi.restoreAllMocks());
@@ -14,7 +21,10 @@ afterEach(() => vi.restoreAllMocks());
 /** La próxima petición `metodo` sale bien, pero su transacción se cancela enseguida (como sin espacio). */
 function cancelarAlTerminar(metodo: "put" | "delete") {
   const orig = IDBObjectStore.prototype[metodo] as (...a: unknown[]) => IDBRequest;
-  vi.spyOn(IDBObjectStore.prototype, metodo).mockImplementationOnce(function (this: IDBObjectStore, ...a: unknown[]) {
+  vi.spyOn(IDBObjectStore.prototype, metodo).mockImplementationOnce(function (
+    this: IDBObjectStore,
+    ...a: unknown[]
+  ) {
     const r = orig.apply(this, a);
     r.addEventListener("success", () => r.transaction!.abort());
     return r;

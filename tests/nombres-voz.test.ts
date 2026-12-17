@@ -9,7 +9,8 @@ import INDEX from "../index.html?raw";
 beforeEach(montarApp);
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Nombre accesible sencillo: aria-label, o el texto (con lo solo-lector incluido). */
-const nombre = (el: HTMLElement) => el.getAttribute("aria-label") ?? el.textContent.replace(/\s+/g, " ").trim();
+const nombre = (el: HTMLElement) =>
+  el.getAttribute("aria-label") ?? el.textContent.replace(/\s+/g, " ").trim();
 
 test("la página está en español de Costa Rica y las pestañas son navegación con nombre", () => {
   expect(INDEX).toContain('<html lang="es-CR">');
@@ -18,7 +19,9 @@ test("la página está en español de Costa Rica y las pestañas son navegación
 
 test("el buscador tiene etiqueta (no solo el texto de ejemplo)", async () => {
   await ir("");
-  expect(document.querySelector<HTMLLabelElement>('label[for="q"]')!.textContent).toBe("Buscar animal");
+  expect(document.querySelector<HTMLLabelElement>('label[for="q"]')!.textContent).toBe(
+    "Buscar animal",
+  );
 });
 
 test("los filtros dicen cuál está puesto", async () => {
@@ -40,13 +43,16 @@ test("el círculo de un recordatorio dice qué hace y con cuál", async () => {
   await ir("animal-a1");
   const nombres = [...document.querySelectorAll<HTMLElement>("[data-act=rem-toggle]")].map(nombre);
   expect(nombres).toContain("Marcar como hecho: Vacuna contra aftosa");
-  expect(nombres.some(n => n.startsWith("Marcar como pendiente: "))).toBe(true);
+  expect(nombres.some((n) => n.startsWith("Marcar como pendiente: "))).toBe(true);
 });
 
 test("portada, fotos y botón de volver tienen nombre", async () => {
   await ir("animal-a1");
   expect(nombre($(".hero"))).toMatch(/^Ver fotos: Arete 1234, 30 nov 2026/);
-  expect([...document.querySelectorAll<HTMLElement>(".grid button")].map(nombre)).toEqual(["Foto del 30 nov 2026", "Foto del 10 ene 2025"]);
+  expect([...document.querySelectorAll<HTMLElement>(".grid button")].map(nombre)).toEqual([
+    "Foto del 30 nov 2026",
+    "Foto del 10 ene 2025",
+  ]);
   await ir("animal-zzz");
   expect(nombre($(".back"))).toBe("Volver");
 });
@@ -60,13 +66,20 @@ test("los íconos no se leen", async () => {
 
 test("Pendientes: los grupos son títulos (VoiceOver salta entre ellos)", async () => {
   await ir("pendientes");
-  expect([...document.querySelectorAll("h2.grp")].map(h => h.textContent)).toEqual(["Vencidos", "Próximos 7 días"]);
+  expect([...document.querySelectorAll("h2.grp")].map((h) => h.textContent)).toEqual([
+    "Vencidos",
+    "Próximos 7 días",
+  ]);
 });
 
 test("visor: cada foto tiene nombre, el contador dice «1 de 2» y el pie se anuncia", async () => {
   await ir("animal-a1");
-  $(".hero").click(); await tanda(); await tanda();
-  expect([...document.querySelectorAll(".lb-slide img")].map(i => i.getAttribute("alt"))).toEqual(["Foto del 10 ene 2025", "Foto del 30 nov 2026"]);
+  $(".hero").click();
+  await tanda();
+  await tanda();
+  expect([...document.querySelectorAll(".lb-slide img")].map((i) => i.getAttribute("alt"))).toEqual(
+    ["Foto del 10 ene 2025", "Foto del 30 nov 2026"],
+  );
   expect($("#lbn").textContent).toBe("2 de 2");
   expect($("#lbc").getAttribute("aria-live")).toBe("polite");
   expect(nombre($('[data-lb="del"]'))).toBe("Borrar esta foto");
@@ -77,9 +90,21 @@ test("la barra de progreso tiene nombre", () => {
 });
 
 test("el avance del respaldo se anuncia cada 25 %, no con cada foto", async () => {
-  const el = document.createElement("div"), v = $("#avisos"), dichos: string[] = [];
+  const el = document.createElement("div"),
+    v = $("#avisos"),
+    dichos: string[] = [];
   const p = montarProgreso(el, "Preparando respaldo");
-  for (let h = 0; h <= 100; h++) { p.avance("Fotos", h, 100); await new Promise(r => setTimeout(r, 70)); if (v.textContent && dichos.at(-1) !== v.textContent) dichos.push(v.textContent) }
+  for (let h = 0; h <= 100; h++) {
+    p.avance("Fotos", h, 100);
+    await new Promise((r) => setTimeout(r, 70));
+    if (v.textContent && dichos.at(-1) !== v.textContent) dichos.push(v.textContent);
+  }
   p.terminar();
-  expect(dichos).toEqual(["Fotos: 0 de 100 (0 %)", "Fotos: 25 de 100 (25 %)", "Fotos: 50 de 100 (50 %)", "Fotos: 75 de 100 (75 %)", "Fotos: 100 de 100 (100 %)"]);
+  expect(dichos).toEqual([
+    "Fotos: 0 de 100 (0 %)",
+    "Fotos: 25 de 100 (25 %)",
+    "Fotos: 50 de 100 (50 %)",
+    "Fotos: 75 de 100 (75 %)",
+    "Fotos: 100 de 100 (100 %)",
+  ]);
 }, 20000);

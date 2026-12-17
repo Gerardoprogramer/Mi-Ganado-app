@@ -7,7 +7,13 @@
     "reportUnusedDisableDirectives": "error"
   },
   "env": { "browser": true, "es2022": true },
-  "ignorePatterns": ["dist/**", "dev-dist/**", "coverage/**", "playwright-report/**", "test-results/**"],
+  "ignorePatterns": [
+    "dist/**",
+    "dev-dist/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -44,7 +50,10 @@
     // Vitest acepta un mensaje como segundo argumento: expect(valor, "campo").
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     // Ayudas de las pruebas que ya comprueban (fallan si no se cumple).
-    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.*", "rechaza", "sinInyeccion", "hojaCon"] }],
+    "vitest/expect-expect": [
+      "error",
+      { "assertFunctionNames": ["expect", "expect.*", "rechaza", "sinInyeccion", "hojaCon"] }
+    ],
     // Pruebas que recorren listas y comprueban según el caso; mensaje y tipo de mock son estilo.
     "vitest/no-conditional-expect": "off",
     "vitest/require-mock-type-parameters": "off",

@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const repo = vi.hoisted(() => ({ falla: false }));
-vi.mock("../src/photos/process", async orig => {
+vi.mock("../src/photos/process", async (orig) => {
   const o = await orig<typeof import("../src/photos/process")>();
   return {
     ...o,
@@ -16,9 +16,13 @@ vi.mock("../src/photos/process", async orig => {
     },
   };
 });
-vi.mock("../src/db/repo", async orig => {
+vi.mock("../src/db/repo", async (orig) => {
   const o = await orig<typeof import("../src/db/repo")>();
-  return { ...o, agregarFotos: (...a: Parameters<typeof o.agregarFotos>) => repo.falla ? Promise.reject(new Error("se cayó")) : o.agregarFotos(...a) };
+  return {
+    ...o,
+    agregarFotos: (...a: Parameters<typeof o.agregarFotos>) =>
+      repo.falla ? Promise.reject(new Error("se cayó")) : o.agregarFotos(...a),
+  };
 });
 
 import { ir, montarApp, tanda } from "./a11y-entorno";
@@ -29,7 +33,11 @@ import { initPhotoInputs } from "../src/photos/intake";
 import { cerrarHojas } from "../src/ui/sheet";
 
 const MARZO = new Date(2026, 2, 5, 10).getTime();
-const archivo = (nombre: string) => new File([new Uint8Array([1, 2, 3])], nombre + ".jpg", { type: "image/jpeg", lastModified: MARZO });
+const archivo = (nombre: string) =>
+  new File([new Uint8Array([1, 2, 3])], nombre + ".jpg", {
+    type: "image/jpeg",
+    lastModified: MARZO,
+  });
 const toast = () => document.querySelector("#toast")!.textContent;
 const hoja = () => document.querySelector<HTMLElement>(".overlay .sheet");
 
@@ -39,13 +47,25 @@ async function elegir(campo: "inCam" | "inGal", files: File[]) {
   Object.defineProperty(input, "files", { configurable: true, value: files });
   input.dispatchEvent(new Event("change"));
   expect(input.value).toBe("");
-  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 5)); if (!(toast() ?? "").startsWith("Guardando") || hoja()) break; }
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 5));
+    if (!(toast() ?? "").startsWith("Guardando") || hoja()) break;
+  }
   await tanda();
 }
-const fotosDe = async (id: string) => (await filas("photos")).filter(p => p.animalId === id);
+const fotosDe = async (id: string) => (await filas("photos")).filter((p) => p.animalId === id);
 
-beforeAll(async () => { await montarApp(); initPhotoInputs(); });
-beforeEach(async () => { await montarApp(); cerrarHojas(); repo.falla = false; ui.target = null; document.querySelector("#toast")!.textContent = ""; });
+beforeAll(async () => {
+  await montarApp();
+  initPhotoInputs();
+});
+beforeEach(async () => {
+  await montarApp();
+  cerrarHojas();
+  repo.falla = false;
+  ui.target = null;
+  document.querySelector("#toast")!.textContent = "";
+});
 
 test("cámara en la ficha: guarda la foto con la fecha de hoy, completa y miniatura, y lo dice", async () => {
   await ir("animal-a1");
@@ -56,7 +76,7 @@ test("cámara en la ficha: guarda la foto con la fecha de hoy, completa y miniat
   expect(ahora).toHaveLength(antes + 1);
   const nueva = ahora.sort((a, b) => b.creado - a.creado)[0];
   expect(nueva.fecha).toBe(today());
-  expect((await filas("full")).map(f => f.id)).toContain(nueva.id);
+  expect((await filas("full")).map((f) => f.id)).toContain(nueva.id);
   expect(toast()).toBe("Foto guardada");
 });
 
@@ -66,7 +86,7 @@ test("galería: la fecha sale del archivo (sin EXIF, la de modificación) y vari
   await elegir("inGal", [archivo("una"), archivo("otra")]);
   const ahora = await fotosDe("a2");
   expect(ahora).toHaveLength(antes + 2);
-  expect(ahora.filter(p => p.fecha === "2026-03-05")).toHaveLength(2);
+  expect(ahora.filter((p) => p.fecha === "2026-03-05")).toHaveLength(2);
   expect(toast()).toBe("Fotos guardadas");
 });
 
@@ -104,7 +124,7 @@ test("animal nuevo: las fotos van al borrador y se ven en el formulario, sin gua
   await elegir("inCam", [archivo("ternero")]);
   await elegir("inGal", [archivo("a"), archivo("b")]);
   expect(ui.draft!.photos).toHaveLength(3);
-  expect(ui.draft!.photos.map(p => p.fecha)).toEqual([today(), "2026-03-05", "2026-03-05"]);
+  expect(ui.draft!.photos.map((p) => p.fecha)).toEqual([today(), "2026-03-05", "2026-03-05"]);
   expect(document.querySelectorAll("#draftph img")).toHaveLength(3);
   expect(toast()).toBe("Fotos agregadas");
   expect(await filas("photos")).toEqual(antes);

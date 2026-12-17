@@ -11,13 +11,19 @@ import { cerrarHojas } from "../src/ui/sheet";
 const hoja = () => document.querySelector(".sheet");
 
 beforeAll(montarApp);
-afterEach(() => { cerrarHojas(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cerrarHojas();
+  vi.restoreAllMocks();
+});
 
 test("escuchar: si la función falla, sale la hoja de error y la promesa queda atendida", async () => {
-  vi.spyOn(console, "warn").mockImplementation(() => { });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   const boton = document.createElement("button");
   document.body.append(boton);
-  escuchar(boton, "click", async () => { await tanda(); throw new Error("inesperado"); });
+  escuchar(boton, "click", async () => {
+    await tanda();
+    throw new Error("inesperado");
+  });
   boton.click();
   for (let i = 0; i < 5; i++) await tanda();
   expect(hoja()?.textContent).toContain(FALLO_INESPERADO.split(". ")[0]);
@@ -25,12 +31,12 @@ test("escuchar: si la función falla, sale la hoja de error y la promesa queda a
 });
 
 test("marcar hecho un recordatorio que ya no está en memoria avisa en vez de quedarse callado", async () => {
-  vi.spyOn(console, "warn").mockImplementation(() => { });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   await ir("pendientes");
   const boton = document.querySelector<HTMLElement>('[data-act="rem-toggle"]');
   expect(boton).not.toBeNull();
   // Los datos se recargaron (otra acción, otra ventana) y ese recordatorio ya no está.
-  S.reminders = S.reminders.filter(r => r.id !== boton!.dataset.id);
+  S.reminders = S.reminders.filter((r) => r.id !== boton!.dataset.id);
   boton!.click();
   for (let i = 0; i < 5; i++) await tanda();
   expect(hoja()?.textContent).toContain(FALLO_INESPERADO.split(". ")[0]);
