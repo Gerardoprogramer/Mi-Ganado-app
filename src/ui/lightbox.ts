@@ -5,14 +5,16 @@ import { fmt, edad } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { byId, photosOf, nombreA } from "../model/queries";
 import { thumbURL } from "../photos/urls";
-import { loadAll, requestRender } from "../state";
+import { recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
 import { abrirVentana } from "./ventana";
 import { toast, avisarFallo } from "./toast";
-import type { Foto } from "../model/types";
+import type { Foto, FotoCompleta } from "../model/types";
+import { LIMITES } from "../backup/validar";
+import { RANGO_FECHA } from "../views/form";
 
 /** Hoja para editar la fecha y la nota de una foto. */
-export const editFotoHTML=(p:Foto)=>'<h3>Editar foto</h3><form><div class="fld"><label for="p-f">Fecha de la foto</label><input id="p-f" type="date" name="fecha" value="'+esc(p.fecha)+'" required></div><div class="fld"><label for="p-n">Nota</label><input id="p-n" name="nota" value="'+esc(p.nota)+'" placeholder="Opcional"></div><div class="btns"><button type="button" class="btn" data-x="c">Cancelar</button><button class="btn primary">Guardar</button></div></form>';
+export const editFotoHTML=(p:Foto)=>'<h3>Editar foto</h3><form><div class="fld"><label for="p-f">Fecha de la foto</label><input id="p-f" type="date" name="fecha"'+RANGO_FECHA+' value="'+esc(p.fecha)+'" required></div><div class="fld"><label for="p-n">Nota</label><input id="p-n" name="nota" maxlength="'+LIMITES.foto.nota+'" value="'+esc(p.nota)+'" placeholder="Opcional"></div><div class="btns"><button type="button" class="btn" data-x="c">Cancelar</button><button class="btn primary">Guardar</button></div></form>';
 
 /** Visor: Cerrar y Borrar arriba, en lados opuestos; abajo los botones de todos los días (‹ Portada Editar ›). */
 export const visorHTML=(urls:string[],alts:string[]=[])=>'<div class="lb-top"><button data-lb="close">Cerrar</button><span id="lbn"></span><button class="del" data-lb="del" aria-label="Borrar esta foto">Borrar</button></div><div class="lb-track">'+urls.map((u,i)=>'<div class="lb-slide"><img alt="'+esc(alts[i]||"")+'" src="'+esc(u)+'"></div>').join("")+'</div><div class="lb-cap" id="lbc" aria-live="polite"></div><div class="lb-bar"><button data-lb="prev" aria-label="Foto anterior">‹</button><button data-lb="cover">Portada</button><button data-lb="edit">Editar</button><button data-lb="next" aria-label="Foto siguiente">›</button></div>';
@@ -20,10 +22,17 @@ export const visorHTML=(urls:string[],alts:string[]=[])=>'<div class="lb-top"><b
 /** Cierra el visor si está abierto (por ejemplo, cuando otra ventana actualiza la base). */
 export let cerrarVisor=()=>{};
 
+/** Se están leyendo las fotos para abrir el visor: un doble toque no abre otro. */
+let abriendo=false;
 export async function openLightbox(aid:string|null,pid:string|undefined){
+  if(abriendo||document.querySelector(".lb"))return;
   const ph=photosOf(aid);if(!ph.length)return;const a=byId(aid)!;
   let idx=Math.max(0,ph.findIndex(p=>p.id===pid));
-  const fulls=await Promise.all(ph.map(p=>getOne("full",p.id)));
+  let fulls:(FotoCompleta|undefined)[];
+  abriendo=true;
+  try{fulls=await Promise.all(ph.map(p=>getOne("full",p.id)))}
+  catch(e){avisarFallo(e,"No se pudieron abrir las fotos. Vuelve a intentar.");return}
+  finally{abriendo=false}
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
@@ -52,7 +61,7 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
           p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
       case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
           try{await borrarFoto(a,p.id)}catch(x){avisarFallo(x,"No se pudo borrar la foto. No se cambió nada.");break}
-          await loadAll();close();requestRender(true);const nx=ph[idx>0?idx-1:1];if(nx)openLightbox(aid,nx.id)}break}
+          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});
 }

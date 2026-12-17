@@ -1,10 +1,10 @@
 import { borradorURL } from "./urls";
 import { $, esc } from "../lib/dom";
 import { today, ymd } from "../lib/dates";
-import { agregarFotos, type FotoNueva } from "../db/repo";
-import { ui, loadAll, requestRender } from "../state";
+import { agregarFotos, AnimalNoEsta, type FotoNueva } from "../db/repo";
+import { ui, recargarDatos, requestRender } from "../state";
 import { byId } from "../model/queries";
-import { toast, avisarFallo, avisoError } from "../ui/toast";
+import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
 import { fechaExif } from "./exif";
 import { conTrabajo } from "../lib/ocupado";
@@ -43,6 +43,10 @@ export const fechaDe=(camara:boolean)=>async(f:File)=>{
   return await fechaExif(f,hoy)??(f.lastModified?ymd(new Date(f.lastModified)):hoy);
 };
 
+/** El animal se borró (en otra ventana, o mientras se elegían las fotos). */
+export const ANIMAL_NO_ESTA="Este animal ya no está. No se guardó ninguna foto.";
+/** Se salió de «Nuevo animal» antes de que terminaran de prepararse las fotos. */
+export const SALISTE="Saliste de «Nuevo animal» antes de que terminaran las fotos. No se agregaron: vuelve a tomarlas.";
 /** Si alguna foto falló, el mensaje queda en una hoja hasta tocar «Entendido»; si no, mensaje corto. */
 const avisarFotos=(msg:string,fallo:boolean)=>{if(fallo)avisoError(msg);else toast(msg)};
 /** Recibe fotos de la cámara o la galería según `ui.target` (borrador de animal nuevo o animal existente). */
@@ -51,15 +55,22 @@ async function recibirFotos(files:File[],camara:boolean){
   toast(files.length>1?"Guardando fotos…":"Guardando foto…",60000);
   try{
     if(t.type==="draft"){
+      const borrador=ui.draft;if(!borrador){ocultarToast();return}
       const r=await procesarVarias(files,fechaDe(camara));
-      ui.draft!.photos.push(...r.fotos);
-      const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
+      // Si mientras tanto se salió del formulario, ese borrador ya se descartó.
+      if(ui.draft!==borrador){avisoError(SALISTE);return}
+      borrador.photos.push(...r.fotos);
+      const box=$("#draftph");if(box)box.innerHTML=borrador.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
       avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas>0);return;
     }
-    const a=byId(t.id);if(!a)return;
+    const a=byId(t.id);if(!a){avisoError(ANIMAL_NO_ESTA);return}
     // Primero se preparan todas; después se guardan (con la portada) en una sola transacción.
     const r=await procesarVarias(files,fechaDe(camara));
-    if(r.fotos.length){await agregarFotos(a,r.fotos);await loadAll();requestRender(true)}
+    if(r.fotos.length){
+      try{await agregarFotos(a.id,r.fotos)}
+      catch(e){if(e instanceof AnimalNoEsta)avisoError(ANIMAL_NO_ESTA);else avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.");return}
+      const leida=await recargarDatos();requestRender(true);if(!leida)return;
+    }
     avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length}),r.fallidas>0);
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }

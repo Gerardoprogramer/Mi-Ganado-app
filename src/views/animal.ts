@@ -6,6 +6,7 @@ import { thumbURL } from "../photos/urls";
 import { S } from "../state";
 import { IC, ph_svg } from "../ui/icons";
 import { remRow } from "./common";
+import { plural } from "../lib/text";
 
 export function viewAnimal(id:string|null){
   const a=byId(id);if(!a)return'<header class="top"><button class="back" data-act="go" data-v="" aria-label="Volver">‹</button><h1>No encontrado</h1></header>';
@@ -25,7 +26,7 @@ export function viewAnimal(id:string|null){
   '<div class="sec"><h2>Fotos</h2><small>'+ph.length+(ph.length===1?" foto":" fotos")+"</small></div>"+
   '<button type="button" class="btn block galeria" data-act="foto-gal">'+IC.gal+"Agregar fotos de la galería</button>"+
   (ph.length?'<div class="grid">'+[...ph].reverse().map(p=>'<button type="button" data-act="open-photo" data-id="'+esc(p.id)+'" aria-label="Foto del '+esc(fmt(p.fecha))+'"><img alt="" loading="lazy" decoding="async" src="'+esc(thumbURL(p))+'"><span>'+esc(fmt(p.fecha))+"</span></button>").join("")+"</div>":'<div class="card panel sin-margen"><p>Aún no hay fotos. Toma una hoy y otra más adelante para ver cómo crece.</p></div>')+
-  '<div class="sec"><h2>Historial</h2><small>'+evs.length+" registros</small></div>"+
+  '<div class="sec"><h2>Historial</h2><small>'+plural(evs.length,"registro","registros")+"</small></div>"+
   (evs.length?'<div class="card">'+evs.map(e=>'<button type="button" class="row" data-act="ev-edit" data-id="'+esc(e.id)+'"><span class="grow"><span class="tp">'+esc(e.tipo)+'</span><span class="dt">'+esc(fmt(e.fecha))+"</span>"+(e.detalle?'<span class="tx">'+esc(e.detalle)+"</span>":"")+
     (e.peso?'<span class="tag">'+esc(e.peso)+" kg</span>":"")+(e.potrero?'<span class="tag">→ '+esc(e.potrero)+"</span>":"")+"</span></button>").join("")+"</div>":'<div class="card panel sin-margen"><p>Aquí queda el historial de vacunas, pesos, cambios de potrero y notas.</p></div>')+
   (hechos.length?'<details class="cumplidos"><summary>Recordatorios cumplidos ('+hechos.length+')</summary><div class="card">'+hechos.map(r=>remRow(r)).join("")+"</div></details>":"")+

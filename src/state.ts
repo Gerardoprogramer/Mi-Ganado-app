@@ -1,5 +1,6 @@
 import { getAll, getOne } from "./db/idb";
 import { podarMiniaturas } from "./photos/urls";
+import { avisarFallo } from "./ui/toast";
 import type { Animal, Evento, Foto, FotoProcesada, Recordatorio } from "./model/types";
 
 /** Copia en memoria de la base. */
@@ -35,6 +36,17 @@ export async function loadAll(){
   S.events=await getAll("events");S.reminders=await getAll("reminders");
   const m=await getOne("meta","lastBackup");S.lastBackup=m&&m.k==="lastBackup"?m.v:null;
   podarMiniaturas(new Set(S.photos.map(p=>p.id)));
+}
+
+/** Aviso cuando el cambio se guardó pero no se pudo volver a leer la base. */
+export const NO_SE_ACTUALIZO="El cambio quedó guardado, pero la pantalla no se pudo actualizar. Cierra la app y vuelve a abrirla.";
+/**
+ * loadAll después de un cambio que ya quedó guardado. Si la lectura falla, no lanza: avisa con una
+ * hoja que el cambio sí quedó (un «No se cambió nada» haría que el usuario lo repita). true si leyó bien.
+ */
+export async function recargarDatos(){
+  try{await loadAll();return true}
+  catch(e){avisarFallo(e,NO_SE_ACTUALIZO);return false}
 }
 
 // El router registra su render aquí; así los demás módulos no lo importan.

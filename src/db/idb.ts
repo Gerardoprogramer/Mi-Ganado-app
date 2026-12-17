@@ -41,13 +41,20 @@ export function openDB(alBloquear?:()=>void){return new Promise<IDBDatabase>((re
   r.onerror=()=>{const n=r.error?.name;
     rej(new NoSeAbrio(n==="VersionError"?"copia-vieja":n==="SecurityError"||n==="InvalidStateError"?"sin-soporte":"error",r.error))};
 });}
-const rq=<T>(r:IDBRequest)=>new Promise<T>((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-const store=(n:Tabla,m:IDBTransactionMode="readonly")=>db!.transaction(n,m).objectStore(n);
-export const getAll=<T extends Tabla>(n:T)=>rq<Tablas[T][]>(store(n).getAll());
-export const getOne=<T extends Tabla>(n:T,k:IDBValidKey)=>rq<Tablas[T]|undefined>(store(n).get(k));
-export const put=<T extends Tabla>(n:T,v:Tablas[T])=>rq<IDBValidKey>(store(n,"readwrite").put(v));
-export const del=(n:Tabla,k:IDBValidKey)=>rq<undefined>(store(n,"readwrite").delete(k));
-export const clear=(n:Tabla)=>rq<undefined>(store(n,"readwrite").clear());
+/**
+ * Una petición en su propia transacción. Resuelve cuando la transacción termina, no cuando sale la
+ * petición: la falta de espacio llega al cerrar la transacción, con la petición ya dada por buena.
+ */
+const rq=<T>(n:Tabla,m:IDBTransactionMode,pedir:(s:IDBObjectStore)=>IDBRequest)=>new Promise<T>((res,rej)=>{
+  const tx=db!.transaction(n,m),r=pedir(tx.objectStore(n));
+  tx.oncomplete=()=>res(r.result as T);
+  tx.onabort=()=>rej(tx.error??r.error??new Error("transacción cancelada"));
+});
+export const getAll=<T extends Tabla>(n:T)=>rq<Tablas[T][]>(n,"readonly",s=>s.getAll());
+export const getOne=<T extends Tabla>(n:T,k:IDBValidKey)=>rq<Tablas[T]|undefined>(n,"readonly",s=>s.get(k));
+export const put=<T extends Tabla>(n:T,v:Tablas[T])=>rq<IDBValidKey>(n,"readwrite",s=>s.put(v));
+export const del=(n:Tabla,k:IDBValidKey)=>rq<undefined>(n,"readwrite",s=>s.delete(k));
+export const clear=(n:Tabla)=>rq<undefined>(n,"readwrite",s=>s.clear());
 
 /** Escrituras dentro de `enTransaccion`. No devuelven nada: el resultado es el de toda la transacción. */
 export interface Escritura {

@@ -34,7 +34,7 @@ test("respaldo: se crea en un celular y se restaura en otro; Combinar y Reemplaz
 
   await test.step("celular B (vacío): restaurar sin preguntas y queda igual", async () => {
     await elegirRespaldo(b, archivo);
-    await expect(hoja(b), "Restaurar: la hoja no dice qué trae el archivo").toContainText("2 animales y 1 fotos. Respaldo del");
+    await expect(hoja(b), "Restaurar: la hoja no dice qué trae el archivo").toContainText("2 animales y 1 foto. Respaldo del");
     await tocarEnHoja(b, "Reemplazar todo lo que hay ahora");
     await expect(mensaje(b)).toHaveText("Respaldo restaurado");
     expect(await animalesEnLista(b)).toEqual(["Arete 401", "Arete 402"]);
@@ -62,7 +62,7 @@ test("respaldo: se crea en un celular y se restaura en otro; Combinar y Reemplaz
     await elegirRespaldo(b, archivo);
     await tocarEnHoja(b, "Reemplazar todo lo que hay ahora");
     await expect(hoja(b).getByRole("heading")).toHaveText("¿Guardar primero un respaldo?");
-    await expect(hoja(b)).toContainText("3 animales y 1 fotos");
+    await expect(hoja(b)).toContainText("3 animales y 1 foto");
     await tocarEnHoja(b, "Reemplazar sin guardar");
     await expect(mensaje(b)).toHaveText("Respaldo restaurado");
     expect(await animalesEnLista(b)).toEqual(["Arete 401", "Arete 402"]);

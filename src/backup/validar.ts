@@ -44,6 +44,21 @@ const opcion = <T extends string>(v: unknown, r: string, ops: readonly T[]) => o
 
 // Largo máximo de los textos libres, en caracteres.
 const CORTO = 200, MEDIO = 2000, LARGO = 20000;
+/**
+ * Topes de cada texto libre, por tabla. Los formularios los usan como maxlength: lo que la app deja
+ * escribir tiene que poder restaurarse después.
+ */
+export const LIMITES = {
+  animal: { arete: CORTO, nombre: CORTO, areteOficial: CORTO, raza: CORTO, madre: CORTO, padre: CORTO, potrero: CORTO, estadoNota: MEDIO, notas: LARGO },
+  evento: { detalle: LARGO, peso: 20, potrero: CORTO },
+  recordatorio: { texto: MEDIO },
+  foto: { nota: MEDIO },
+} as const;
+/**
+ * Fechas que acepta el respaldo: años de 4 cifras. Antes de 1900 no hay ganado que registrar, y
+ * new Date() lee los años 0 a 99 como 1900 a 1999.
+ */
+export const FECHA_MIN = "1900-01-01", FECHA_MAX = "9999-12-31";
 
 function animal(v: unknown, r: string): Animal {
   const o = objeto(v, r);
@@ -51,19 +66,19 @@ function animal(v: unknown, r: string): Animal {
     id: id(o.id, r + ".id"),
     creado: numero(o.creado, r + ".creado"),
     portadaId: o.portadaId === null ? null : id(o.portadaId, r + ".portadaId"),
-    arete: texto(o.arete, r + ".arete", CORTO),
-    nombre: texto(o.nombre, r + ".nombre", CORTO),
-    areteOficial: texto(o.areteOficial, r + ".areteOficial", CORTO),
+    arete: texto(o.arete, r + ".arete", LIMITES.animal.arete),
+    nombre: texto(o.nombre, r + ".nombre", LIMITES.animal.nombre),
+    areteOficial: texto(o.areteOficial, r + ".areteOficial", LIMITES.animal.areteOficial),
     sexo: opcion(o.sexo, r + ".sexo", ["H", "M"] as const),
-    raza: texto(o.raza, r + ".raza", CORTO),
+    raza: texto(o.raza, r + ".raza", LIMITES.animal.raza),
     nacimiento: fecha(o.nacimiento, r + ".nacimiento", true),
-    madre: texto(o.madre, r + ".madre", CORTO),
-    padre: texto(o.padre, r + ".padre", CORTO),
-    potrero: texto(o.potrero, r + ".potrero", CORTO),
+    madre: texto(o.madre, r + ".madre", LIMITES.animal.madre),
+    padre: texto(o.padre, r + ".padre", LIMITES.animal.padre),
+    potrero: texto(o.potrero, r + ".potrero", LIMITES.animal.potrero),
     estado: opcion(o.estado, r + ".estado", ["finca", "vendido", "muerto"] as const),
     estadoFecha: fecha(o.estadoFecha, r + ".estadoFecha", true),
-    estadoNota: texto(o.estadoNota, r + ".estadoNota", MEDIO),
-    notas: texto(o.notas, r + ".notas", LARGO),
+    estadoNota: texto(o.estadoNota, r + ".estadoNota", LIMITES.animal.estadoNota),
+    notas: texto(o.notas, r + ".notas", LIMITES.animal.notas),
   };
 }
 function evento(v: unknown, r: string): Evento {
@@ -73,9 +88,9 @@ function evento(v: unknown, r: string): Evento {
     animalId: id(o.animalId, r + ".animalId"),
     tipo: opcion(o.tipo, r + ".tipo", TIPOS),
     fecha: fecha(o.fecha, r + ".fecha"),
-    detalle: texto(o.detalle, r + ".detalle", LARGO),
-    peso: texto(o.peso, r + ".peso", 20),
-    potrero: texto(o.potrero, r + ".potrero", CORTO),
+    detalle: texto(o.detalle, r + ".detalle", LIMITES.evento.detalle),
+    peso: texto(o.peso, r + ".peso", LIMITES.evento.peso),
+    potrero: texto(o.potrero, r + ".potrero", LIMITES.evento.potrero),
     creado: numero(o.creado, r + ".creado"),
   };
 }
@@ -85,7 +100,7 @@ function recordatorio(v: unknown, r: string): Recordatorio {
     id: id(o.id, r + ".id"),
     animalId: id(o.animalId, r + ".animalId"),
     fecha: fecha(o.fecha, r + ".fecha"),
-    texto: texto(o.texto, r + ".texto", MEDIO),
+    texto: texto(o.texto, r + ".texto", LIMITES.recordatorio.texto),
     hecho: typeof o.hecho === "boolean" ? o.hecho : fallo(r + ".hecho", "no es verdadero/falso"),
     // hechoFecha falta en los recordatorios creados desde un registro: se conserva así.
     ...("hechoFecha" in o ? { hechoFecha: o.hechoFecha === null ? null : fecha(o.hechoFecha, r + ".hechoFecha") } : {}),
@@ -99,7 +114,7 @@ function fotoMeta(v: unknown, r: string): FotoMeta {
     animalId: id(o.animalId, r + ".animalId"),
     fecha: fecha(o.fecha, r + ".fecha"),
     // Igual que antes: nota y creado podían faltar.
-    nota: o.nota === undefined ? "" : texto(o.nota, r + ".nota", MEDIO),
+    nota: o.nota === undefined ? "" : texto(o.nota, r + ".nota", LIMITES.foto.nota),
     creado: o.creado === undefined ? Date.now() : numero(o.creado, r + ".creado"),
   };
 }

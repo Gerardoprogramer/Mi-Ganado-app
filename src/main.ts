@@ -32,6 +32,8 @@ initTeclado();
     try{await vaciarEtapa()}catch(e){console.warn("No se pudo vaciar la etapa:",e)}
   }catch(e){console.warn("No se pudo abrir la base:",e);db?.close();setDB(null);setFalloBase(e instanceof NoSeAbrio?e.motivo:"error")}
   startRouter();
-  try{if(db&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  // Pedir que el navegador no borre los datos solo. Es un extra: si falla, Respaldo ofrece pedirlo con un botón.
+  try{if(db&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(e=>console.warn("No se pudo pedir la protección:",e))}
+  catch(e){console.warn("No se pudo pedir la protección:",e)}
   registerSW();
 })();

@@ -8,12 +8,13 @@
 import type { FilaEtapa, RespaldoV1 } from "../model/types";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
-import { daysDiff, fmt, today } from "../lib/dates";
+import { diasDesde, fmt, today } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
+import { plural } from "../lib/text";
 import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
-import { S, loadAll, requestRender } from "../state";
-import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
+import { S, recargarDatos, requestRender } from "../state";
+import { sheet, closeSheet, confirmBox, fondo, alCerrarHoja } from "../ui/sheet";
 import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
 import { avisoGrande } from "./duracion";
@@ -112,19 +113,19 @@ export function contarReemplazos(data:Actual,actual:Actual){
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
-  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(Number(data.animals.length))+" animales y "+esc(Number(data.photos.length))+" fotos."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
+  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(plural(Number(data.animals.length),"animal","animales")+" y "+plural(Number(data.photos.length),"foto","fotos"))+"."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
 
 type Actuales={animals:unknown[];photos:unknown[];lastBackup:string|null};
 /** ¿Conviene ofrecer un respaldo antes de reemplazar? Si hay datos y el último respaldo no es de hoy. */
 export function convieneRespaldoAntes(s:Actuales,hoy=today()){
   if(!s.animals.length&&!s.photos.length)return false;
-  return !s.lastBackup||daysDiff(hoy,s.lastBackup.slice(0,10))>=1;
+  return !s.lastBackup||diasDesde(s.lastBackup,hoy)>=1;
 }
 /** Texto de la pregunta "¿Guardar primero un respaldo?". */
 export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
-  const d=s.lastBackup?daysDiff(hoy,s.lastBackup.slice(0,10)):null;
-  return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(s.animals.length)+" animales y "+esc(s.photos.length)+" fotos. "+
+  const d=s.lastBackup?diasDesde(s.lastBackup,hoy):null;
+  return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(plural(s.animals.length,"animal","animales")+" y "+plural(s.photos.length,"foto","fotos"))+". "+
     (d===null?"Todavía no has hecho ningún respaldo.":"Tu último respaldo es de "+(d===1?"ayer":"hace "+esc(d)+" días")+".")+
     '</p><div class="btns col"><button class="btn primary" data-x="guardar">Guardar respaldo primero</button><button class="btn danger" data-x="seguir">Reemplazar sin guardar</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
@@ -132,6 +133,8 @@ export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
 function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
   const s=sheet(preguntaRespaldoHTML(S),true),o=fondo(s);let listo=false,ocupado=false,archivo:File|null=null;
   const fin=(seguir:boolean)=>{if(listo)return;listo=true;closeSheet(o);res(seguir)};
+  // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
+  alCerrarHoja(o,()=>fin(false));
   o.addEventListener("click",e=>{if(e.target===o&&!ocupado)fin(false)});
   s.addEventListener("click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
     switch(b.dataset.x){
@@ -167,8 +170,10 @@ export async function restaurar(file:File){
   try{r=await leerArchivoRespaldo(file)}catch(e){console.warn("Respaldo rechazado:",e);avisoError(mensajeArchivo(e,file.size));return}
   ocultarToast();
   const modo=await new Promise<string>(res=>{
-    const s=sheet(hojaRestaurarHTML(r));
-    const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});
+    const s=sheet(hojaRestaurarHTML(r)),o=fondo(s);let elegido="no";
+    // Toque fuera, Escape o cerrarHojas() también cierran la hoja: cuentan como Cancelar.
+    alCerrarHoja(o,()=>res(elegido));
+    s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){elegido=b.dataset.x!;closeSheet(o)}});});
   if(modo==="no")return;
   if(modo==="mez"){const n=contarReemplazos(r,S);
     if(n&&!await confirmBox((n===1?"Se va a reemplazar 1 registro":"Se van a reemplazar "+n+" registros")+" de este celular con los del archivo. ¿Combinar de todos modos?","Combinar"))return}
@@ -180,10 +185,11 @@ export async function restaurar(file:File){
   const p=hojaProgreso("Restaurando respaldo","Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.");
   try{
     await aplicarRespaldo(r,modo,procesarFoto,(h,t)=>{if(h<t)p.avance("Revisando fotos",h,t);else p.paso("Guardando todo (último paso)…")});
-    olvidarMiniaturas();await loadAll();p.cerrar();toast("Respaldo restaurado");requestRender(true);
   }catch(e){p.cerrar();
     if(e instanceof RespaldoInvalido){console.warn("Respaldo dañado:",e);avisoError("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.")}
-    else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
+    else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.");
+    return}
+  olvidarMiniaturas();p.cerrar();if(await recargarDatos())toast("Respaldo restaurado");requestRender(true);
 }
 export function initRestoreInput(){
   $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)conTrabajo(()=>restaurar(f))});

@@ -54,9 +54,12 @@ test("sin hoja de compartir, se descarga el archivo, se anota la fecha y lo dice
   expect(toast.textContent).toBe("Respaldo descargado");
   expect(lastbk!.textContent).toBe("Último respaldo: hoy.");
   expect((await filas("meta")).map(m => m.k)).toEqual(["lastBackup"]);
-  // La URL temporal se suelta después, cuando la descarga ya empezó.
+  // La URL temporal se suelta un minuto después: con un respaldo grande, la descarga puede tardar
+  // en empezar (en iOS se abre antes una vista previa) y soltarla antes la cortaría.
   expect(revocar).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(4000);
+  vi.advanceTimersByTime(59_999);
+  expect(revocar).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
   expect(revocar).toHaveBeenCalledWith("blob:respaldo");
 });
 

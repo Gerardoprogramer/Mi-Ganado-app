@@ -1,10 +1,12 @@
 import { today, addDays } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
-import { norm, uid } from "../lib/text";
-import { TIPOS } from "../model/constants";
+import { cortar, norm, uid } from "../lib/text";
+import { TIPOS, MAX_PESO, MAX_REPETIR_DIAS } from "../model/constants";
+import { LIMITES } from "../backup/validar";
+import { RANGO_FECHA } from "../views/form";
 import { borrarRegistro, guardarRegistro } from "../db/repo";
-import { S, loadAll, requestRender } from "../state";
-import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
+import { S, recargarDatos, requestRender } from "../state";
+import { sheet, closeSheet, confirmBox, fondo, alEnviar } from "../ui/sheet";
 import { toast, avisarFallo } from "../ui/toast";
 import type { Evento } from "../model/types";
 
@@ -29,12 +31,12 @@ export const REPETIR:[string,number][]=[["1 mes",30],["3 meses",90],["6 meses",1
 export function eventSheetHTML(e:DatosRegistro,pots:string[],editando:boolean){
   return'<h3>'+(editando?"Editar registro":"Nuevo registro")+'</h3><form autocomplete="off">'+
   '<div class="fld"><label for="e-tipo">Tipo</label><select id="e-tipo" name="tipo">'+TIPOS.map(t=>'<option '+(e.tipo===t?"selected":"")+">"+esc(t)+"</option>").join("")+"</select></div>"+
-  '<div class="fld"><label for="e-fecha">Fecha</label><input id="e-fecha" type="date" name="fecha" value="'+esc(e.fecha)+'" required></div>'+
-  '<div class="fld" id="e-pesow" hidden><label for="e-peso">Peso (kg)</label><input id="e-peso" name="peso" type="number" inputmode="decimal" step="0.1" value="'+esc(e.peso)+'"></div>'+
-  '<div class="fld" id="e-potw" hidden><label for="e-pot">Nuevo potrero</label><input id="e-pot" name="potrero" list="e-pots" value="'+esc(e.potrero)+'"><datalist id="e-pots">'+pots.map(p=>'<option value="'+esc(p)+'">').join("")+"</datalist></div>"+
-  '<div class="fld"><label for="e-det">Detalle</label><textarea id="e-det" name="detalle" placeholder="Producto, dosis, observaciones…">'+esc(e.detalle)+"</textarea>"+
+  '<div class="fld"><label for="e-fecha">Fecha</label><input id="e-fecha" type="date" name="fecha"'+RANGO_FECHA+' value="'+esc(e.fecha)+'" required></div>'+
+  '<div class="fld" id="e-pesow" hidden><label for="e-peso">Peso (kg)</label><input id="e-peso" name="peso" type="number" inputmode="decimal" step="0.1" min="0" max="'+MAX_PESO+'" value="'+esc(e.peso)+'"></div>'+
+  '<div class="fld" id="e-potw" hidden><label for="e-pot">Nuevo potrero</label><input id="e-pot" name="potrero" maxlength="'+LIMITES.evento.potrero+'" list="e-pots" value="'+esc(e.potrero)+'"><datalist id="e-pots">'+pots.map(p=>'<option value="'+esc(p)+'">').join("")+"</datalist></div>"+
+  '<div class="fld"><label for="e-det">Detalle</label><textarea id="e-det" name="detalle" maxlength="'+LIMITES.evento.detalle+'" placeholder="Producto, dosis, observaciones…">'+esc(e.detalle)+"</textarea>"+
   (editando?"":'<div class="quick" id="e-sug" role="group" aria-label="Usados antes"></div>')+"</div>"+
-  (editando?"":'<div class="fld"><label for="e-rep">Recordarme repetir en (días)</label><input id="e-rep" name="rep" type="number" inputmode="numeric" min="1" placeholder="Opcional. Ej. 30"><div class="quick" role="group" aria-label="Repetir en">'+REPETIR.map(([t,n])=>'<button type="button" data-x="rep" data-v="'+n+'">'+t+"</button>").join("")+'</div><small>Crea un recordatorio automático en Pendientes.</small></div>')+
+  (editando?"":'<div class="fld"><label for="e-rep">Recordarme repetir en (días)</label><input id="e-rep" name="rep" type="number" inputmode="numeric" min="1" max="'+MAX_REPETIR_DIAS+'" placeholder="Opcional. Ej. 30"><div class="quick" role="group" aria-label="Repetir en">'+REPETIR.map(([t,n])=>'<button type="button" data-x="rep" data-v="'+n+'">'+t+"</button>").join("")+'</div><small>Crea un recordatorio automático en Pendientes.</small></div>')+
   '<div class="btns"><button type="button" class="btn" data-x="cancel">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>'+
   (editando?'<div class="zona-borrar"><button type="button" class="btn danger block" data-x="del">Borrar este registro</button></div>':"")+"</form>";
 }
@@ -53,12 +55,12 @@ export function eventSheet(animalId:string|null,ev?:Evento){
     if(b.dataset.x==="rep")$<HTMLInputElement>("#e-rep",s).value=b.dataset.v!;
     if(b.dataset.x==="del"&&await confirmBox("¿Borrar este registro?","Borrar",true)){
       try{await borrarRegistro(ev!)}catch(e){avisarFallo(e,"No se pudo borrar. No se cambió nada.");return}
-      await loadAll();closeSheet(o);requestRender(true)}});
-  f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
+      closeSheet(o);await recargarDatos();requestRender(true)}});
+  alEnviar(f,async()=>{const d=leerForm(f);
     const rec:Evento={id:ev?ev.id:uid(),animalId:animalId!,tipo:d.tipo,fecha:d.fecha,detalle:d.detalle.trim(),peso:d.tipo==="Peso"?d.peso:"",potrero:d.tipo==="Cambio de potrero"?d.potrero.trim():"",creado:ev?ev.creado:Date.now()};
     const n=parseInt(d.rep,10);
-    const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+rec.detalle.slice(0,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
+    const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+cortar(rec.detalle,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
     try{await guardarRegistro(rec,rem,ev?.tipo)}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
-    await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
+    closeSheet(o);if(await recargarDatos())toast("Guardado");requestRender(true)});
 }

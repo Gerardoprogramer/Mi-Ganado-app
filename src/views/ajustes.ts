@@ -1,26 +1,29 @@
-import { today, daysDiff } from "../lib/dates";
+import { diasDesde } from "../lib/dates";
 import { $ } from "../lib/dom";
-import { S } from "../state";
+import { S, ui } from "../state";
 import { entornoActual, instaladaIOS, type Entorno } from "../lib/plataforma";
 import { avisoPestanaHTML } from "./list";
 import { getOne } from "../db/idb";
 import { contarHuerfanos, totalHuerfanos, type Huerfanos } from "../db/huerfanos";
 import { listaSinInternet } from "../pwa";
+import { plural } from "../lib/text";
 
 /** En la app instalada en iOS, borrar el ícono borra los datos: se avisa en Respaldo. */
 export const avisoIconoHTML=(e:Entorno)=>instaladaIOS(e)?'<p class="aviso-fijo">Si borras el ícono de Mi Ganado, se borran tus datos. Haz un respaldo antes.</p>':"";
 export function viewAjustes(){
   const e=entornoActual(),standalone=e.standalone;
-  const d=S.lastBackup?daysDiff(today(),S.lastBackup.slice(0,10)):null;
+  const d=S.lastBackup?diasDesde(S.lastBackup):null;
   return'<header class="top"><div class="grow"><h1>Respaldo</h1><div class="sub">Tu información vive en este celular</div></div></header>'+
   avisoPestanaHTML(e,S.animals.length>0,false)+
   '<section class="card panel"><h2>Guardar respaldo</h2>'+avisoIconoHTML(e)+'<p id="lastbk">'+(d===null?"Todavía no has hecho ningún respaldo.":"Último respaldo: "+(d===0?"hoy":d===1?"ayer":"hace "+d+" días")+".")+" Crea un archivo con todos tus animales y fotos para guardarlo en Archivos, iCloud o Drive.</p>"+
-  '<button class="btn primary block" data-act="bk-prepare">Preparar respaldo</button><div id="bkout"></div></section>'+
+  '<button class="btn primary block" data-act="bk-prepare">Preparar respaldo</button><div id="bkout">'+(ui.bk?respaldoListoHTML(ui.bk):"")+'</div></section>'+
   '<section class="card panel"><h2>Restaurar</h2><p>Carga un archivo de respaldo para recuperar tu información, por ejemplo si cambias de celular.</p><button class="btn block" data-act="restore">Elegir archivo de respaldo</button></section>'+
   (standalone?"":instalarHTML())+
   '<section class="card panel"><h2>Almacenamiento</h2><p id="stor">Calculando…</p><div id="sin-internet"></div><div id="persist"></div><div id="sueltos"></div></section>'+
   '<section class="card panel"><h2>Borrar todo</h2><p>Elimina todos los animales, fotos y registros de este celular. Haz un respaldo antes.</p><button class="btn danger block" data-act="wipe">Borrar todos los datos</button></section>';
 }
+/** Respaldo ya preparado: tamaño y botones para guardarlo. Sigue aquí si se salió de Respaldo mientras se preparaba. */
+export const respaldoListoHTML=(f:File)=>'<p class="ok bk-listo">✓ Respaldo listo ('+(f.size/1048576).toFixed(1)+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>';
 /** Pasos para instalar. En iPhone la app instalada guarda aparte, también los archivos para abrir sin señal. */
 export const instalarHTML=()=>'<section class="card panel"><h2>Instalar como app</h2><ol><li>Abre esta página en <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).</li><li>iPhone: botón Compartir → <b>Agregar a pantalla de inicio</b>. Android: menú ⋮ → <b>Instalar app</b>.</li><li>Abre la app instalada <b>una vez con internet</b>: así queda lista para usarla sin señal en la finca.</li><li>Usa siempre el ícono instalado: los datos de Safari y los de la app instalada son aparte, así que instala primero y registra después.</li></ol></section>';
 /** Si la app ya abre sin internet (null: este navegador no lo permite y no se dice nada). */
@@ -30,7 +33,6 @@ export function sinInternetHTML(lista:boolean|null){
 }
 async function revisarSinInternet(){const el=$("#sin-internet");if(el)el.innerHTML=sinInternetHTML(await listaSinInternet())}
 let escuchaSW=false;
-const plural=(n:number,uno:string,varios:string)=>n+" "+(n===1?uno:varios);
 /** Texto de los datos sueltos (huérfanos): solo se avisa; limpiarlos es decisión del usuario. */
 export function sueltosHTML(h:Huerfanos,soloMiniatura:number){
   const n=totalHuerfanos(h),fotos=h.photos.length+h.full.length,partes=[];
@@ -47,17 +49,18 @@ async function revisarSueltos(){
     const el=$("#sueltos");if(el)el.innerHTML=sueltosHTML(h,solo);
   }catch(x){console.warn("No se pudieron revisar los datos sueltos:",x)}
 }
+const cuantos=()=>plural(S.animals.length,"animal","animales")+", "+plural(S.photos.length,"foto","fotos");
 export async function ajustesExtra(){
   revisarSueltos();revisarSinInternet();
   // La primera vez, el service worker toma la página al terminar de guardar la app: actualizar el texto.
   if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{revisarSinInternet()})}
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
-    $("#stor").textContent=S.animals.length+" animales, "+S.photos.length+" fotos. Espacio usado: "+mb(e.usage||0)+".";
-  }catch(x){const s=$("#stor");if(s)s.textContent=S.animals.length+" animales, "+S.photos.length+" fotos."}
+    $("#stor").textContent=cuantos()+". Espacio usado: "+mb(e.usage||0)+".";
+  }catch(x){const s=$("#stor");if(s)s.textContent=cuantos()+"."}
   try{
     const p=await navigator.storage.persisted();const el=$("#persist");if(!el)return;
     el.innerHTML=p?'<span class="ok">✓ El celular protege estos datos de borrado automático.</span>':'<p class="persist-txt">El navegador podría borrar los datos si se queda sin espacio. Instalar la app y hacer respaldos lo evita.</p><button class="btn block" data-act="persist">Pedir protección de datos</button>';
-  }catch(x){}
+  }catch{/* sin navigator.storage: no se muestra nada sobre la protección */}
 }
 

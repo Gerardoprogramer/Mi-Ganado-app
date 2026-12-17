@@ -1,12 +1,12 @@
 import { soltarBorrador } from "./photos/urls";
 import { $, closestFrom, leerForm } from "./lib/dom";
 import type { Animal, Estado, Sexo } from "./model/types";
-import { uid } from "./lib/text";
+import { claveArete, uid } from "./lib/text";
 import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
 import { borrarAnimal, borrarTodo, guardarAnimal } from "./db/repo";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
-import { S, ui, loadAll, requestRender } from "./state";
+import { S, ui, recargarDatos, requestRender } from "./state";
 import { byId } from "./model/queries";
 import { go, currentId } from "./nav";
 import { buildBackup, markBackup, descargar, entregarRespaldo, bytesUsados } from "./backup/export";
@@ -18,12 +18,14 @@ import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
-import { ajustesExtra } from "./views/ajustes";
+import { ajustesExtra, respaldoListoHTML } from "./views/ajustes";
 import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
 /** Hay un guardado del formulario de animal en curso. */
 let guardando=false;
+/** Se está preparando un respaldo: un segundo toque antes de que salga la hoja de progreso no arma otro. */
+let preparando=false;
 /** Listeners delegados de toda la app: click (data-act), input, change y submit del formulario de animal. */
 export function initActions(){
   document.addEventListener("click",async e=>{
@@ -49,28 +51,30 @@ export function initActions(){
         toast(r.hecho?"Hecho":"Pendiente otra vez");requestRender(true);break}
       case"del-animal":if(await confirmBox("¿Eliminar este animal con todas sus fotos y registros?","Eliminar",true)){
         try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
-        await loadAll();toast("Animal eliminado");go("")}break;
-      case"bk-prepare":{const out=$("#bkout"),fin=empezarTrabajo();try{
+        if(await recargarDatos())toast("Animal eliminado");go("")}break;
+      case"bk-prepare":{if(preparando)break;preparando=true;const out=$("#bkout"),fin=empezarTrabajo();try{
         const aviso=avisoGrande("crear",await bytesUsados(),S.photos.length);
         if(aviso&&!await confirmBox(aviso+" ¿Preparar el respaldo?","Preparar"))break;
         out.innerHTML="";ui.bk=null;
         const p=hojaProgreso("Preparando respaldo");
-        try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const mb=(ui.bk.size/1048576).toFixed(1);
-          out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
-        catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
-        finally{p.cerrar()}}finally{fin()}break}
+        // Se vuelve a buscar #bkout: si se salió de Respaldo mientras tanto, el de antes ya no está en pantalla.
+        try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const ahora=$("#bkout");if(ahora)ahora.innerHTML=respaldoListoHTML(ui.bk)}
+        catch(x){console.warn("No se pudo preparar el respaldo:",x);const ahora=$("#bkout");if(ahora)ahora.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
+        finally{p.cerrar()}}finally{fin();preparando=false}break}
       case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;
-      case"persist":try{const ok=await navigator.storage.persist();toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra()}catch(x){}break;
+      case"persist":{let ok:boolean;
+        try{ok=await navigator.storage.persist()}catch(x){console.warn("No se pudo pedir la protección:",x);toast("No se pudo pedir la protección. Vuelve a intentar.");break}
+        toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra();break}
       case"recargar":location.reload();break;
       case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
         if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;
         try{await limpiarHuerfanos()}catch(x){avisarFallo(x,"No se pudieron limpiar. No se cambió nada.");break}
-        await loadAll();toast("Datos sueltos borrados");requestRender(true);break}
+        if(await recargarDatos())toast("Datos sueltos borrados");requestRender(true);break}
       case"wipe":if(await confirmBox("¿Borrar TODOS los datos de este celular?","Borrar todo",true)&&await confirmBox("Esta acción no se puede deshacer. ¿Seguro?","Sí, borrar todo",true)){
         try{await borrarTodo()}catch(x){avisarFallo(x,"No se pudieron borrar los datos. No se cambió nada: vuelve a intentar.");break}
-        S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
+        S.lastBackup=null;if(await recargarDatos())toast("Datos borrados");go("")}break;
     }
   });
   document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}limpiarFaltaIdentificacion(el)});
@@ -86,16 +90,17 @@ export function initActions(){
     const d=leerForm(form),id=currentId(),old=id?byId(id):null;
     const arete=d.arete.trim(),nombre=d.nombre.trim();
     if(!arete&&!nombre&&!d.areteOficial.trim()){marcarFaltaIdentificacion(form);return}
-    if(arete&&S.animals.some(a=>a.arete===arete&&a.id!==id&&a.estado==="finca")&&!await confirmBox("Ya tienes otro animal en finca con el arete "+arete+". ¿Guardar de todos modos?","Guardar"))return;
+    if(arete&&S.animals.some(a=>claveArete(a.arete)===claveArete(arete)&&a.id!==id&&a.estado==="finca")&&!await confirmBox("Ya tienes otro animal en finca con el arete "+arete+". ¿Guardar de todos modos?","Guardar"))return;
     let nac=d.nacimiento;if(!nac&&d.meses!==""&&+d.meses>=0)nac=addMonths(today(),-Math.round(+d.meses));
     // Copia nueva: el animal en memoria (S) no cambia hasta que la base confirma.
     const a:Animal=Object.assign({},old||{id:uid(),creado:Date.now(),portadaId:null},{arete,nombre,areteOficial:d.areteOficial.trim(),sexo:d.sexo as Sexo,raza:d.raza.trim(),nacimiento:nac||"",madre:d.madre.trim(),padre:d.padre.trim(),potrero:d.potrero.trim(),estado:d.estado as Estado,estadoFecha:d.estado==="finca"?"":d.estadoFecha,estadoNota:d.estado==="finca"?"":d.estadoNota.trim(),notas:d.notas.trim()});
     // Un solo guardado a la vez: un doble toque no crea dos animales.
     const btn=form.querySelector<HTMLButtonElement>('button[type="submit"]');if(guardando)return;guardando=true;if(btn)btn.disabled=true;
     try{
-      const g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[]);
-      ui.draft=null;soltarBorrador();await loadAll();toast("Guardado");go("animal-"+g.id);
-    }catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.")}
-    finally{guardando=false;if(btn)btn.disabled=false}
+      let g:Animal;
+      try{g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[])}
+      catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
+      ui.draft=null;soltarBorrador();if(await recargarDatos())toast("Guardado");go("animal-"+g.id);
+    }finally{guardando=false;if(btn)btn.disabled=false}
   });
 }

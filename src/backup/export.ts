@@ -36,7 +36,9 @@ export async function bytesUsados(){
 export async function markBackup(){S.lastBackup=new Date().toISOString();
   // El archivo ya salió: si no se puede anotar la fecha (sin espacio), no es para fallar el respaldo.
   try{await put("meta",{k:"lastBackup",v:S.lastBackup})}catch(e){console.warn("No se pudo anotar la fecha del respaldo:",e)}const l=$("#lastbk");if(l)l.textContent="Último respaldo: hoy."}
-export function descargar(f:File){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+/** Cuánto esperar antes de soltar la URL del archivo: con un respaldo grande la descarga tarda en empezar (en iOS sale antes una vista previa). */
+export const SOLTAR_DESCARGA_MS=60_000;
+export function descargar(f:File){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),SOLTAR_DESCARGA_MS)}
 /**
  * Entrega el archivo: la hoja de compartir del celular (en iPhone, «Guardar en Archivos») o, si no
  * se puede, una descarga. Anota la fecha del respaldo. Devuelve false si el usuario canceló.
@@ -44,8 +46,14 @@ export function descargar(f:File){const u=URL.createObjectURL(f),a=document.crea
  * por eso dice «Respaldo compartido» y no «guardado».
  */
 export const RESPALDO_COMPARTIDO="Respaldo compartido. Revisa que quedó guardado en Archivos, iCloud o Drive.";
+let entregando=false;
 export async function entregarRespaldo(f:File){
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast(RESPALDO_COMPARTIDO,4000);return true}}
-  catch(x){if(x&&(x as Error).name==="AbortError")return false}
-  descargar(f);await markBackup();toast("Respaldo descargado");return true;
+  // Un doble toque: el segundo share() falla mientras la hoja de compartir está abierta y caería en la descarga.
+  if(entregando)return false;
+  entregando=true;
+  try{
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast(RESPALDO_COMPARTIDO,4000);return true}}
+    catch(x){if(x&&(x as Error).name==="AbortError")return false}
+    descargar(f);await markBackup();toast("Respaldo descargado");return true;
+  }finally{entregando=false}
 }

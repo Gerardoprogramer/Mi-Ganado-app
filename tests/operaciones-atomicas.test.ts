@@ -26,7 +26,7 @@ beforeEach(baseNueva);
 
 test("agregar fotos guarda miniatura y completa de cada una y pone portada si no había", async () => {
   await put("animals", animal()); await loadAll();
-  const ids = await agregarFotos(S.animals[0], [foto("1"), foto("2")]);
+  const ids = await agregarFotos(S.animals[0].id, [foto("1"), foto("2")]);
   expect((await filas("photos")).map(p => p.id).sort()).toEqual([...ids].sort());
   expect((await filas("full")).map(p => p.id).sort()).toEqual([...ids].sort());
   expect((await getOne("animals", "a1"))!.portadaId).toBe(ids[0]);
@@ -34,7 +34,7 @@ test("agregar fotos guarda miniatura y completa de cada una y pone portada si no
 
 test("exploit: si una foto falla, no queda ninguna a medias (ni miniatura sin completa ni portada rota)", async () => {
   await put("animals", animal()); await loadAll();
-  await expect(agregarFotos(S.animals[0], [foto("1"), { ...foto("2"), full: malo as unknown as Blob }])).rejects.toThrow();
+  await expect(agregarFotos(S.animals[0].id, [foto("1"), { ...foto("2"), full: malo as unknown as Blob }])).rejects.toThrow();
   expect((await filas("photos")).length).toBe(0);
   expect((await filas("full")).length).toBe(0);
   expect((await getOne("animals", "a1"))!.portadaId).toBeNull();
@@ -42,7 +42,7 @@ test("exploit: si una foto falla, no queda ninguna a medias (ni miniatura sin co
 
 test("borrar la foto de portada borra miniatura y completa y quita la portada", async () => {
   await put("animals", animal()); await loadAll();
-  const [id] = await agregarFotos(S.animals[0], [foto("1")]); await loadAll();
+  const [id] = await agregarFotos(S.animals[0].id, [foto("1")]); await loadAll();
   await borrarFoto(S.animals[0], id);
   expect((await filas("photos")).length).toBe(0);
   expect((await filas("full")).length).toBe(0);
@@ -51,7 +51,7 @@ test("borrar la foto de portada borra miniatura y completa y quita la portada", 
 
 test("exploit: si no se puede quitar la portada, la foto no se borra a medias", async () => {
   await put("animals", animal()); await loadAll();
-  const [id] = await agregarFotos(S.animals[0], [foto("1")]); await loadAll();
+  const [id] = await agregarFotos(S.animals[0].id, [foto("1")]); await loadAll();
   romperAnimalEnMemoria();
   await expect(borrarFoto(S.animals[0], id)).rejects.toThrow();
   expect((await filas("photos")).length).toBe(1);

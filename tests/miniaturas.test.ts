@@ -25,7 +25,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 test("la lista pide las miniaturas de a poco (lazy) y sin trabar la pantalla (async)", async () => {
   await put("animals", animal("a1")); await loadAll();
-  await agregarFotos(S.animals[0], [foto()]); await loadAll();
+  await agregarFotos(S.animals[0].id, [foto()]); await loadAll();
   const html = animalCard(S.animals[0]);
   expect(html).toMatch(/<img class="thumb"[^>]* loading="lazy"/);
   expect(html).toMatch(/<img class="thumb"[^>]* decoding="async"/);
@@ -33,14 +33,14 @@ test("la lista pide las miniaturas de a poco (lazy) y sin trabar la pantalla (as
 
 test("una sola URL por miniatura, aunque se dibuje muchas veces", async () => {
   await put("animals", animal("a1")); await loadAll();
-  await agregarFotos(S.animals[0], [foto()]); await loadAll();
+  await agregarFotos(S.animals[0].id, [foto()]); await loadAll();
   for (let i = 0; i < 5; i++) thumbURL(S.photos[0]);
   expect(vivas.size).toBe(1);
 });
 
 test("exploit: borrar una foto libera su miniatura", async () => {
   await put("animals", animal("a1")); await loadAll();
-  const [id] = await agregarFotos(S.animals[0], [foto(), foto()]); await loadAll();
+  const [id] = await agregarFotos(S.animals[0].id, [foto(), foto()]); await loadAll();
   S.photos.forEach(thumbURL);
   expect(vivas.size).toBe(2);
   await borrarFoto(S.animals[0], id); await loadAll();
@@ -50,8 +50,8 @@ test("exploit: borrar una foto libera su miniatura", async () => {
 
 test("exploit: eliminar un animal libera las miniaturas de todas sus fotos", async () => {
   await put("animals", animal("a1")); await put("animals", animal("a2")); await loadAll();
-  await agregarFotos(S.animals.find(a => a.id === "a1")!, [foto(), foto(), foto()]);
-  await agregarFotos(S.animals.find(a => a.id === "a2")!, [foto()]);
+  await agregarFotos("a1", [foto(), foto(), foto()]);
+  await agregarFotos("a2", [foto()]);
   await loadAll(); S.photos.forEach(thumbURL);
   expect(vivas.size).toBe(4);
   await borrarAnimal("a1"); await loadAll();
@@ -68,7 +68,7 @@ test("exploit: el borrador de un animal nuevo no crea una URL en cada render y l
 
 test("después de restaurar se sueltan todas (la misma foto puede traer otra miniatura)", async () => {
   await put("animals", animal("a1")); await loadAll();
-  await agregarFotos(S.animals[0], [foto()]); await loadAll();
+  await agregarFotos(S.animals[0].id, [foto()]); await loadAll();
   const antes = thumbURL(S.photos[0]);
   olvidarMiniaturas();
   expect(vivas.has(antes)).toBe(false);

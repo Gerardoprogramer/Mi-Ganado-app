@@ -110,14 +110,15 @@ test("animal nuevo: las fotos van al borrador y se ven en el formulario, sin gua
   expect(await filas("photos")).toEqual(antes);
 });
 
-test("sin destino, sin archivos o con un animal que ya no existe, no hace nada", async () => {
+test("sin destino o sin archivos no hace nada; con un animal que ya no existe, no guarda y avisa", async () => {
   const antes = await filas("photos");
   ui.target = null;
   await elegir("inCam", [archivo("x")]);
   ui.target = { type: "animal", id: "a1" };
   await elegir("inGal", []);
+  expect(hoja()).toBeNull();
   ui.target = { type: "animal", id: "no-existe" };
   await elegir("inCam", [archivo("x")]);
   expect(await filas("photos")).toEqual(antes);
-  expect(hoja()).toBeNull();
+  expect(hoja()?.textContent).toContain("Este animal ya no está.");
 });
