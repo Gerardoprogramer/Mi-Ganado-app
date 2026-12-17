@@ -62,7 +62,9 @@ export function initActions(){
       case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;
-      case"persist":try{const ok=await navigator.storage.persist();toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra()}catch(x){}break;
+      case"persist":{let ok:boolean;
+        try{ok=await navigator.storage.persist()}catch(x){console.warn("No se pudo pedir la protección:",x);toast("No se pudo pedir la protección. Vuelve a intentar.");break}
+        toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra();break}
       case"recargar":location.reload();break;
       case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
         if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;

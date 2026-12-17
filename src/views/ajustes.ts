@@ -58,6 +58,6 @@ export async function ajustesExtra(){
   try{
     const p=await navigator.storage.persisted();const el=$("#persist");if(!el)return;
     el.innerHTML=p?'<span class="ok">✓ El celular protege estos datos de borrado automático.</span>':'<p class="persist-txt">El navegador podría borrar los datos si se queda sin espacio. Instalar la app y hacer respaldos lo evita.</p><button class="btn block" data-act="persist">Pedir protección de datos</button>';
-  }catch(x){}
+  }catch{/* sin navigator.storage: no se muestra nada sobre la protección */}
 }
 

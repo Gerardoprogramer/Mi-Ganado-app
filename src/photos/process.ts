@@ -7,7 +7,7 @@ export class FotoIlegible extends Error{constructor(){super("foto ilegible");thi
 interface Abierta{img:ImageBitmap|HTMLImageElement;soltar:()=>void}
 
 async function abrir(file:Blob):Promise<Abierta>{
-  try{const b=await createImageBitmap(file,{imageOrientation:"from-image"});return{img:b,soltar:()=>b.close()}}catch(e){}
+  try{const b=await createImageBitmap(file,{imageOrientation:"from-image"});return{img:b,soltar:()=>b.close()}}catch{/* sin createImageBitmap o no lo abre: se prueba con <img> */}
   const u=URL.createObjectURL(file);
   try{
     const i=await new Promise<HTMLImageElement>((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new FotoIlegible());i.src=u});

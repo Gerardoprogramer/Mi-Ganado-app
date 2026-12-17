@@ -53,7 +53,8 @@ export function crearActualizador(o:{sw:ContenedorSW;reg:RegistroSW;ahora:()=>nu
     hayNueva,
     revisar(forzar=false){
       const t=o.ahora();if(!forzar&&t-ultima<CADA_REVISION)return;ultima=t;
-      try{o.reg.update().catch(()=>{})}catch(e){}
+      // Sin señal la revisión falla: se vuelve a intentar la próxima vez que se abra la app.
+      try{o.reg.update().catch(()=>{})}catch{/* igual que arriba */}
     },
     actualizar(){
       pedida=true;const w=o.reg.waiting;
@@ -71,12 +72,14 @@ export function registerSW():void{
         let refrescar=()=>{};
         const a=crearActualizador({sw,reg,ahora:()=>Date.now(),recargar:()=>location.reload(),alHayNueva:()=>refrescar()});
         refrescar=montarAvisoVersion(a);refrescar();
+        // Sin la marca, la próxima versión entra sola (sw-transicion.js): no se pierde nada.
         if("caches"in window)marcarAvisoVersion(reg.scope).catch(()=>{});
         document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")a.revisar()});
-      }).catch(()=>{});
+      }).catch(e=>console.warn("No se pudo registrar el service worker:",e));
     }
-  }catch(e){}
-  try{if("caches"in window)caches.delete(CACHE_VIEJA).catch(()=>{})}catch(e){}
+  }catch(e){console.warn("No se pudo registrar el service worker:",e)}
+  // Limpieza de la caché vieja: si falla, se intenta otra vez en la próxima apertura.
+  try{if("caches"in window)caches.delete(CACHE_VIEJA).catch(()=>{})}catch{/* igual que arriba */}
 }
 
 /**
