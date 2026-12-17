@@ -22,12 +22,17 @@ export const visorHTML=(urls:string[],alts:string[]=[])=>'<div class="lb-top"><b
 /** Cierra el visor si está abierto (por ejemplo, cuando otra ventana actualiza la base). */
 export let cerrarVisor=()=>{};
 
+/** Se están leyendo las fotos para abrir el visor: un doble toque no abre otro. */
+let abriendo=false;
 export async function openLightbox(aid:string|null,pid:string|undefined){
+  if(abriendo||document.querySelector(".lb"))return;
   const ph=photosOf(aid);if(!ph.length)return;const a=byId(aid)!;
   let idx=Math.max(0,ph.findIndex(p=>p.id===pid));
   let fulls:(FotoCompleta|undefined)[];
+  abriendo=true;
   try{fulls=await Promise.all(ph.map(p=>getOne("full",p.id)))}
   catch(e){avisarFallo(e,"No se pudieron abrir las fotos. Vuelve a intentar.");return}
+  finally{abriendo=false}
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
