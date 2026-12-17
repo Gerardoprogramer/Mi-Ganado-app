@@ -1,4 +1,4 @@
-# Pruebas en cada pull request (y en main): tipos, Vitest con el tope de cobertura, build y e2e.
+# Pruebas en cada pull request (y en main): tipos, lint, Vitest con el tope de cobertura, build y e2e.
 # Los e2e corren solo con Chromium, con pantalla de iPhone y de Android: instalar WebKit y sus
 # dependencias en Linux suma minutos a cada corrida (ver CLAUDE.md, «Cómo correr y probar»).
 name: Pruebas
@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - name: Revisión de tipos
         run: npm run check
+      - name: Lint (oxlint con tipos)
+        run: npm run lint
       - name: Pruebas (Vitest)
         run: npm test
       - name: Cobertura de la lógica de datos (tope 90 %)

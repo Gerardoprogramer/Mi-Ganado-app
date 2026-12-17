@@ -18,7 +18,7 @@
     "typescript/await-thenable": "error",
     "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
 
-    // Apagadas a propósito (ver CLAUDE.md, «Lint»): ruido sin errores reales en este código.
+    // Apagadas a propósito, cada una con su motivo: ruido sin errores reales en este código.
     // Conversiones del DOM (e.target as HTMLInputElement) que no se pueden evitar sin un framework.
     "typescript/no-unsafe-type-assertion": "off",
     // $<HTMLInputElement>("#q") elige el tipo del elemento con el parámetro: es el uso buscado.

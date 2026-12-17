@@ -39,7 +39,7 @@ src/
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
-  ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido»), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
+  ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido», y escuchar() para listeners async: si un error se escapa, sale esa hoja), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
   views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
   sheets/               event (registro), reminder (recordatorio)
   styles/               base.css (variables, modo oscuro con color-scheme, letra en rem), app.css (componentes)
@@ -50,6 +50,7 @@ e2e/                    Playwright: la app compilada en pantalla de iPhone y de 
                         registrar, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
                         dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion y respaldo-manipulado
 .github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
+.oxlintrc.json          oxlint: reglas activas y las apagadas a propósito, cada una con su motivo
 vite.config.ts          Vite (compila para Safari 16 en adelante), vite-plugin-pwa (sw.js) y Vitest (con el tope de cobertura)
 playwright.config.ts    proyectos iphone y android, y el servidor de prueba (build + preview)
 manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
@@ -209,10 +210,13 @@ En los dos formatos:
 
 ## Reglas del proyecto
 
-1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `@vitest/coverage-v8`, `fake-indexeddb`, `axe-core`, `jsdom` y `@playwright/test`. Ninguna entra en `dist/`.
+1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `@vitest/coverage-v8`, `fake-indexeddb`, `axe-core`, `jsdom`, `@playwright/test`, `oxlint` y `oxlint-tsgolint`. Ninguna entra en `dist/`.
    - `axe-core` revisa la accesibilidad (WCAG 2.2 A/AA) de cada pantalla y hoja en las pruebas, y `jsdom` le da el DOM que Node no tiene; los dos solo corren en `tests/`.
    - `@vitest/coverage-v8` mide la cobertura (`npm run test:coverage`) con el motor del propio Node, sin instrumentar el código; pone el tope de 90 % a la lógica de datos.
    - `@playwright/test` corre las pruebas de extremo a extremo (`e2e/`). jsdom no tiene canvas, service worker, CSP aplicada ni pantalla: solo un navegador de verdad prueba el recorrido completo (pantalla → IndexedDB → pantalla), las fotos por el canvas, abrir sin internet y que la CSP no deje ejecutar nada. Los navegadores se bajan aparte (`npx playwright install`), fuera del repositorio.
+   - `oxlint` y `oxlint-tsgolint` revisan el código (`npm run lint`), con versión exacta (sin `^` ni `~`) y la configuración en `.oxlintrc.json`. `oxlint-tsgolint` agrega las reglas que usan los tipos (`no-floating-promises`, `no-misused-promises`, `await-thenable`): trae typescript-go dentro de su binario, no es otra copia del paquete `typescript`.
+     - No se usa ESLint porque `typescript-eslint` no funciona con TypeScript 7: TS 7 no tiene la API de JavaScript que usa (ni siquiera para las reglas sin tipos).
+     - Reevaluarlo cuando `typescript-eslint` soporte TypeScript 7.1.
 
    Nada de frameworks ni CDNs. Antes de agregar cualquier paquete, preguntar.
 2. **Textos de la interfaz en español de Costa Rica.** Tuteo ("Agrega", "Toca", "Haz"), vocabulario ganadero local (arete, potrero, hato, finca, desparasitar, monta). Fechas con locale `es-CR`. Nada de jerga técnica en pantalla.
@@ -230,6 +234,7 @@ Requiere Node 20.19+ o 22.12+.
 npm install
 npm run dev       # servidor de desarrollo (sin service worker)
 npm run check     # revisión de tipos
+npm run lint      # oxlint con reglas por tipos (.oxlintrc.json)
 npm test          # pruebas (Vitest)
 npm run test:coverage  # Vitest con cobertura; falla si la lógica de datos baja de 90 % (informe en coverage/)
 npm run test:e2e  # Playwright: compila, sirve con preview y corre e2e/ en iPhone y Android
@@ -252,7 +257,7 @@ Pruebas de extremo a extremo (`e2e/`):
 - WebKit de Playwright no es Safari de iOS: cámara, «Guardar en Archivos», pantalla de inicio y teclado se siguen probando a mano.
 - Sin regresión visual por capturas: mantenerla cuesta más de lo que aporta aquí.
 
-CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
+CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm run lint`, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
 
 Pruebas en computadora:
 
