@@ -18,6 +18,12 @@ import { cerrarVisor } from "./ui/lightbox";
 
 /** Pantalla de la que se viene (para devolver el foco a la tarjeta del animal al volver a la lista). */
 let vengoDe: string | null = null;
+/**
+ * Ruta (#nuevo o #editar-<id>) del formulario de animal que está en pantalla, o null. Un render que
+ * no viene de navegar (datos recargados después de guardar algo) no lo vuelve a armar: borraría lo que
+ * el ganadero ya escribió. Pasaba si recargar tardaba (IndexedDB lento) y él ya estaba en el formulario.
+ */
+let formularioDe: string | null = null;
 /** Título de la pestaña o de la app en el selector de apps: el de la pantalla, y el nombre de la app. */
 export const tituloDocumento = (h1: string | null | undefined) =>
   !h1 || h1 === "Mi Ganado" ? "Mi Ganado" : h1 + " · Mi Ganado";
@@ -36,6 +42,9 @@ export function render(keep?: boolean) {
     tabs(null);
     return;
   }
+  const esFormulario = h === "nuevo" || h.startsWith("editar-");
+  if (esFormulario && formularioDe === h && app.querySelector("#fa")) return;
+  formularioDe = esFormulario ? h : null;
   if (h === "") {
     app.innerHTML = viewList();
     renderList();
@@ -97,6 +106,7 @@ export function initRouter() {
     // Siguen las de progreso (el trabajo no se corta) y los avisos de error (no son de esta pantalla).
     cerrarHojas(false);
     cerrarVisor();
+    formularioDe = null; // llegar al formulario navegando siempre lo arma de nuevo
     render();
   });
 }
