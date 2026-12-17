@@ -18,7 +18,7 @@ import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo } from "./ui/toast";
-import { ajustesExtra } from "./views/ajustes";
+import { ajustesExtra, respaldoListoHTML } from "./views/ajustes";
 import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
@@ -57,9 +57,9 @@ export function initActions(){
         if(aviso&&!await confirmBox(aviso+" ¿Preparar el respaldo?","Preparar"))break;
         out.innerHTML="";ui.bk=null;
         const p=hojaProgreso("Preparando respaldo");
-        try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const mb=(ui.bk.size/1048576).toFixed(1);
-          out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
-        catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
+        // Se vuelve a buscar #bkout: si se salió de Respaldo mientras tanto, el de antes ya no está en pantalla.
+        try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const ahora=$("#bkout");if(ahora)ahora.innerHTML=respaldoListoHTML(ui.bk)}
+        catch(x){console.warn("No se pudo preparar el respaldo:",x);const ahora=$("#bkout");if(ahora)ahora.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
         finally{p.cerrar()}}finally{fin();preparando=false}break}
       case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;

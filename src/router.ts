@@ -12,6 +12,8 @@ import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { avisarCambio } from "./lib/ocupado";
 import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
+import { cerrarHojas } from "./ui/sheet";
+import { cerrarVisor } from "./ui/lightbox";
 
 /** Pantalla de la que se viene (para devolver el foco a la tarjeta del animal al volver a la lista). */
 let vengoDe:string|null=null;
@@ -49,6 +51,9 @@ export function initRouter(){
     if(lastHash==="")ui.scroll=window.scrollY;
     vengoDe=lastHash;lastHash=location.hash.slice(1);
     if(!/^editar-|^nuevo$/.test(lastHash)){ui.draft=null;soltarBorrador()}
+    // Botón atrás o gesto de volver con una hoja o el visor abiertos: no dejarlos sobre otra pantalla.
+    // Las de progreso siguen: el trabajo no se corta y hay que ver cuándo termina.
+    cerrarHojas(false);cerrarVisor();
     render();
   });
 }

@@ -3,6 +3,8 @@ import { avisarCambio } from "../lib/ocupado";
 import { abrirVentana } from "./ventana";
 
 const sheets:HTMLElement[]=[];
+/** Hojas que no se cierran con un toque fuera (progreso): tampoco al cambiar de pantalla. */
+const fijas=new WeakSet<HTMLElement>();
 /** Lo que hay que hacer al cerrar cada hoja: soltar la ventana (foco, inerte) y avisar a quien espera. */
 const alCerrar=new WeakMap<HTMLElement,(()=>void)[]>();
 /**
@@ -14,15 +16,15 @@ export function sheet(html:string,fija=false){
   const o=document.createElement("div");o.className="overlay";
   o.innerHTML='<div class="sheet">'+html+"</div>";
   if(!fija)o.addEventListener("click",e=>{if(e.target===o)closeSheet(o)});
-  document.body.appendChild(o);sheets.push(o);
+  document.body.appendChild(o);sheets.push(o);if(fija)fijas.add(o);
   const s=$(".sheet",o);
   alCerrar.set(o,[abrirVentana(o,s,{alEscape:fija?undefined:()=>closeSheet(o)})]);
   avisarCambio();return s;
 }
 export function closeSheet(o?:HTMLElement){o=o||sheets[sheets.length-1];if(!o)return;o.remove();const i=sheets.indexOf(o);if(i>=0)sheets.splice(i,1);
   const fs=alCerrar.get(o)||[];alCerrar.delete(o);fs.forEach(f=>f());avisarCambio()}
-/** Cierra todas las hojas abiertas, de la de arriba a la de abajo. */
-export function cerrarHojas(){while(sheets.length)closeSheet()}
+/** Cierra todas las hojas abiertas, de la de arriba a la de abajo. Con `fijas` en false deja las de progreso. */
+export function cerrarHojas(fijasTambien=true){for(const o of [...sheets].reverse())if(fijasTambien||!fijas.has(o))closeSheet(o)}
 /** Fondo de una hoja abierta con `sheet()`. */
 export const fondo=(s:HTMLElement)=>s.parentNode as HTMLElement;
 /** Agrega algo que hacer cuando la hoja se cierre, de cualquier forma (botón, toque fuera o Escape). */
