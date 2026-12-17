@@ -6,6 +6,7 @@ import { avisoPestanaHTML } from "./list";
 import { getOne } from "../db/idb";
 import { contarHuerfanos, totalHuerfanos, type Huerfanos } from "../db/huerfanos";
 import { listaSinInternet } from "../pwa";
+import { plural } from "../lib/text";
 
 /** En la app instalada en iOS, borrar el ícono borra los datos: se avisa en Respaldo. */
 export const avisoIconoHTML=(e:Entorno)=>instaladaIOS(e)?'<p class="aviso-fijo">Si borras el ícono de Mi Ganado, se borran tus datos. Haz un respaldo antes.</p>':"";
@@ -32,7 +33,6 @@ export function sinInternetHTML(lista:boolean|null){
 }
 async function revisarSinInternet(){const el=$("#sin-internet");if(el)el.innerHTML=sinInternetHTML(await listaSinInternet())}
 let escuchaSW=false;
-const plural=(n:number,uno:string,varios:string)=>n+" "+(n===1?uno:varios);
 /** Texto de los datos sueltos (huérfanos): solo se avisa; limpiarlos es decisión del usuario. */
 export function sueltosHTML(h:Huerfanos,soloMiniatura:number){
   const n=totalHuerfanos(h),fotos=h.photos.length+h.full.length,partes=[];
@@ -49,14 +49,15 @@ async function revisarSueltos(){
     const el=$("#sueltos");if(el)el.innerHTML=sueltosHTML(h,solo);
   }catch(x){console.warn("No se pudieron revisar los datos sueltos:",x)}
 }
+const cuantos=()=>plural(S.animals.length,"animal","animales")+", "+plural(S.photos.length,"foto","fotos");
 export async function ajustesExtra(){
   revisarSueltos();revisarSinInternet();
   // La primera vez, el service worker toma la página al terminar de guardar la app: actualizar el texto.
   if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{revisarSinInternet()})}
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
-    $("#stor").textContent=S.animals.length+" animales, "+S.photos.length+" fotos. Espacio usado: "+mb(e.usage||0)+".";
-  }catch(x){const s=$("#stor");if(s)s.textContent=S.animals.length+" animales, "+S.photos.length+" fotos."}
+    $("#stor").textContent=cuantos()+". Espacio usado: "+mb(e.usage||0)+".";
+  }catch(x){const s=$("#stor");if(s)s.textContent=cuantos()+"."}
   try{
     const p=await navigator.storage.persisted();const el=$("#persist");if(!el)return;
     el.innerHTML=p?'<span class="ok">✓ El celular protege estos datos de borrado automático.</span>':'<p class="persist-txt">El navegador podría borrar los datos si se queda sin espacio. Instalar la app y hacer respaldos lo evita.</p><button class="btn block" data-act="persist">Pedir protección de datos</button>';

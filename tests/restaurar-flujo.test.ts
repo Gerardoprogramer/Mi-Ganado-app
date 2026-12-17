@@ -230,6 +230,6 @@ test("un respaldo de más de 300 MB avisa cuánto puede tardar; Cancelar no camb
 });
 
 test("sin fecha válida en el archivo, la hoja no inventa una", () => {
-  expect(hojaRestaurarHTML({ animals: [1], photos: [], fecha: "" })).toContain("1 animales y 0 fotos.</p>");
+  expect(hojaRestaurarHTML({ animals: [1], photos: [], fecha: "" })).toContain("1 animal y 0 fotos.</p>");
   expect(hojaRestaurarHTML({ animals: [], photos: [], fecha: "ayer" })).not.toContain("Respaldo del");
 });

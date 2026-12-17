@@ -10,6 +10,7 @@ import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
 import { diasDesde, fmt, today } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
+import { plural } from "../lib/text";
 import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
 import { S, recargarDatos, requestRender } from "../state";
@@ -112,7 +113,7 @@ export function contarReemplazos(data:Actual,actual:Actual){
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
-  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(Number(data.animals.length))+" animales y "+esc(Number(data.photos.length))+" fotos."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
+  return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(plural(Number(data.animals.length),"animal","animales")+" y "+plural(Number(data.photos.length),"foto","fotos"))+"."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
 
 type Actuales={animals:unknown[];photos:unknown[];lastBackup:string|null};
@@ -124,7 +125,7 @@ export function convieneRespaldoAntes(s:Actuales,hoy=today()){
 /** Texto de la pregunta "¿Guardar primero un respaldo?". */
 export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
   const d=s.lastBackup?diasDesde(s.lastBackup,hoy):null;
-  return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(s.animals.length)+" animales y "+esc(s.photos.length)+" fotos. "+
+  return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(plural(s.animals.length,"animal","animales")+" y "+plural(s.photos.length,"foto","fotos"))+". "+
     (d===null?"Todavía no has hecho ningún respaldo.":"Tu último respaldo es de "+(d===1?"ayer":"hace "+esc(d)+" días")+".")+
     '</p><div class="btns col"><button class="btn primary" data-x="guardar">Guardar respaldo primero</button><button class="btn danger" data-x="seguir">Reemplazar sin guardar</button><button class="btn" data-x="no">Cancelar</button></div>';
 }

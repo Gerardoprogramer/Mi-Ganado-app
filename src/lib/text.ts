@@ -7,3 +7,5 @@ export const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,
  * conservan: «012» y «12» son aretes distintos.
  */
 export const claveArete=(s:string)=>s.replace(/\s+/g,"").toLowerCase();
+/** "1 foto", "0 fotos", "3 fotos". */
+export const plural=(n:number,uno:string,varios:string)=>n+" "+(n===1?uno:varios);
