@@ -17,3 +17,8 @@ export function edad(nac:string,ref?:string){
   if(m<24)return m+(m===1?" mes":" meses");
   const a=Math.floor(m/12),x=m%12;return a+" años"+(x?" y "+x+" m":"");
 }
+/**
+ * Días de calendario desde un instante ISO (como `lastBackup`, que está en UTC) hasta `hoy`.
+ * Se pasa primero a fecha local: en Costa Rica, un respaldo de las 7 p. m. ya es «mañana» en UTC.
+ */
+export const diasDesde=(iso:string,hoy=today())=>daysDiff(hoy,ymd(new Date(iso)));

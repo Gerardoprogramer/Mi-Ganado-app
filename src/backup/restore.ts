@@ -8,7 +8,7 @@
 import type { FilaEtapa, RespaldoV1 } from "../model/types";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
-import { daysDiff, fmt, today } from "../lib/dates";
+import { diasDesde, fmt, today } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
@@ -119,11 +119,11 @@ type Actuales={animals:unknown[];photos:unknown[];lastBackup:string|null};
 /** ¿Conviene ofrecer un respaldo antes de reemplazar? Si hay datos y el último respaldo no es de hoy. */
 export function convieneRespaldoAntes(s:Actuales,hoy=today()){
   if(!s.animals.length&&!s.photos.length)return false;
-  return !s.lastBackup||daysDiff(hoy,s.lastBackup.slice(0,10))>=1;
+  return !s.lastBackup||diasDesde(s.lastBackup,hoy)>=1;
 }
 /** Texto de la pregunta "¿Guardar primero un respaldo?". */
 export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
-  const d=s.lastBackup?daysDiff(hoy,s.lastBackup.slice(0,10)):null;
+  const d=s.lastBackup?diasDesde(s.lastBackup,hoy):null;
   return'<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: '+esc(s.animals.length)+" animales y "+esc(s.photos.length)+" fotos. "+
     (d===null?"Todavía no has hecho ningún respaldo.":"Tu último respaldo es de "+(d===1?"ayer":"hace "+esc(d)+" días")+".")+
     '</p><div class="btns col"><button class="btn primary" data-x="guardar">Guardar respaldo primero</button><button class="btn danger" data-x="seguir">Reemplazar sin guardar</button><button class="btn" data-x="no">Cancelar</button></div>';

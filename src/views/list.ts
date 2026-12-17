@@ -1,4 +1,4 @@
-import { today, daysDiff, edad } from "../lib/dates";
+import { today, diasDesde, edad } from "../lib/dates";
 import { $, esc } from "../lib/dom";
 import { norm } from "../lib/text";
 import { SEXO } from "../model/constants";
@@ -21,7 +21,7 @@ export function avisoPestanaHTML(e:Entorno,hayDatos:boolean,conBoton=true){
 }
 export function nag(){
   if(!S.animals.length)return"";
-  const d=S.lastBackup?daysDiff(today(),S.lastBackup.slice(0,10)):null;
+  const d=S.lastBackup?diasDesde(S.lastBackup):null;
   if(d!==null&&d<=14)return"";
   return'<div class="banner"><span>'+(d===null?"Todavía no has hecho un respaldo.":"Hace "+d+" días que no haces un respaldo.")+'</span><button data-act="go" data-v="ajustes">Respaldar</button></div>';
 }

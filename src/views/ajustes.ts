@@ -1,4 +1,4 @@
-import { today, daysDiff } from "../lib/dates";
+import { diasDesde } from "../lib/dates";
 import { $ } from "../lib/dom";
 import { S } from "../state";
 import { entornoActual, instaladaIOS, type Entorno } from "../lib/plataforma";
@@ -11,7 +11,7 @@ import { listaSinInternet } from "../pwa";
 export const avisoIconoHTML=(e:Entorno)=>instaladaIOS(e)?'<p class="aviso-fijo">Si borras el ícono de Mi Ganado, se borran tus datos. Haz un respaldo antes.</p>':"";
 export function viewAjustes(){
   const e=entornoActual(),standalone=e.standalone;
-  const d=S.lastBackup?daysDiff(today(),S.lastBackup.slice(0,10)):null;
+  const d=S.lastBackup?diasDesde(S.lastBackup):null;
   return'<header class="top"><div class="grow"><h1>Respaldo</h1><div class="sub">Tu información vive en este celular</div></div></header>'+
   avisoPestanaHTML(e,S.animals.length>0,false)+
   '<section class="card panel"><h2>Guardar respaldo</h2>'+avisoIconoHTML(e)+'<p id="lastbk">'+(d===null?"Todavía no has hecho ningún respaldo.":"Último respaldo: "+(d===0?"hoy":d===1?"ayer":"hace "+d+" días")+".")+" Crea un archivo con todos tus animales y fotos para guardarlo en Archivos, iCloud o Drive.</p>"+
