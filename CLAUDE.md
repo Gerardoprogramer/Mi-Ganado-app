@@ -284,6 +284,7 @@ Pruebas en iPhone:
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
 - `db/blobs.ts` prueba si el navegador guarda un `Blob` en IndexedDB: donde no se puede, la escritura puede quedar colgada sin error. Corre la primera vez que se va a guardar una foto o restaurar un respaldo con fotos (no al abrir), en una base aparte (`mi-ganado-prueba-fotos`, se borra) y con tope de 5 s. Si dice que no, se repite una vez (un celular lento); el resultado vale para la sesión. Si las dos dicen que no, avisa antes de empezar («Este celular no puede guardar fotos…») y no cambia nada. En Vitest se da por buena (`tests/setup.ts`, `usarPrueba`).
 - `drawBlob` exige que `toBlob` entregue `image/jpeg`: si el navegador no sabe hacer JPEG entrega PNG sin avisar, y el respaldo (que exige JPEG) no se podría restaurar.
+- En iOS, la app instalada responde `(display-mode: standalone)` en false (bug 264218 de WebKit): la detección usa también `navigator.standalone`.
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.
 - iOS:
   - En una pestaña de Safari los datos se pueden borrar solos: la lista muestra un aviso fijo para instalarla.

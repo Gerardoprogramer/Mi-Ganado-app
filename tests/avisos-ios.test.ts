@@ -2,7 +2,13 @@
 // ícono borra los datos. La app lo avisa: fijo en la lista (pestaña) y en Respaldo (ícono).
 // H11: al compartir no se sabe si el destino guardó el archivo: dice «Respaldo compartido».
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { enPestanaIOS, esIOS, instaladaIOS, type Entorno } from "../src/lib/plataforma";
+import {
+  entornoActual,
+  enPestanaIOS,
+  esIOS,
+  instaladaIOS,
+  type Entorno,
+} from "../src/lib/plataforma";
 import { avisoPestanaHTML } from "../src/views/list";
 import { avisoIconoHTML } from "../src/views/ajustes";
 import { entregarRespaldo, RESPALDO_COMPARTIDO } from "../src/backup/export";
@@ -21,6 +27,21 @@ test("reconoce iPhone y iPad (el iPad nuevo se presenta como Mac con pantalla t�
   expect(esIOS(e(IPAD, false, 5))).toBe(true);
   expect(esIOS(e(IPAD, false, 0))).toBe(false); // una Mac de verdad
   expect(esIOS(e(ANDROID, false))).toBe(false);
+});
+
+test("instalada en iOS cuenta como instalada aunque (display-mode: standalone) dé false", () => {
+  // En iOS, una app de pantalla de inicio con display "standalone" responde fullscreen y no standalone
+  // (MDN browser-compat-data, WebKit bug 264218): manda navigator.standalone.
+  vi.stubGlobal("navigator", { userAgent: IPHONE, maxTouchPoints: 5, standalone: true });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  expect(entornoActual().standalone).toBe(true);
+  vi.stubGlobal("navigator", { userAgent: IPHONE, maxTouchPoints: 5, standalone: false });
+  expect(entornoActual().standalone).toBe(false);
+  // Android no tiene navigator.standalone: manda la media query.
+  vi.stubGlobal("navigator", { userAgent: ANDROID, maxTouchPoints: 5 });
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(display-mode: standalone)" }));
+  expect(entornoActual().standalone).toBe(true);
+  vi.unstubAllGlobals();
 });
 
 test("aviso fijo en la lista solo en una pestaña de Safari en iOS", () => {
