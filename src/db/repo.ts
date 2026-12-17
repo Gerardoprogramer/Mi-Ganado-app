@@ -2,14 +2,14 @@ import { db, put, enTransaccion } from "./idb";
 import { S } from "../state";
 import { byId } from "../model/queries";
 import { uid } from "../lib/text";
-import type { Animal, Evento, Foto, FotoCompleta, FotoProcesada, Recordatorio } from "../model/types";
+import type { Animal, Evento, FotoProcesada, Recordatorio } from "../model/types";
 
 /** Foto ya procesada (completa y miniatura), lista para guardar. */
 export type FotoNueva=FotoProcesada&{fecha:string;nota?:string};
 /** Filas de `photos` y `full` (mismo id) para fotos nuevas de un animal. */
 export function filasFotos(animalId:string,fotos:FotoNueva[]){
   return fotos.map(f=>{const id=uid();
-    return{foto:{id,animalId,fecha:f.fecha,nota:f.nota||"",thumb:f.thumb,creado:Date.now()} as Foto,full:{id,blob:f.full} as FotoCompleta}});
+    return{foto:{id,animalId,fecha:f.fecha,nota:f.nota||"",thumb:f.thumb,creado:Date.now()},full:{id,blob:f.full}}});
 }
 /**
  * Guarda un animal (nuevo o editado) con sus fotos nuevas en una sola transacción:

@@ -9,7 +9,7 @@ import INDEX from "../index.html?raw";
 beforeEach(montarApp);
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Nombre accesible sencillo: aria-label, o el texto (con lo solo-lector incluido). */
-const nombre = (el: HTMLElement) => el.getAttribute("aria-label") ?? el.textContent!.replace(/\s+/g, " ").trim();
+const nombre = (el: HTMLElement) => el.getAttribute("aria-label") ?? el.textContent.replace(/\s+/g, " ").trim();
 
 test("la página está en español de Costa Rica y las pestañas son navegación con nombre", () => {
   expect(INDEX).toContain('<html lang="es-CR">');

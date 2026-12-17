@@ -19,7 +19,7 @@ test("aunque llegara un valor raro, la hoja lo escapa", () => {
 });
 
 test("la hoja normal sigue diciendo cuántos animales y fotos trae y de cuándo es", () => {
-  const html = hojaRestaurarHTML({ animals: [{}, {}], photos: [{}], fecha: "2026-12-14T12:00:00.000Z" } as unknown as RespaldoV1);
+  const html = hojaRestaurarHTML({ animals: [{}, {}], photos: [{}], fecha: "2026-12-14T12:00:00.000Z" });
   expect(html).toContain("2 animales y 1 foto. Respaldo del ");
   expect(html).toContain("2026");
 });

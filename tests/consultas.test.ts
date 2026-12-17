@@ -19,9 +19,9 @@ test("las fotos van por fecha y, el mismo día, en el orden en que se tomaron", 
 
 test("portada: la elegida; si no hay o ya no existe, la más reciente; sin fotos, ninguna", () => {
   S.photos = [foto("vieja", "2025-01-01", 1), foto("nueva", "2026-01-01", 1)];
-  expect(coverOf(animal({ portadaId: "vieja" }))!.id).toBe("vieja");
-  expect(coverOf(animal({ portadaId: null }))!.id).toBe("nueva");
-  expect(coverOf(animal({ portadaId: "borrada" }))!.id).toBe("nueva");
+  expect(coverOf(animal({ portadaId: "vieja" })).id).toBe("vieja");
+  expect(coverOf(animal({ portadaId: null })).id).toBe("nueva");
+  expect(coverOf(animal({ portadaId: "borrada" })).id).toBe("nueva");
   expect(coverOf(animal({ id: "sin-fotos" }))).toBeNull();
 });
 

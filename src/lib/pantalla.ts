@@ -14,7 +14,7 @@ export interface PantallaActiva{
   soltar():void;
 }
 
-export function mantenerPantalla(nav:ConWakeLock=navigator as ConWakeLock,doc:Doc=document):PantallaActiva{
+export function mantenerPantalla(nav:ConWakeLock=navigator,doc:Doc=document):PantallaActiva{
   let centinela:Centinela|null=null,activo=true;
   const pedir=async()=>{
     if(!activo||!nav.wakeLock)return false;

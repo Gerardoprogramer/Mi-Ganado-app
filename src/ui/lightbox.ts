@@ -37,7 +37,7 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
   document.body.appendChild(el);
-  const soltar=abrirVentana(el,el,{etiqueta:"Fotos de "+nombreA(a),foco:$<HTMLElement>('[data-lb="close"]',el),alEscape:()=>close()});
+  const soltar=abrirVentana(el,el,{etiqueta:"Fotos de "+nombreA(a),foco:$('[data-lb="close"]',el),alEscape:()=>close()});
   avisarCambio();
   const tr=$(".lb-track",el);let t:ReturnType<typeof setTimeout>|undefined;
   const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" de "+ph.length;

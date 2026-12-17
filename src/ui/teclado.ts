@@ -61,9 +61,9 @@ export function initTeclado(){
   // Al pasar de un campo a otro hay un focusout y enseguida un focusin: esperar un poco.
   document.addEventListener("focusout",()=>{
     clearTimeout(t);
-    t=setTimeout(()=>{if(escribe(document.activeElement as HTMLElement))return;escribiendo=false;document.body.classList.remove("escribiendo");aplicar()},120);
+    t=setTimeout(()=>{if(escribe(document.activeElement))return;escribiendo=false;document.body.classList.remove("escribiendo");aplicar()},120);
   });
   if(vv){vv.addEventListener("resize",aplicar);vv.addEventListener("scroll",aplicar)}
   // Al cerrar una hoja con el campo enfocado, algunos navegadores no avisan focusout.
-  alCambiar(()=>{if(escribiendo&&!escribe(document.activeElement as HTMLElement)){escribiendo=false;document.body.classList.remove("escribiendo");aplicar()}});
+  alCambiar(()=>{if(escribiendo&&!escribe(document.activeElement)){escribiendo=false;document.body.classList.remove("escribiendo");aplicar()}});
 }

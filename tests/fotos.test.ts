@@ -44,8 +44,8 @@ test("si el canvas no entrega la foto (toBlob da null) es un error, y el bitmap 
 test("drawBlob reduce al lado mayor pedido sin agrandar fotos chicas", async () => {
   const tam: number[][] = [];
   vi.stubGlobal("document", { createElement: () => { const c: Lienzo = { width: 0, height: 0, getContext: () => ({ drawImage: () => tam.push([c.width, c.height]) }), toBlob: cb => cb(new Blob(["x"])) }; return c } });
-  await drawBlob(bitmap(8064, 6048) as unknown as ImageBitmap, 1400, .78);
-  await drawBlob(bitmap(300, 200) as unknown as ImageBitmap, 1400, .78);
+  await drawBlob(bitmap(8064, 6048), 1400, .78);
+  await drawBlob(bitmap(300, 200), 1400, .78);
   expect(tam).toEqual([[1400, 1050], [300, 200]]);
 });
 

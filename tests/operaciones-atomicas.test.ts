@@ -17,7 +17,7 @@ const malo = (() => 1) as unknown as string;
 const cambio = (id: string, fecha: string, potrero: string): Evento =>
   ({ id, animalId: "a1", tipo: "Cambio de potrero", fecha, detalle: "", peso: "", potrero, creado: 1 });
 const recordatorio = (o: Partial<Recordatorio> = {}): Recordatorio =>
-  ({ id: "r1", animalId: "a1", fecha: "2027-01-15", texto: "Vacuna (repetir)", hecho: false, creado: 1, ...o } as Recordatorio);
+  ({ id: "r1", animalId: "a1", fecha: "2027-01-15", texto: "Vacuna (repetir)", hecho: false, creado: 1, ...o });
 const potrero = async () => (await getOne("animals", "a1"))!.potrero;
 /** Hace que guardar el animal falle (lo que está en memoria trae un dato que la base no acepta). */
 const romperAnimalEnMemoria = () => { S.animals[0].notas = malo; };

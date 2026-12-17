@@ -112,7 +112,11 @@ export function contarReemplazos(data:Actual,actual:Actual){
 }
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
+  // String() y Number() sobran según los tipos, pero el dato viene de un archivo: si algo raro pasara
+  // la validación, la hoja muestra «NaN» en vez de romperse (tests/restaurar-hoja.test.ts).
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
   return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(plural(Number(data.animals.length),"animal","animales")+" y "+plural(Number(data.photos.length),"foto","fotos"))+"."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
 
