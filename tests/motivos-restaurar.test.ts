@@ -67,7 +67,7 @@ test("VACIO: un archivo de 0 bytes", async () => {
   expect(e).toBeInstanceOf(ArchivoVacio);
   expect(m).toBe("VACIO");
   expect(texto).toMatch(
-    /^El archivo está vacío \(0 bytes\)\..*No se cambió nada\. Código: VACIO\.$/,
+    /^El archivo está vacío \(0 bytes\) o ya no está donde lo elegiste\..*No se cambió nada\. Código: VACIO\.$/,
   );
 });
 

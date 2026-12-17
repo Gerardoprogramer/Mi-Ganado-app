@@ -48,7 +48,7 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y res
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
-                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion y respaldo-manipulado
+                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion, respaldo-manipulado y respaldo-llegada (Android: otros nombres y tipos, archivo cambiado o borrado)
 .github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
 .oxlintrc.json          oxlint: reglas activas y las apagadas a propósito, cada una con su motivo
 .prettierrc.json        Prettier (printWidth 100) y .prettierignore (lo que no formatea)
@@ -186,7 +186,7 @@ fotos/<id>.jpg    la foto completa de cada foto de datos.json (si falta, la mini
   - topes: 20001 entradas, 64 MB para `datos.json` y 15 MB por foto.
 - Cada foto de `datos.json` tiene exactamente su archivo, y no sobra ninguno. Se revisa que sea JPEG y se recodifica al restaurar.
 - Al elegir un archivo se miran los primeros bytes, no el nombre ni el tipo (cambian al pasar por WhatsApp, Drive o Descargas): `PK` es ZIP y `{` es JSON v1. Cualquier otra cosa da el mensaje «no es un respaldo de Mi Ganado».
-- Si el archivo no sirve, cada causa tiene su mensaje y termina con «Código: …» (`motivoArchivo` en `backup/restore.ts`): `NO-ES` (ni ZIP ni JSON de la app), `VACIO` (0 bytes), `INCOMPLETO` (ZIP sin su final o JSON cortado), `SIN-LECTURA` (el navegador no deja leer: `NotReadableError`, `NotFoundError`, `SecurityError`…; se movió, se borró o cambió después de elegirlo), `VERSION` (de una versión más nueva de la app), `GRANDE` y `DANADO` (lo demás: CRC, estructura, datos). Un error de lectura nunca se muestra como «dañado».
+- Si el archivo no sirve, cada causa tiene su mensaje y termina con «Código: …» (`motivoArchivo` en `backup/restore.ts`): `NO-ES` (ni ZIP ni JSON de la app), `VACIO` (0 bytes; Chrome también da 0 si el archivo se borró después de elegirlo), `INCOMPLETO` (ZIP sin su final o JSON cortado), `SIN-LECTURA` (el navegador no deja leer: `NotReadableError`, `NotFoundError`, `SecurityError`…; se movió, se borró o cambió después de elegirlo), `VERSION` (de una versión más nueva de la app), `GRANDE` y `DANADO` (lo demás: CRC, estructura, datos). Un error de lectura nunca se muestra como «dañado».
 
 **v1 (respaldos de antes): JSON**, que se sigue restaurando:
 

@@ -313,7 +313,7 @@ const MENSAJES: Record<MotivoArchivo, (tam: number) => string> = {
   "NO-ES": () =>
     "Ese archivo no es un respaldo de Mi Ganado. No es el .zip ni el .json que guarda la app: elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes).",
   VACIO: () =>
-    "El archivo está vacío (0 bytes). Se perdió al copiarlo o enviarlo: vuelve a enviarlo o descárgalo otra vez.",
+    "El archivo está vacío (0 bytes) o ya no está donde lo elegiste. Vuelve a enviarlo o descárgalo otra vez, y elígelo desde Archivos o Descargas.",
   INCOMPLETO: () =>
     "El respaldo está incompleto. El archivo se cortó al copiarlo, enviarlo o descargarlo: vuelve a enviarlo (en WhatsApp, como documento) y espera a que termine de descargar.",
   "SIN-LECTURA": () =>

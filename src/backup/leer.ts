@@ -19,7 +19,7 @@ import {
 export class NoEsRespaldo extends RespaldoInvalido {
   override name = "NoEsRespaldo";
 }
-/** El archivo pesa 0 bytes. */
+/** El archivo pesa 0 bytes: llegó vacío, o se borró después de elegirlo (Chrome no lo distingue). */
 export class ArchivoVacio extends RespaldoInvalido {
   override name = "ArchivoVacio";
 }
@@ -194,6 +194,7 @@ async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
 export async function leerArchivoRespaldo(
   file: Pick<Blob, "size" | "slice" | "text">,
 ): Promise<Respaldo> {
+  // Chrome también da 0 bytes si el archivo se borró después de elegirlo (no da error al leer).
   if (file.size === 0) throw new ArchivoVacio("el archivo tiene 0 bytes");
   const cabeza = new Uint8Array(await leyendo(() => file.slice(0, 64).arrayBuffer()));
   // El tamaño dice que hay datos pero no se pudo leer nada: el archivo cambió o ya no está.
