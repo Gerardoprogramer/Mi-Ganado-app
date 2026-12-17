@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Al cambiar de pantalla (botón atrás de Android, gesto de volver) se cierran las hojas y el visor:
 // si no, quedaban encima de otra pantalla. Las hojas de progreso no se cierran: el trabajo sigue y
-// el usuario tiene que ver cuándo termina. Si se sale de Respaldo mientras se prepara uno, el
-// resultado espera en Respaldo.
+// el usuario tiene que ver cuándo termina; los avisos de error tampoco (no son de una pantalla).
+// Si se sale de Respaldo mientras se prepara uno, el resultado espera en Respaldo.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const armado = vi.hoisted(() => ({ soltar: (_f: File) => { } }));
@@ -15,6 +15,7 @@ import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { cerrarVisor } from "../src/ui/lightbox";
 import { hojaProgreso } from "../src/ui/progreso";
+import { avisoError } from "../src/ui/toast";
 
 /** Cambia el hash como el botón atrás (sin cerrar nada antes, a diferencia de `ir`). */
 async function cambiarA(hash: string) {
@@ -59,4 +60,13 @@ test("salir de Respaldo mientras se prepara: al volver, el respaldo está listo 
   await cambiarA("ajustes");
   expect(document.querySelector(".bk-listo")).not.toBeNull();
   expect(document.querySelector('[data-act="bk-share"]')).not.toBeNull();
+});
+
+test("un aviso de error sigue abierto al cambiar de pantalla, hasta tocar «Entendido»", async () => {
+  avisoError("No se pudo guardar. No se cambió nada.");
+  await cambiarA("");
+  const s = document.querySelector<HTMLElement>(".overlay .sheet");
+  expect(s?.textContent).toContain("No se pudo guardar.");
+  tocar('[data-x="ok"]', s!);
+  expect(document.querySelector(".overlay")).toBeNull();
 });

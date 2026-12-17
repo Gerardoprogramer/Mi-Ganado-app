@@ -24,6 +24,14 @@ async function esperar(f: () => boolean, que: string) {
   for (let i = 0; i < 200; i++) { if (f()) return; await new Promise(r => setTimeout(r, 5)); }
   throw new Error("No pasó: " + que);
 }
+/**
+ * Espera a que la app termine de cambiar a la pantalla `hash` (cambio de hash y render). Así lo que se
+ * revisa después es el estado final, no lo que se alcanzó a ver antes de cambiar de pantalla.
+ */
+async function despuesDeIrA(hash: RegExp) {
+  await esperar(() => hash.test(location.hash.slice(1)), "cambiar a " + hash);
+  for (let i = 0; i < 5; i++) await tanda();
+}
 /** Desde ahora, leer tablas enteras (lo que hace loadAll) falla. */
 const romperLectura = () => vi.spyOn(IDBObjectStore.prototype, "getAll").mockImplementation(() => { throw new DOMException("se cayó", "UnknownError"); });
 
@@ -36,7 +44,8 @@ test("animal nuevo: queda guardado una vez y el mensaje no dice «No se pudo gua
   (document.querySelector("#f-arete") as HTMLInputElement).value = "777";
   romperLectura();
   document.querySelector<HTMLFormElement>("#fa")!.requestSubmit();
-  await esperar(() => !!hoja(), "hoja de aviso");
+  // Después de guardar se va a la ficha: el aviso tiene que seguir a la vista ahí.
+  await despuesDeIrA(/^animal-/);
   expect(textoHoja()).toContain(MENSAJE);
   expect(textoHoja()).not.toContain("No se pudo guardar");
   vi.restoreAllMocks();
@@ -53,15 +62,30 @@ test("registro nuevo: avisa con la hoja, sin errores sin atender", async () => {
   expect((await filas("events")).length).toBe(S.events.length + 1);
 });
 
-test("eliminar un animal: avisa con la hoja, sin errores sin atender", async () => {
+test("eliminar un animal: el aviso sigue a la vista en la lista, sin errores sin atender", async () => {
   await ir("animal-a2");
   tocar('[data-act="del-animal"]');
   await esperar(() => !!hoja(), "confirmación");
   romperLectura();
   tocar('[data-x="y"]', hoja()!);
-  await esperar(() => textoHoja().includes(MENSAJE), "aviso");
+  await despuesDeIrA(/^$/);
+  expect(textoHoja()).toContain(MENSAJE);
   vi.restoreAllMocks();
   expect((await filas("animals")).map(a => a.id)).not.toContain("a2");
+});
+
+test("borrar todo: el aviso sigue a la vista en la lista", async () => {
+  await ir("ajustes");
+  tocar('[data-act="wipe"]');
+  await esperar(() => !!hoja()?.querySelector('[data-x="y"]'), "primera confirmación");
+  tocar('[data-x="y"]', hoja()!);
+  await esperar(() => !!hoja()?.textContent?.includes("no se puede deshacer"), "segunda confirmación");
+  romperLectura();
+  tocar('[data-x="y"]', hoja()!);
+  await despuesDeIrA(/^$/);
+  expect(textoHoja()).toContain(MENSAJE);
+  vi.restoreAllMocks();
+  expect(await filas("animals")).toEqual([]);
 });
 
 test("fotos de un animal: el mensaje no dice «No se cambió nada» si se guardaron", async () => {

@@ -54,7 +54,7 @@ export function initRouter(){
     vengoDe=lastHash;lastHash=location.hash.slice(1);
     if(!/^editar-|^nuevo$/.test(lastHash)){ui.draft=null;soltarBorrador()}
     // Botón atrás o gesto de volver con una hoja o el visor abiertos: no dejarlos sobre otra pantalla.
-    // Las de progreso siguen: el trabajo no se corta y hay que ver cuándo termina.
+    // Siguen las de progreso (el trabajo no se corta) y los avisos de error (no son de esta pantalla).
     cerrarHojas(false);cerrarVisor();
     render();
   });

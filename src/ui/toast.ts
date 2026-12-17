@@ -1,6 +1,6 @@
 import { esc } from "../lib/dom";
 import { mensajeFallo } from "../db/errores";
-import { sheet, closeSheet, fondo } from "./sheet";
+import { sheet, closeSheet, fondo, seguirAlCambiar } from "./sheet";
 
 let toastT:ReturnType<typeof setTimeout>|undefined,vozT:ReturnType<typeof setTimeout>|undefined;
 /**
@@ -34,6 +34,8 @@ export function hojaErrorHTML(msg:string){
 export function avisoError(msg:string){
   ocultarToast();
   const s=sheet(hojaErrorHTML(msg)),o=fondo(s);
+  // Suele salir justo antes de cambiar de pantalla (eliminar, borrar todo, guardar animal): no se cierra con ella.
+  seguirAlCambiar(o);
   s.addEventListener("click",e=>{if((e.target as Element).closest('[data-x="ok"]'))closeSheet(o)});
   return s;
 }
