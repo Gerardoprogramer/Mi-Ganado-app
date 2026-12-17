@@ -17,10 +17,52 @@ import { editFotoHTML } from "../src/ui/lightbox";
 const X = '"><img src=x onerror=alert(document.domain)>';
 const FX = "2026-01-01" + X;
 
-const animal = (o: Partial<Animal> = {}): Animal => ({ id: X, creado: 1, portadaId: X, arete: "1", nombre: "Lola", areteOficial: "", sexo: "H", raza: "", nacimiento: FX, madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: FX, estadoNota: "", notas: "", ...o });
-const foto: Foto = { id: X, animalId: X, fecha: FX, nota: X, thumb: new Blob(["x"], { type: "image/jpeg" }), creado: 1 };
-const evento: Evento = { id: X, animalId: X, tipo: X, fecha: FX, detalle: X, peso: X, potrero: X, creado: 1 };
-const rec: Recordatorio = { id: X, animalId: X, fecha: FX, texto: X, hecho: false, hechoFecha: FX, creado: 1 };
+const animal = (o: Partial<Animal> = {}): Animal => ({
+  id: X,
+  creado: 1,
+  portadaId: X,
+  arete: "1",
+  nombre: "Lola",
+  areteOficial: "",
+  sexo: "H",
+  raza: "",
+  nacimiento: FX,
+  madre: "",
+  padre: "",
+  potrero: "",
+  estado: "finca",
+  estadoFecha: FX,
+  estadoNota: "",
+  notas: "",
+  ...o,
+});
+const foto: Foto = {
+  id: X,
+  animalId: X,
+  fecha: FX,
+  nota: X,
+  thumb: new Blob(["x"], { type: "image/jpeg" }),
+  creado: 1,
+};
+const evento: Evento = {
+  id: X,
+  animalId: X,
+  tipo: X,
+  fecha: FX,
+  detalle: X,
+  peso: X,
+  potrero: X,
+  creado: 1,
+};
+const rec: Recordatorio = {
+  id: X,
+  animalId: X,
+  fecha: FX,
+  texto: X,
+  hecho: false,
+  hechoFecha: FX,
+  creado: 1,
+};
 
 /** Sin la etiqueta inyectada y con la carga convertida en texto. */
 function sinInyeccion(html: string) {
@@ -29,12 +71,20 @@ function sinInyeccion(html: string) {
 }
 
 beforeEach(() => {
-  S.animals = [animal()]; S.photos = [foto]; S.events = [evento]; S.reminders = [rec, { ...rec, hecho: true }];
+  S.animals = [animal()];
+  S.photos = [foto];
+  S.events = [evento];
+  S.reminders = [rec, { ...rec, hecho: true }];
 });
 
 test("lista del hato: id del animal en el href", () => sinInyeccion(animalCard(S.animals[0])));
-test("ficha: ids de animal, foto, registro y recordatorio, y fechas", () => sinInyeccion(viewAnimal(X)));
-test("ficha sin fotos ni registros", () => { S.photos = []; S.events = []; sinInyeccion(viewAnimal(X)); });
+test("ficha: ids de animal, foto, registro y recordatorio, y fechas", () =>
+  sinInyeccion(viewAnimal(X)));
+test("ficha sin fotos ni registros", () => {
+  S.photos = [];
+  S.events = [];
+  sinInyeccion(viewAnimal(X));
+});
 test("formulario de edición: id en el botón de volver", () => sinInyeccion(viewForm(X)));
 test("pendientes: animalId e id del recordatorio", () => {
   S.animals = [animal({ estado: "finca" })];

@@ -8,10 +8,15 @@ test("el esquema no cambia: nombre, versión, tablas, claves e índices", () => 
   expect(db.name).toBe("mi-ganado");
   expect(db.version).toBe(3);
   const tx = db.transaction([...db.objectStoreNames]);
-  const esquema = Object.fromEntries([...db.objectStoreNames].map(n => {
-    const s = tx.objectStore(n);
-    return [n, { keyPath: s.keyPath, indices: [...s.indexNames].map(i => [i, s.index(i).keyPath]) }];
-  }));
+  const esquema = Object.fromEntries(
+    [...db.objectStoreNames].map((n) => {
+      const s = tx.objectStore(n);
+      return [
+        n,
+        { keyPath: s.keyPath, indices: [...s.indexNames].map((i) => [i, s.index(i).keyPath]) },
+      ];
+    }),
+  );
   expect(esquema).toEqual({
     animals: { keyPath: "id", indices: [] },
     etapa: { keyPath: "id", indices: [] },

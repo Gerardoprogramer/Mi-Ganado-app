@@ -8,17 +8,23 @@ import { closeSheet, fondo } from "../src/ui/sheet";
 import { SIN_ESPACIO } from "../src/db/errores";
 import INDEX from "../index.html?raw";
 
-const espera = (ms: number) => new Promise(r => setTimeout(r, ms));
-beforeEach(async () => { await montarApp(); await ir("animal-a1"); });
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+beforeEach(async () => {
+  await montarApp();
+  await ir("animal-a1");
+});
 
 test("index.html trae la región de avisos fija; el mensaje visible no se lee dos veces", () => {
-  expect(INDEX).toContain('<div id="avisos" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></div>');
+  expect(INDEX).toContain(
+    '<div id="avisos" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></div>',
+  );
   expect(INDEX).toContain('<div id="toast" class="toast" aria-hidden="true" hidden></div>');
 });
 
 test("un mensaje breve se anuncia, también si se repite igual", async () => {
   const v = document.querySelector("#avisos")!;
-  toast("Guardado"); await espera(80);
+  toast("Guardado");
+  await espera(80);
   expect(v.textContent).toBe("Guardado");
   toast("Guardado");
   expect(v.textContent).toBe(""); // se vacía primero, para que se vuelva a leer
@@ -27,7 +33,10 @@ test("un mensaje breve se anuncia, también si se repite igual", async () => {
 });
 
 test("un error abre una hoja con título, explicación y «Entendido», y no se va sola", async () => {
-  avisarFalloSilencioso(new Error("x"), "No se pudo guardar. No se cambió nada: vuelve a intentar.");
+  avisarFalloSilencioso(
+    new Error("x"),
+    "No se pudo guardar. No se cambió nada: vuelve a intentar.",
+  );
   await espera(3100);
   const s = document.querySelector<HTMLElement>(".overlay .sheet")!;
   expect(s).not.toBeNull();
@@ -48,7 +57,10 @@ test("sin espacio: el mensaje claro de falta de espacio, en hoja", () => {
 });
 
 test("el título es la primera oración; sin punto, todo es título", () => {
-  expect(partirMensaje("No se pudo borrar. No se cambió nada.")).toEqual(["No se pudo borrar.", "No se cambió nada."]);
+  expect(partirMensaje("No se pudo borrar. No se cambió nada.")).toEqual([
+    "No se pudo borrar.",
+    "No se cambió nada.",
+  ]);
   expect(partirMensaje("Algo raro")).toEqual(["Algo raro", ""]);
 });
 
@@ -60,6 +72,11 @@ test("el texto del error pasa por esc()", () => {
 
 /** avisarFallo sin ensuciar la salida de las pruebas con console.warn. */
 function avisarFalloSilencioso(e: unknown, base: string) {
-  const w = console.warn; console.warn = () => { };
-  try { avisarFallo(e, base) } finally { console.warn = w }
+  const w = console.warn;
+  console.warn = () => {};
+  try {
+    avisarFallo(e, base);
+  } finally {
+    console.warn = w;
+  }
 }

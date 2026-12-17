@@ -4,53 +4,67 @@ import { avisarFallo } from "./ui/toast";
 import type { Animal, Evento, Foto, FotoProcesada, Recordatorio } from "./model/types";
 
 /** Copia en memoria de la base. */
-export const S={
-  animals:[] as Animal[],
-  photos:[] as Foto[],
-  events:[] as Evento[],
-  reminders:[] as Recordatorio[],
+export const S = {
+  animals: [] as Animal[],
+  photos: [] as Foto[],
+  events: [] as Evento[],
+  reminders: [] as Recordatorio[],
   /** Fecha ISO del último respaldo, o null. */
-  lastBackup:null as string|null,
+  lastBackup: null as string | null,
 };
 
 /** Fotos tomadas en el formulario de animal nuevo, antes de guardarlo. */
-export interface Borrador { forId:string|null; photos:(FotoProcesada&{fecha:string})[] }
+export interface Borrador {
+  forId: string | null;
+  photos: (FotoProcesada & { fecha: string })[];
+}
 /** A dónde van las fotos de la cámara o la galería. */
-export type DestinoFoto={type:"draft"}|{type:"animal";id:string|null};
+export type DestinoFoto = { type: "draft" } | { type: "animal"; id: string | null };
 
 /** Estado de la interfaz. */
-export const ui={
-  q:"",
-  estado:"finca" as "finca"|"vendido"|"muerto"|"todos",
-  potrero:"",
+export const ui = {
+  q: "",
+  estado: "finca" as "finca" | "vendido" | "muerto" | "todos",
+  potrero: "",
   /** Scroll de la lista al salir de ella. */
-  scroll:0,
-  draft:null as Borrador|null,
-  target:null as DestinoFoto|null,
+  scroll: 0,
+  draft: null as Borrador | null,
+  target: null as DestinoFoto | null,
   /** Respaldo preparado y listo para compartir o descargar. */
-  bk:null as File|null,
+  bk: null as File | null,
 };
 
-export async function loadAll(){
-  S.animals=await getAll("animals");S.photos=await getAll("photos");
-  S.events=await getAll("events");S.reminders=await getAll("reminders");
-  const m=await getOne("meta","lastBackup");S.lastBackup=m&&m.k==="lastBackup"?m.v:null;
-  podarMiniaturas(new Set(S.photos.map(p=>p.id)));
+export async function loadAll() {
+  S.animals = await getAll("animals");
+  S.photos = await getAll("photos");
+  S.events = await getAll("events");
+  S.reminders = await getAll("reminders");
+  const m = await getOne("meta", "lastBackup");
+  S.lastBackup = m && m.k === "lastBackup" ? m.v : null;
+  podarMiniaturas(new Set(S.photos.map((p) => p.id)));
 }
 
 /** Aviso cuando el cambio se guardó pero no se pudo volver a leer la base. */
-export const NO_SE_ACTUALIZO="El cambio quedó guardado, pero la pantalla no se pudo actualizar. Cierra la app y vuelve a abrirla.";
+export const NO_SE_ACTUALIZO =
+  "El cambio quedó guardado, pero la pantalla no se pudo actualizar. Cierra la app y vuelve a abrirla.";
 /**
  * loadAll después de un cambio que ya quedó guardado. Si la lectura falla, no lanza: avisa con una
  * hoja que el cambio sí quedó (un «No se cambió nada» haría que el usuario lo repita). true si leyó bien.
  */
-export async function recargarDatos(){
-  try{await loadAll();return true}
-  catch(e){avisarFallo(e,NO_SE_ACTUALIZO);return false}
+export async function recargarDatos() {
+  try {
+    await loadAll();
+    return true;
+  } catch (e) {
+    avisarFallo(e, NO_SE_ACTUALIZO);
+    return false;
+  }
 }
 
 // El router registra su render aquí; así los demás módulos no lo importan.
-let renderFn:(keep?:boolean)=>void=()=>{};
-export const onRender=(fn:(keep?:boolean)=>void)=>{renderFn=fn};
+let renderFn: (keep?: boolean) => void = () => {};
+export const onRender = (fn: (keep?: boolean) => void) => {
+  renderFn = fn;
+};
 /** Vuelve a pintar la pantalla actual. `keep` = conservar el scroll. */
-export const requestRender=(keep?:boolean)=>renderFn(keep);
+export const requestRender = (keep?: boolean) => renderFn(keep);

@@ -9,16 +9,21 @@ import { cerrarHojas } from "../src/ui/sheet";
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1)!;
 async function dobleToque() {
   const f = hoja().querySelector("form")!;
-  f.requestSubmit(); f.requestSubmit();
+  f.requestSubmit();
+  f.requestSubmit();
   for (let i = 0; i < 10; i++) await tanda();
 }
 
 beforeAll(montarApp);
-beforeEach(async () => { await montarApp(); await ir("animal-a1"); });
+beforeEach(async () => {
+  await montarApp();
+  await ir("animal-a1");
+});
 afterEach(() => cerrarHojas());
 
 test("registro nuevo con «repetir»: un solo registro y un solo recordatorio", async () => {
-  const ev = (await filas("events")).length, rem = (await filas("reminders")).length;
+  const ev = (await filas("events")).length,
+    rem = (await filas("reminders")).length;
   tocar('[data-act="ev-new"]');
   hoja().querySelector<HTMLInputElement>("#e-rep")!.value = "30";
   await dobleToque();

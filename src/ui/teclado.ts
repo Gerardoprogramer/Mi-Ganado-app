@@ -16,54 +16,96 @@
 import { alCambiar } from "../lib/ocupado";
 
 /** Si el ajuste con visualViewport da problemas en algún iPhone, poner false deja solo el plan B. */
-export const AJUSTE_TECLADO=true;
+export const AJUSTE_TECLADO = true;
 /** Menos de esto no es un teclado (barras del navegador que aparecen y desaparecen). */
-export const MIN_TECLADO=120;
+export const MIN_TECLADO = 120;
 
 /** Parte visible de la pantalla para la hoja, o null si no hay teclado o los datos no son confiables. */
-export function zonaVisible(altoVentana:number,vv:{height:number;offsetTop:number}|null):{arriba:number;alto:number}|null{
-  if(!vv||!(altoVentana>0))return null;
-  const{height:h,offsetTop:t}=vv;
-  if(!Number.isFinite(h)||!Number.isFinite(t))return null;
-  if(altoVentana-h<MIN_TECLADO||h<150||t<0||t+h>altoVentana+2)return null;
-  return{arriba:Math.round(t),alto:Math.round(h)};
+export function zonaVisible(
+  altoVentana: number,
+  vv: { height: number; offsetTop: number } | null,
+): { arriba: number; alto: number } | null {
+  if (!vv || !(altoVentana > 0)) return null;
+  const { height: h, offsetTop: t } = vv;
+  if (!Number.isFinite(h) || !Number.isFinite(t)) return null;
+  if (altoVentana - h < MIN_TECLADO || h < 150 || t < 0 || t + h > altoVentana + 2) return null;
+  return { arriba: Math.round(t), alto: Math.round(h) };
 }
 
 /** Un campo donde se escribe (abre el teclado o la rueda de opciones de iOS). */
-export function escribe(el:{tagName?:string;type?:string;isContentEditable?:boolean}|null):boolean{
-  if(!el||!el.tagName)return false;
-  const t=el.tagName.toUpperCase();
-  if(t==="TEXTAREA"||t==="SELECT")return true;
-  if(t==="INPUT")return!/^(button|submit|reset|checkbox|radio|file|range|color|image|hidden)$/i.test(el.type||"text");
-  return!!el.isContentEditable;
+export function escribe(
+  el: { tagName?: string; type?: string; isContentEditable?: boolean } | null,
+): boolean {
+  if (!el || !el.tagName) return false;
+  const t = el.tagName.toUpperCase();
+  if (t === "TEXTAREA" || t === "SELECT") return true;
+  if (t === "INPUT")
+    return !/^(button|submit|reset|checkbox|radio|file|range|color|image|hidden)$/i.test(
+      el.type || "text",
+    );
+  return !!el.isContentEditable;
 }
 
-export function initTeclado(){
-  const raiz=document.documentElement,vv=window.visualViewport;
-  let escribiendo=false;
-  const aplicar=()=>{
-    const z=AJUSTE_TECLADO&&escribiendo?zonaVisible(window.innerHeight,vv?{height:vv.height,offsetTop:vv.offsetTop}:null):null;
-    if(z){
-      raiz.style.setProperty("--vv-arriba",z.arriba+"px");raiz.style.setProperty("--vv-alto",z.alto+"px");raiz.classList.add("teclado");
+export function initTeclado() {
+  const raiz = document.documentElement,
+    vv = window.visualViewport;
+  let escribiendo = false;
+  const aplicar = () => {
+    const z =
+      AJUSTE_TECLADO && escribiendo
+        ? zonaVisible(
+            window.innerHeight,
+            vv ? { height: vv.height, offsetTop: vv.offsetTop } : null,
+          )
+        : null;
+    if (z) {
+      raiz.style.setProperty("--vv-arriba", z.arriba + "px");
+      raiz.style.setProperty("--vv-alto", z.alto + "px");
+      raiz.classList.add("teclado");
       // Llevar el campo a la vista dentro de la hoja, ya con el tamaño nuevo. Otra vez un poco después,
       // por si el teclado todavía se estaba abriendo.
-      const a=document.activeElement as HTMLElement|null;
-      if(a&&a.closest(".sheet")){const llevar=()=>{if(document.activeElement===a)a.scrollIntoView({block:"nearest"})};llevar();setTimeout(llevar,60)}
-    }else if(raiz.classList.contains("teclado")){
-      raiz.classList.remove("teclado");raiz.style.removeProperty("--vv-arriba");raiz.style.removeProperty("--vv-alto");
+      const a = document.activeElement as HTMLElement | null;
+      if (a && a.closest(".sheet")) {
+        const llevar = () => {
+          if (document.activeElement === a) a.scrollIntoView({ block: "nearest" });
+        };
+        llevar();
+        setTimeout(llevar, 60);
+      }
+    } else if (raiz.classList.contains("teclado")) {
+      raiz.classList.remove("teclado");
+      raiz.style.removeProperty("--vv-arriba");
+      raiz.style.removeProperty("--vv-alto");
     }
   };
-  let t:ReturnType<typeof setTimeout>|undefined;
-  document.addEventListener("focusin",e=>{
-    if(!escribe(e.target as HTMLElement))return;
-    clearTimeout(t);escribiendo=true;document.body.classList.add("escribiendo");aplicar();
+  let t: ReturnType<typeof setTimeout> | undefined;
+  document.addEventListener("focusin", (e) => {
+    if (!escribe(e.target as HTMLElement)) return;
+    clearTimeout(t);
+    escribiendo = true;
+    document.body.classList.add("escribiendo");
+    aplicar();
   });
   // Al pasar de un campo a otro hay un focusout y enseguida un focusin: esperar un poco.
-  document.addEventListener("focusout",()=>{
+  document.addEventListener("focusout", () => {
     clearTimeout(t);
-    t=setTimeout(()=>{if(escribe(document.activeElement))return;escribiendo=false;document.body.classList.remove("escribiendo");aplicar()},120);
+    t = setTimeout(() => {
+      if (escribe(document.activeElement)) return;
+      escribiendo = false;
+      document.body.classList.remove("escribiendo");
+      aplicar();
+    }, 120);
   });
-  if(vv){vv.addEventListener("resize",aplicar);vv.addEventListener("scroll",aplicar)}
+  if (vv) {
+    vv.addEventListener("resize", aplicar);
+    vv.addEventListener("scroll", aplicar);
+  }
   // Al cerrar una hoja con el campo enfocado, algunos navegadores no avisan focusout.
-  alCambiar(()=>{if(escribiendo&&!escribe(document.activeElement)){escribiendo=false;document.body.classList.remove("escribiendo");aplicar()}});
+  alCambiar(() => {
+    if (escribiendo && !escribe(document.activeElement)) {
+      escribiendo = false;
+      document.body.classList.remove("escribiendo");
+      aplicar();
+    }
+  });
 }

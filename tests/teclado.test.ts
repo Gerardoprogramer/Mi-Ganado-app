@@ -24,8 +24,10 @@ test("sin teclado o con números raros no se toca nada (plan B)", () => {
 });
 
 test("qué campos abren el teclado", () => {
-  for (const t of ["text", "number", "search", "date", "tel", ""]) expect(escribe({ tagName: "INPUT", type: t }), t).toBe(true);
-  for (const t of ["button", "checkbox", "file", "submit", "radio"]) expect(escribe({ tagName: "INPUT", type: t }), t).toBe(false);
+  for (const t of ["text", "number", "search", "date", "tel", ""])
+    expect(escribe({ tagName: "INPUT", type: t }), t).toBe(true);
+  for (const t of ["button", "checkbox", "file", "submit", "radio"])
+    expect(escribe({ tagName: "INPUT", type: t }), t).toBe(false);
   expect(escribe({ tagName: "TEXTAREA" })).toBe(true);
   expect(escribe({ tagName: "SELECT" })).toBe(true);
   expect(escribe({ tagName: "BUTTON" })).toBe(false);
@@ -35,9 +37,13 @@ test("qué campos abren el teclado", () => {
 
 test("CSS: plan B siempre (92 % y desplazable), ajuste solo con la clase teclado, y nada flotando al escribir", () => {
   expect(APP).toMatch(/\.sheet\{[^}]*max-height:92vh;max-height:92dvh;overflow:auto/);
-  expect(APP).toContain("html.teclado .overlay{top:var(--vv-arriba);bottom:auto;height:var(--vv-alto)}");
+  expect(APP).toContain(
+    "html.teclado .overlay{top:var(--vv-arriba);bottom:auto;height:var(--vv-alto)}",
+  );
   expect(APP).toContain("html.teclado .sheet{max-height:calc(var(--vv-alto) - 8px)}");
-  expect(APP).toContain("body.escribiendo .tabs,body.escribiendo .fab,body.escribiendo .aviso-version{display:none}");
+  expect(APP).toContain(
+    "body.escribiendo .tabs,body.escribiendo .fab,body.escribiendo .aviso-version{display:none}",
+  );
   expect(AJUSTE_TECLADO).toBe(true);
 });
 

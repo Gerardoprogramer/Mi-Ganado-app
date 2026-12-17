@@ -22,18 +22,41 @@ initActions();
 initRouter();
 initTeclado();
 
-void (async()=>{
+void (async () => {
   // Si otra ventana actualiza la base, esta cierra su conexión: quitar hojas abiertas y mostrar el aviso.
-  alCerrarPorVersion(()=>{cerrarHojas();cerrarVisor();document.body.classList.remove("noscroll");requestRender()});
-  try{
-    setDB(await openDB(()=>{$("#app").innerHTML=avisoBaseHTML("bloqueada");tabs(null)}));
+  alCerrarPorVersion(() => {
+    cerrarHojas();
+    cerrarVisor();
+    document.body.classList.remove("noscroll");
+    requestRender();
+  });
+  try {
+    setDB(
+      await openDB(() => {
+        $("#app").innerHTML = avisoBaseHTML("bloqueada");
+        tabs(null);
+      }),
+    );
     await loadAll();
     // Si la app se cerró a mitad de una restauración, quedan fotos en `etapa`: se descartan (los datos no se tocaron).
-    try{await vaciarEtapa()}catch(e){console.warn("No se pudo vaciar la etapa:",e)}
-  }catch(e){console.warn("No se pudo abrir la base:",e);db?.close();setDB(null);setFalloBase(e instanceof NoSeAbrio?e.motivo:"error")}
+    try {
+      await vaciarEtapa();
+    } catch (e) {
+      console.warn("No se pudo vaciar la etapa:", e);
+    }
+  } catch (e) {
+    console.warn("No se pudo abrir la base:", e);
+    db?.close();
+    setDB(null);
+    setFalloBase(e instanceof NoSeAbrio ? e.motivo : "error");
+  }
   startRouter();
   // Pedir que el navegador no borre los datos solo. Es un extra: si falla, Respaldo ofrece pedirlo con un botón.
-  try{if(db&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(e=>console.warn("No se pudo pedir la protección:",e))}
-  catch(e){console.warn("No se pudo pedir la protección:",e)}
+  try {
+    if (db && navigator.storage && navigator.storage.persist)
+      navigator.storage.persist().catch((e) => console.warn("No se pudo pedir la protección:", e));
+  } catch (e) {
+    console.warn("No se pudo pedir la protección:", e);
+  }
   registerSW();
 })();

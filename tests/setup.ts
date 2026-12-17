@@ -12,14 +12,18 @@ class FileReaderNode {
   onerror: (() => void) | null = null;
   readAsDataURL(blob: Blob) {
     blob.arrayBuffer().then(
-      ab => {
+      (ab) => {
         const bytes = new Uint8Array(ab);
         let bin = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        for (let i = 0; i < bytes.length; i += 0x8000)
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         this.result = "data:" + (blob.type || "application/octet-stream") + ";base64," + btoa(bin);
         this.onload?.();
       },
-      e => { this.error = e; this.onerror?.(); },
+      (e) => {
+        this.error = e;
+        this.onerror?.();
+      },
     );
   }
 }

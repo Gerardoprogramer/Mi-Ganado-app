@@ -5,15 +5,25 @@ import { abrirApp, abrirFicha, agregarAnimal, FOTO_1, pestana, registrar, titulo
 
 test.use({ serviceWorkers: "allow" });
 
-test("abierta una vez con internet, abre y guarda sin señal", async ({ page, context, browserName }) => {
+test("abierta una vez con internet, abre y guarda sin señal", async ({
+  page,
+  context,
+  browserName,
+}) => {
   // En WebKit, Playwright no intercepta lo que pide el service worker: el index.html de su caché trae
   // upgrade-insecure-requests y no carga por http://localhost (ver sinUpgradeEnWebKit en ayudas.ts).
-  test.skip(browserName === "webkit", "WebKit: la caché del service worker no pasa por la ruta de prueba");
+  test.skip(
+    browserName === "webkit",
+    "WebKit: la caché del service worker no pasa por la ruta de prueba",
+  );
   const errores = await abrirApp(page);
 
   await test.step("con internet: Respaldo dice que ya está lista para usar sin internet", async () => {
     await pestana(page, "Respaldo");
-    await expect(page.getByText("✓ Lista para usar sin internet."), "Respaldo: el service worker no quedó listo").toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByText("✓ Lista para usar sin internet."),
+      "Respaldo: el service worker no quedó listo",
+    ).toBeVisible({ timeout: 30_000 });
     await agregarAnimal(page, { arete: "601", nombre: "Brisa" }, [FOTO_1]);
   });
 

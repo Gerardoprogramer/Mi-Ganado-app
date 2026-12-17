@@ -5,15 +5,58 @@ import { byId, coverOf, nombreA, pendientes, photosOf, urgentes } from "../src/m
 import { addDays, today } from "../src/lib/dates";
 import type { Animal, Foto, Recordatorio } from "../src/model/types";
 
-const animal = (o: Partial<Animal>): Animal => ({ id: "a", creado: 1, portadaId: null, arete: "", nombre: "", areteOficial: "", sexo: "H", raza: "", nacimiento: "", madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: "", estadoNota: "", notas: "", ...o });
-const foto = (id: string, fecha: string, creado: number, animalId = "a"): Foto => ({ id, animalId, fecha, nota: "", thumb: new Blob(), creado });
-const rec = (id: string, animalId: string, fecha: string, hecho = false): Recordatorio => ({ id, animalId, fecha, texto: id, hecho, hechoFecha: null, creado: 1 });
+const animal = (o: Partial<Animal>): Animal => ({
+  id: "a",
+  creado: 1,
+  portadaId: null,
+  arete: "",
+  nombre: "",
+  areteOficial: "",
+  sexo: "H",
+  raza: "",
+  nacimiento: "",
+  madre: "",
+  padre: "",
+  potrero: "",
+  estado: "finca",
+  estadoFecha: "",
+  estadoNota: "",
+  notas: "",
+  ...o,
+});
+const foto = (id: string, fecha: string, creado: number, animalId = "a"): Foto => ({
+  id,
+  animalId,
+  fecha,
+  nota: "",
+  thumb: new Blob(),
+  creado,
+});
+const rec = (id: string, animalId: string, fecha: string, hecho = false): Recordatorio => ({
+  id,
+  animalId,
+  fecha,
+  texto: id,
+  hecho,
+  hechoFecha: null,
+  creado: 1,
+});
 
-beforeEach(() => { S.animals = []; S.photos = []; S.events = []; S.reminders = []; });
+beforeEach(() => {
+  S.animals = [];
+  S.photos = [];
+  S.events = [];
+  S.reminders = [];
+});
 
 test("las fotos van por fecha y, el mismo día, en el orden en que se tomaron", () => {
-  S.photos = [foto("c", "2026-02-01", 1), foto("b", "2026-01-01", 9), foto("a", "2026-01-01", 2), foto("otro", "2025-01-01", 1, "x")];
-  expect(photosOf("a").map(p => p.id)).toEqual(["a", "b", "c"]);
+  S.photos = [
+    foto("c", "2026-02-01", 1),
+    foto("b", "2026-01-01", 9),
+    foto("a", "2026-01-01", 2),
+    foto("otro", "2025-01-01", 1, "x"),
+  ];
+  expect(photosOf("a").map((p) => p.id)).toEqual(["a", "b", "c"]);
   expect(photosOf(null)).toEqual([]);
 });
 
@@ -34,8 +77,15 @@ test("nombre en pantalla: el arete; si no, el nombre; si no, «Sin identificar»
 test("pendientes: sin hacer, de animales en finca que existen, por fecha; urgentes son los de hoy o antes", () => {
   const hoy = today();
   S.animals = [animal({ id: "a" }), animal({ id: "v", estado: "vendido" })];
-  S.reminders = [rec("manana", "a", addDays(hoy, 1)), rec("ayer", "a", addDays(hoy, -1)), rec("hoy", "a", hoy), rec("hecho", "a", hoy, true), rec("vendido", "v", hoy), rec("suelto", "no-existe", hoy)];
-  expect(pendientes().map(r => r.id)).toEqual(["ayer", "hoy", "manana"]);
+  S.reminders = [
+    rec("manana", "a", addDays(hoy, 1)),
+    rec("ayer", "a", addDays(hoy, -1)),
+    rec("hoy", "a", hoy),
+    rec("hecho", "a", hoy, true),
+    rec("vendido", "v", hoy),
+    rec("suelto", "no-existe", hoy),
+  ];
+  expect(pendientes().map((r) => r.id)).toEqual(["ayer", "hoy", "manana"]);
   expect(urgentes()).toBe(2);
   expect(byId("v")!.estado).toBe("vendido");
   expect(byId(null)).toBeUndefined();

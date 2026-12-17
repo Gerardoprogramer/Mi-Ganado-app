@@ -26,20 +26,29 @@ test.each([
   ["Eliminar animal (confirmación)", "[data-act=del-animal]"],
 ])("la hoja «%s» no tiene fallas", async (_, sel) => {
   await ir("animal-a1");
-  tocar(sel); await tanda();
+  tocar(sel);
+  await tanda();
   expect(document.querySelector(".overlay")).not.toBeNull();
   expect(await fallasAxe()).toEqual([]);
 });
 
 test("el visor de fotos no tiene fallas", async () => {
   await ir("animal-a1");
-  tocar(".hero"); await tanda(); await tanda();
+  tocar(".hero");
+  await tanda();
+  await tanda();
   expect(document.querySelector(".lb")).not.toBeNull();
   expect(await fallasAxe()).toEqual([]);
 });
 
-test.each([["la lista", ""], ["la ficha", "animal-a1"], ["Pendientes", "pendientes"], ["Respaldo", "ajustes"]])(
-  "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro", async (_, hash) => {
+test.each([
+  ["la lista", ""],
+  ["la ficha", "animal-a1"],
+  ["Pendientes", "pendientes"],
+  ["Respaldo", "ajustes"],
+])(
+  "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro",
+  async (_, hash) => {
     await ir(hash);
     const tocables = [...document.querySelectorAll<HTMLElement>("[data-act]")];
     expect(tocables.length).toBeGreaterThan(0);
@@ -47,11 +56,17 @@ test.each([["la lista", ""], ["la ficha", "animal-a1"], ["Pendientes", "pendient
       expect(["BUTTON", "A", "SELECT", "INPUT"], el.outerHTML.slice(0, 80)).toContain(el.tagName);
       expect(el.parentElement!.closest("button,a"), el.outerHTML.slice(0, 80)).toBeNull();
     }
-  });
+  },
+);
 
 test("las filas del historial y de recordatorios, y la portada, se pueden enfocar", async () => {
   await ir("animal-a1");
-  for (const sel of [".hero", "[data-act=ev-edit]", "[data-act=rem-edit]", "[data-act=rem-toggle]"]) {
+  for (const sel of [
+    ".hero",
+    "[data-act=ev-edit]",
+    "[data-act=rem-edit]",
+    "[data-act=rem-toggle]",
+  ]) {
     const el = document.querySelector<HTMLElement>(sel)!;
     el.focus();
     expect(document.activeElement, sel).toBe(el);

@@ -15,19 +15,28 @@ let listo = false;
 export async function montarApp() {
   if (!listo) {
     // Lo que jsdom no trae.
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() { }, removeEventListener() { } }));
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
     URL.createObjectURL = () => "blob:prueba";
-    URL.revokeObjectURL = () => { };
-    Element.prototype.scrollTo = function () { };
-    window.scrollTo = () => { };
-    const cuerpo = /<body>([\s\S]*)<\/body>/.exec(INDEX)![1].replace(/<script[\s\S]*?<\/script>/g, "");
+    URL.revokeObjectURL = () => {};
+    Element.prototype.scrollTo = function () {};
+    window.scrollTo = () => {};
+    const cuerpo = /<body>([\s\S]*)<\/body>/
+      .exec(INDEX)![1]
+      .replace(/<script[\s\S]*?<\/script>/g, "");
     document.documentElement.lang = /<html lang="([^"]+)"/.exec(INDEX)![1];
     document.title = /<title>([^<]+)<\/title>/.exec(INDEX)![1];
     document.body.innerHTML = cuerpo;
     await baseNueva();
     const { initActions } = await import("../src/actions");
     const { initRouter, startRouter } = await import("../src/router");
-    initActions(); initRouter(); startRouter();
+    initActions();
+    initRouter();
+    startRouter();
     listo = true;
   }
   await cargarEjemplo();
@@ -35,13 +44,22 @@ export async function montarApp() {
 
 /** Pone en la base y en S los datos del respaldo de ejemplo (las fotos con una miniatura cualquiera). */
 export async function cargarEjemplo() {
-  const f = FIXTURE as unknown as { animals: Animal[]; events: Evento[]; reminders: Recordatorio[]; photos: (Omit<Foto, "thumb"> & { data: string })[] };
+  const f = FIXTURE as unknown as {
+    animals: Animal[];
+    events: Evento[];
+    reminders: Recordatorio[];
+    photos: (Omit<Foto, "thumb"> & { data: string })[];
+  };
   S.animals = structuredClone(f.animals);
   S.events = structuredClone(f.events);
   S.reminders = structuredClone(f.reminders);
-  S.photos = f.photos.map(({ data: _, ...p }) => ({ ...p, thumb: new Blob(["x"], { type: "image/jpeg" }) }));
+  S.photos = f.photos.map(({ data: _, ...p }) => ({
+    ...p,
+    thumb: new Blob(["x"], { type: "image/jpeg" }),
+  }));
   S.lastBackup = null;
-  for (const t of ["animals", "events", "reminders", "photos", "full", "meta"] as const) await clear(t);
+  for (const t of ["animals", "events", "reminders", "photos", "full", "meta"] as const)
+    await clear(t);
   for (const a of S.animals) await put("animals", a);
   for (const e of S.events) await put("events", e);
   for (const r of S.reminders) await put("reminders", r);
@@ -53,11 +71,16 @@ export async function cargarEjemplo() {
 export async function ir(hash: string) {
   const { cerrarHojas } = await import("../src/ui/sheet");
   const { cerrarVisor } = await import("../src/ui/lightbox");
-  cerrarHojas(); cerrarVisor();
+  cerrarHojas();
+  cerrarVisor();
   // jsdom avisa el cambio de hash solo si el hash cambia; si es el mismo, se avisa a mano (como volver a entrar).
   if (location.hash.slice(1) === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
-  else { const listo = new Promise(r => window.addEventListener("hashchange", r, { once: true })); location.hash = hash; await listo; }
-  await new Promise(r => setTimeout(r, 0));
+  else {
+    const listo = new Promise((r) => window.addEventListener("hashchange", r, { once: true }));
+    location.hash = hash;
+    await listo;
+  }
+  await new Promise((r) => setTimeout(r, 0));
 }
 
 /** Toca un elemento como lo haría el dedo (click que sube por el documento). */
@@ -69,7 +92,7 @@ export function tocar(sel: string, dentro: ParentNode = document) {
 }
 
 /** Espera a que terminen las promesas pendientes (hojas que se abren tras un await). */
-export const tanda = () => new Promise(r => setTimeout(r, 0));
+export const tanda = () => new Promise((r) => setTimeout(r, 0));
 
 /**
  * Fallas de axe (WCAG 2.0, 2.1 y 2.2, niveles A y AA) en el documento, como texto legible.
@@ -78,9 +101,16 @@ export const tanda = () => new Promise(r => setTimeout(r, 0));
  */
 export async function fallasAxe(raiz: Element | Document = document) {
   const r = await axe.run(raiz as Element, {
-    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] },
+    runOnly: {
+      type: "tag",
+      values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"],
+    },
     rules: { "color-contrast": { enabled: false }, "target-size": { enabled: false } },
     resultTypes: ["violations"],
   });
-  return r.violations.flatMap(v => v.nodes.map(n => v.id + ": " + n.target.join(" ") + " — " + n.failureSummary?.split("\n")[1]?.trim()));
+  return r.violations.flatMap((v) =>
+    v.nodes.map(
+      (n) => v.id + ": " + n.target.join(" ") + " — " + n.failureSummary?.split("\n")[1]?.trim(),
+    ),
+  );
 }

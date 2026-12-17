@@ -5,7 +5,7 @@
 import ZIP from "./fixtures/respaldo-v2.zip?inline";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("../src/photos/process", async orig => ({
+vi.mock("../src/photos/process", async (orig) => ({
   ...(await orig<typeof import("../src/photos/process")>()),
   procesarFoto: async (f: Blob) => ({ full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) }),
 }));
@@ -21,7 +21,10 @@ const MENSAJE = "El cambio quedó guardado, pero la pantalla no se pudo actualiz
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1) ?? null;
 const textoHoja = () => hoja()?.textContent ?? "";
 async function esperar(f: () => boolean, que: string) {
-  for (let i = 0; i < 200; i++) { if (f()) return; await new Promise(r => setTimeout(r, 5)); }
+  for (let i = 0; i < 200; i++) {
+    if (f()) return;
+    await new Promise((r) => setTimeout(r, 5));
+  }
   throw new Error("No pasó: " + que);
 }
 /**
@@ -33,11 +36,24 @@ async function despuesDeIrA(hash: RegExp) {
   for (let i = 0; i < 5; i++) await tanda();
 }
 /** Desde ahora, leer tablas enteras (lo que hace loadAll) falla. */
-const romperLectura = () => vi.spyOn(IDBObjectStore.prototype, "getAll").mockImplementation(() => { throw new DOMException("se cayó", "UnknownError"); });
+const romperLectura = () =>
+  vi.spyOn(IDBObjectStore.prototype, "getAll").mockImplementation(() => {
+    throw new DOMException("se cayó", "UnknownError");
+  });
 
-beforeAll(async () => { await montarApp(); initPhotoInputs(); });
-beforeEach(async () => { vi.restoreAllMocks(); await montarApp(); cerrarHojas(); });
-afterEach(() => { vi.restoreAllMocks(); cerrarHojas(); });
+beforeAll(async () => {
+  await montarApp();
+  initPhotoInputs();
+});
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  await montarApp();
+  cerrarHojas();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  cerrarHojas();
+});
 
 test("animal nuevo: queda guardado una vez y el mensaje no dice «No se pudo guardar»", async () => {
   await ir("nuevo");
@@ -49,7 +65,7 @@ test("animal nuevo: queda guardado una vez y el mensaje no dice «No se pudo gua
   expect(textoHoja()).toContain(MENSAJE);
   expect(textoHoja()).not.toContain("No se pudo guardar");
   vi.restoreAllMocks();
-  expect((await filas("animals")).filter(a => a.arete === "777")).toHaveLength(1);
+  expect((await filas("animals")).filter((a) => a.arete === "777")).toHaveLength(1);
 });
 
 test("registro nuevo: avisa con la hoja, sin errores sin atender", async () => {
@@ -71,7 +87,7 @@ test("eliminar un animal: el aviso sigue a la vista en la lista, sin errores sin
   await despuesDeIrA(/^$/);
   expect(textoHoja()).toContain(MENSAJE);
   vi.restoreAllMocks();
-  expect((await filas("animals")).map(a => a.id)).not.toContain("a2");
+  expect((await filas("animals")).map((a) => a.id)).not.toContain("a2");
 });
 
 test("borrar todo: el aviso sigue a la vista en la lista", async () => {
@@ -79,7 +95,10 @@ test("borrar todo: el aviso sigue a la vista en la lista", async () => {
   tocar('[data-act="wipe"]');
   await esperar(() => !!hoja()?.querySelector('[data-x="y"]'), "primera confirmación");
   tocar('[data-x="y"]', hoja()!);
-  await esperar(() => !!hoja()?.textContent?.includes("no se puede deshacer"), "segunda confirmación");
+  await esperar(
+    () => !!hoja()?.textContent?.includes("no se puede deshacer"),
+    "segunda confirmación",
+  );
   romperLectura();
   tocar('[data-x="y"]', hoja()!);
   await despuesDeIrA(/^$/);
@@ -93,7 +112,10 @@ test("fotos de un animal: el mensaje no dice «No se cambió nada» si se guarda
   const antes = (await filas("photos")).length;
   ui.target = { type: "animal", id: "a1" };
   const input = document.querySelector<HTMLInputElement>("#inCam")!;
-  Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1])], "vaca.jpg", { type: "image/jpeg" })] });
+  Object.defineProperty(input, "files", {
+    configurable: true,
+    value: [new File([new Uint8Array([1])], "vaca.jpg", { type: "image/jpeg" })],
+  });
   romperLectura();
   input.dispatchEvent(new Event("change"));
   await esperar(() => !!hoja(), "hoja de aviso");
@@ -105,7 +127,8 @@ test("fotos de un animal: el mensaje no dice «No se cambió nada» si se guarda
 
 test("restaurar: si ya se restauró, no dice «No se pudo restaurar»", async () => {
   S.lastBackup = new Date().toISOString();
-  const b = atob(ZIP.slice(ZIP.indexOf(",") + 1)), a = new Uint8Array(b.length);
+  const b = atob(ZIP.slice(ZIP.indexOf(",") + 1)),
+    a = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
   romperLectura();
   const fin = restaurar(new File([a], "mi-ganado-respaldo.zip", { type: "application/zip" }));

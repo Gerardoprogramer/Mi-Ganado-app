@@ -7,7 +7,12 @@
 //   las orejas de la vaca. El maskable deja el dibujo dentro del círculo seguro (80 % del lado).
 
 /** Ícono del manifiesto: archivo dentro de public/, tamaño y uso. */
-export interface Icono { src: string; sizes: string; type: "image/png"; purpose: "any" | "maskable" }
+export interface Icono {
+  src: string;
+  sizes: string;
+  type: "image/png";
+  purpose: "any" | "maskable";
+}
 
 export const ICONOS: Icono[] = [
   { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

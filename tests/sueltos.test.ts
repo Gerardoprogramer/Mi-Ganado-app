@@ -17,7 +17,10 @@ test("sin datos sueltos no se muestra nada ni el botón", () => {
 });
 
 test("con datos sueltos dice cuántos y de qué tipo, y ofrece limpiarlos (no los borra)", () => {
-  const html = sueltosHTML({ full: ["f"], photos: ["p"], events: ["e1", "e2"], reminders: ["r"] }, 0);
+  const html = sueltosHTML(
+    { full: ["f"], photos: ["p"], events: ["e1", "e2"], reminders: ["r"] },
+    0,
+  );
   expect(html).toContain("2 fotos, 2 registros, 1 recordatorio");
   expect(html).toContain('data-act="limpiar-sueltos"');
 });
@@ -29,10 +32,36 @@ test("avisa las fotos antiguas que se conservaron solo en tamaño pequeño", () 
 });
 
 test("exploit: una foto sin foto completa entra al respaldo con su miniatura (antes se perdía)", async () => {
-  await put("animals", { id: "a1", creado: 1, portadaId: null, arete: "1", nombre: "", areteOficial: "", sexo: "H", raza: "", nacimiento: "", madre: "", padre: "", potrero: "", estado: "finca", estadoFecha: "", estadoNota: "", notas: "" });
-  await put("photos", { id: "p1", animalId: "a1", fecha: "2026-01-01", nota: "", creado: 1, thumb: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])], { type: "image/jpeg" }) });
+  await put("animals", {
+    id: "a1",
+    creado: 1,
+    portadaId: null,
+    arete: "1",
+    nombre: "",
+    areteOficial: "",
+    sexo: "H",
+    raza: "",
+    nacimiento: "",
+    madre: "",
+    padre: "",
+    potrero: "",
+    estado: "finca",
+    estadoFecha: "",
+    estadoNota: "",
+    notas: "",
+  });
+  await put("photos", {
+    id: "p1",
+    animalId: "a1",
+    fecha: "2026-01-01",
+    nota: "",
+    creado: 1,
+    thumb: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])], { type: "image/jpeg" }),
+  });
   await loadAll();
   const r = await leerArchivoRespaldo(await buildBackup());
-  expect(r.photos.map(p => p.id)).toEqual(["p1"]);
-  expect([...new Uint8Array(await (await r.leerFoto("p1")).arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 1]);
+  expect(r.photos.map((p) => p.id)).toEqual(["p1"]);
+  expect([...new Uint8Array(await (await r.leerFoto("p1")).arrayBuffer())]).toEqual([
+    0xff, 0xd8, 0xff, 1,
+  ]);
 });

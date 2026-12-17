@@ -6,13 +6,20 @@ import { montarApp, ir, fallasAxe } from "./a11y-entorno";
 import { FALTA_IDENTIFICACION } from "../src/views/form";
 import { S } from "../src/state";
 
-beforeEach(async () => { await montarApp(); await ir("nuevo"); });
-const enviar = () => document.querySelector("#fa")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+beforeEach(async () => {
+  await montarApp();
+  await ir("nuevo");
+});
+const enviar = () =>
+  document
+    .querySelector("#fa")!
+    .dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
 test("guardar sin identificación muestra el error bajo el arete y lleva el foco ahí", async () => {
   const antes = S.animals.length;
-  enviar(); await new Promise(r => setTimeout(r, 0));
+  enviar();
+  await new Promise((r) => setTimeout(r, 0));
   const p = $("#f-error");
   expect(p.hidden).toBe(false);
   expect(p.textContent).toBe(FALTA_IDENTIFICACION);
@@ -29,9 +36,11 @@ test("guardar sin identificación muestra el error bajo el arete y lleva el foco
 });
 
 test("al escribir el nombre, el error se quita", async () => {
-  enviar(); await new Promise(r => setTimeout(r, 0));
+  enviar();
+  await new Promise((r) => setTimeout(r, 0));
   const n = $<HTMLInputElement>("#f-nombre");
-  n.value = "Pinta"; n.dispatchEvent(new Event("input", { bubbles: true }));
+  n.value = "Pinta";
+  n.dispatchEvent(new Event("input", { bubbles: true }));
   expect($("#f-error").hidden).toBe(true);
   expect($("#f-arete").hasAttribute("aria-invalid")).toBe(false);
   expect($("#f-arete").hasAttribute("aria-describedby")).toBe(false);

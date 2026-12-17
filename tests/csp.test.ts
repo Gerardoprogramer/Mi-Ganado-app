@@ -5,7 +5,11 @@ import INDEX from "../index.html?raw";
 import { expect, test } from "vitest";
 import { CSP, cspCabecera, cspMeta } from "../csp";
 
-const FUENTES = import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true });
+const FUENTES = import.meta.glob<string>("../src/**/*.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 test("netlify.toml manda exactamente la CSP de csp.ts", () => {
   const m = /Content-Security-Policy = "([^"]+)"/.exec(TOML);

@@ -14,7 +14,9 @@ import { defineConfig, devices } from "@playwright/test";
 declare const process: { env: Record<string, string | undefined>; platform: string };
 const CI = !!process.env.CI;
 const PUERTO = 4173;
-const IPHONE_WEBKIT = process.env.IPHONE_WEBKIT === "1" || (process.platform !== "win32" && process.env.E2E_SOLO_CHROMIUM !== "1");
+const IPHONE_WEBKIT =
+  process.env.IPHONE_WEBKIT === "1" ||
+  (process.platform !== "win32" && process.env.E2E_SOLO_CHROMIUM !== "1");
 const { defaultBrowserType: _, ...pantallaIPhone } = devices["iPhone 13"];
 
 export default defineConfig({
@@ -36,7 +38,12 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "iphone", use: IPHONE_WEBKIT ? { ...devices["iPhone 13"] } : { ...pantallaIPhone, browserName: "chromium" } },
+    {
+      name: "iphone",
+      use: IPHONE_WEBKIT
+        ? { ...devices["iPhone 13"] }
+        : { ...pantallaIPhone, browserName: "chromium" },
+    },
     { name: "android", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {

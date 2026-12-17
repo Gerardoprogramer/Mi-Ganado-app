@@ -5,19 +5,32 @@ import { beforeEach, expect, test } from "vitest";
 import { montarApp, ir, tocar, tanda } from "./a11y-entorno";
 import { sheet, confirmBox, closeSheet, fondo } from "../src/ui/sheet";
 
-beforeEach(async () => { await montarApp(); await ir("animal-a1"); });
+beforeEach(async () => {
+  await montarApp();
+  await ir("animal-a1");
+});
 
 const tecla = (key: string, shiftKey = false) =>
-  (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+  (document.activeElement || document.body).dispatchEvent(
+    new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
+  );
 const hoja = () => document.querySelector<HTMLElement>(".overlay .sheet")!;
-const abrir = async (sel: string) => { const b = document.querySelector<HTMLElement>(sel)!; b.focus(); b.click(); await tanda(); return b };
+const abrir = async (sel: string) => {
+  const b = document.querySelector<HTMLElement>(sel)!;
+  b.focus();
+  b.click();
+  await tanda();
+  return b;
+};
 
 test("una hoja es una ventana modal con el nombre de su título y el resto de la página inerte", async () => {
   await abrir("[data-act=ev-new]");
   const s = hoja();
   expect(s.getAttribute("role")).toBe("dialog");
   expect(s.getAttribute("aria-modal")).toBe("true");
-  expect(document.getElementById(s.getAttribute("aria-labelledby")!)!.textContent).toBe("Nuevo registro");
+  expect(document.getElementById(s.getAttribute("aria-labelledby")!)!.textContent).toBe(
+    "Nuevo registro",
+  );
   expect(document.querySelector("#app")!.hasAttribute("inert")).toBe(true);
   expect(document.querySelector("#tabs")!.hasAttribute("inert")).toBe(true);
   // Los mensajes breves se siguen anunciando.
@@ -33,8 +46,10 @@ test("al abrir, el foco va al título de la hoja (no a un campo: no abre el tecl
 test("Tab y Mayús+Tab dan la vuelta dentro de la hoja", async () => {
   await abrir("[data-act=rem-new]");
   const botones = [...hoja().querySelectorAll<HTMLElement>("input,button,select,textarea")];
-  const primero = botones[0], ultimo = botones.at(-1)!;
-  ultimo.focus(); tecla("Tab");
+  const primero = botones[0],
+    ultimo = botones.at(-1)!;
+  ultimo.focus();
+  tecla("Tab");
   expect(document.activeElement).toBe(primero);
   tecla("Tab", true);
   expect(document.activeElement).toBe(ultimo);
@@ -56,8 +71,10 @@ test("Cancelar también devuelve el foco", async () => {
 });
 
 test("una pregunta (confirmBox) con Escape responde que no, y vuelve a la hoja de abajo", async () => {
-  const base = sheet("<h3>Abajo</h3><button id='x'>Algo</button>"), ob = fondo(base);
-  const x = base.querySelector<HTMLElement>("#x")!; x.focus();
+  const base = sheet("<h3>Abajo</h3><button id='x'>Algo</button>"),
+    ob = fondo(base);
+  const x = base.querySelector<HTMLElement>("#x")!;
+  x.focus();
   const r = confirmBox("¿Borrar?", "Borrar", true);
   await tanda();
   expect(ob.hasAttribute("inert")).toBe(true);
@@ -80,7 +97,9 @@ test("la hoja de progreso toma su nombre aunque el título llegue después", asy
   const s = sheet("", true);
   s.innerHTML = "<h3>Restaurando</h3>";
   await tanda();
-  expect(document.getElementById(s.getAttribute("aria-labelledby")!)!.textContent).toBe("Restaurando");
+  expect(document.getElementById(s.getAttribute("aria-labelledby")!)!.textContent).toBe(
+    "Restaurando",
+  );
   closeSheet(fondo(s));
 });
 
@@ -98,7 +117,10 @@ test("si al guardar la pantalla se vuelve a pintar, el foco vuelve al botón equ
 
 test("el visor es una ventana con nombre, el foco en Cerrar, Escape cierra y el foco vuelve a la foto que lo abrió", async () => {
   const foto = document.querySelector<HTMLElement>(".grid button")!;
-  foto.focus(); foto.click(); await tanda(); await tanda();
+  foto.focus();
+  foto.click();
+  await tanda();
+  await tanda();
   const lb = document.querySelector<HTMLElement>(".lb")!;
   expect(lb.getAttribute("role")).toBe("dialog");
   expect(lb.getAttribute("aria-modal")).toBe("true");
@@ -113,7 +135,10 @@ test("el visor es una ventana con nombre, el foco en Cerrar, Escape cierra y el 
 
 test("al cerrar el visor abierto desde la portada, el foco vuelve a la portada (ahora es un botón)", async () => {
   const hero = document.querySelector<HTMLElement>(".hero")!;
-  hero.focus(); hero.click(); await tanda(); await tanda();
+  hero.focus();
+  hero.click();
+  await tanda();
+  await tanda();
   tecla("Escape");
   expect(document.activeElement).toBe(hero);
 });

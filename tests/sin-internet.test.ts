@@ -4,9 +4,15 @@ import { expect, test } from "vitest";
 import { listaSinInternet } from "../src/pwa";
 import { instalarHTML, sinInternetHTML } from "../src/views/ajustes";
 
-const nav = (reg: unknown, controller: unknown, falla = false) => ({ serviceWorker: {
-  controller, getRegistration: async () => { if (falla) throw new Error("x"); return reg },
-} as unknown as Pick<ServiceWorkerContainer, "controller" | "getRegistration"> });
+const nav = (reg: unknown, controller: unknown, falla = false) => ({
+  serviceWorker: {
+    controller,
+    getRegistration: async () => {
+      if (falla) throw new Error("x");
+      return reg;
+    },
+  } as unknown as Pick<ServiceWorkerContainer, "controller" | "getRegistration">,
+});
 
 test("lista solo si hay un service worker activo que controla la página", async () => {
   expect(await listaSinInternet(nav({ active: {} }, {}))).toBe(true);
@@ -25,6 +31,10 @@ test("textos de Respaldo", () => {
 
 test("los pasos de instalación piden abrirla una vez con internet", () => {
   const h = instalarHTML();
-  expect(h).toContain("Abre la app instalada <b>una vez con internet</b>: así queda lista para usarla sin señal en la finca.");
-  expect(h.indexOf("una vez con internet")).toBeGreaterThan(h.indexOf("Agregar a pantalla de inicio"));
+  expect(h).toContain(
+    "Abre la app instalada <b>una vez con internet</b>: así queda lista para usarla sin señal en la finca.",
+  );
+  expect(h.indexOf("una vez con internet")).toBeGreaterThan(
+    h.indexOf("Agregar a pantalla de inicio"),
+  );
 });

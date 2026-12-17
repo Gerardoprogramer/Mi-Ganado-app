@@ -3,13 +3,31 @@
 // durante un respaldo, una restauración, una hoja abierta o el formulario de animal.
 import { expect, test, vi } from "vitest";
 // jsdom no tiene canvas: la foto «no se puede abrir», como una HEIC en Android. Basta para ver el trabajo.
-vi.mock("../src/photos/process", async orig => {
+vi.mock("../src/photos/process", async (orig) => {
   const o = await orig<typeof import("../src/photos/process")>();
-  return { ...o, procesarFoto: async () => { throw new o.FotoIlegible(); } };
+  return {
+    ...o,
+    procesarFoto: async () => {
+      throw new o.FotoIlegible();
+    },
+  };
 });
 import { crearActualizador, CADA_REVISION, type ContenedorSW, type RegistroSW } from "../src/pwa";
-import { montarAvisoVersion, puedeAvisar, avisoVersionHTML, TEXTO_VERSION, type Pantalla, type VistaAviso } from "../src/ui/version";
-import { empezarTrabajo, conTrabajo, hayTrabajo, avisarCambio, alCambiar } from "../src/lib/ocupado";
+import {
+  montarAvisoVersion,
+  puedeAvisar,
+  avisoVersionHTML,
+  TEXTO_VERSION,
+  type Pantalla,
+  type VistaAviso,
+} from "../src/ui/version";
+import {
+  empezarTrabajo,
+  conTrabajo,
+  hayTrabajo,
+  avisarCambio,
+  alCambiar,
+} from "../src/lib/ocupado";
 import CONFIG from "../vite.config.ts?raw";
 import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
 import { S, ui } from "../src/state";
@@ -21,19 +39,30 @@ import { openLightbox, cerrarVisor } from "../src/ui/lightbox";
 /** Service worker falso: estado y mensajes recibidos. */
 class SWFalso extends EventTarget {
   mensajes: unknown[] = [];
-  constructor(public state: string) { super() }
-  postMessage(m: unknown) { this.mensajes.push(m) }
-  pasarA(s: string) { this.state = s; this.dispatchEvent(new Event("statechange")) }
+  constructor(public state: string) {
+    super();
+  }
+  postMessage(m: unknown) {
+    this.mensajes.push(m);
+  }
+  pasarA(s: string) {
+    this.state = s;
+    this.dispatchEvent(new Event("statechange"));
+  }
 }
-class Contenedor extends EventTarget implements ContenedorSW { controller: ServiceWorker | null = null }
+class Contenedor extends EventTarget implements ContenedorSW {
+  controller: ServiceWorker | null = null;
+}
 class Registro extends EventTarget implements RegistroSW {
-  waiting: ServiceWorker | null = null; installing: ServiceWorker | null = null;
+  waiting: ServiceWorker | null = null;
+  installing: ServiceWorker | null = null;
   update = vi.fn(async () => undefined);
 }
 const sw = (s: string) => new SWFalso(s) as unknown as ServiceWorker;
 
 function armar(controlada = true) {
-  const c = new Contenedor(), r = new Registro();
+  const c = new Contenedor(),
+    r = new Registro();
   if (controlada) c.controller = sw("activated");
   let t = 1_000_000;
   const o = { recargar: vi.fn(), alHayNueva: vi.fn() };
@@ -41,11 +70,23 @@ function armar(controlada = true) {
   /** Llega una versión nueva: se instala y queda esperando. */
   const llega = () => {
     const w = new SWFalso("installing");
-    r.installing = w as unknown as ServiceWorker; r.dispatchEvent(new Event("updatefound"));
-    r.installing = null; r.waiting = w as unknown as ServiceWorker; w.pasarA("installed");
+    r.installing = w as unknown as ServiceWorker;
+    r.dispatchEvent(new Event("updatefound"));
+    r.installing = null;
+    r.waiting = w as unknown as ServiceWorker;
+    w.pasarA("installed");
     return w;
   };
-  return { c, r, a, o, llega, pasar: (ms: number) => { t += ms } };
+  return {
+    c,
+    r,
+    a,
+    o,
+    llega,
+    pasar: (ms: number) => {
+      t += ms;
+    },
+  };
 }
 
 test("una versión nueva que llega y espera avisa; la primera instalación no", () => {
@@ -62,8 +103,10 @@ test("una versión nueva que llega y espera avisa; la primera instalación no", 
 });
 
 test("si ya había una versión esperando al abrir, avisa enseguida", () => {
-  const c = new Contenedor(), r = new Registro();
-  c.controller = sw("activated"); r.waiting = sw("installed");
+  const c = new Contenedor(),
+    r = new Registro();
+  c.controller = sw("activated");
+  r.waiting = sw("installed");
   const alHayNueva = vi.fn();
   crearActualizador({ sw: c, reg: r, ahora: () => 0, recargar: vi.fn(), alHayNueva });
   expect(alHayNueva).toHaveBeenCalledTimes(1);
@@ -91,9 +134,12 @@ test("revisa al volver a la app como mucho una vez por hora; un fallo de red no 
   x.a.revisar();
   expect(x.r.update).not.toHaveBeenCalled(); // recién abierta: el navegador ya revisó
   x.pasar(CADA_REVISION);
-  x.a.revisar(); x.a.revisar();
+  x.a.revisar();
+  x.a.revisar();
   expect(x.r.update).toHaveBeenCalledTimes(1);
-  x.r.update.mockImplementation(async () => { throw new Error("sin red") });
+  x.r.update.mockImplementation(async () => {
+    throw new Error("sin red");
+  });
   x.a.revisar(true);
   x.r.update.mockImplementation(() => new Promise(() => {})); // señal mala: nunca responde
   x.a.revisar(true);
@@ -116,12 +162,31 @@ test("cuándo se puede avisar: cada caso", () => {
 /** Aviso con pantalla y vista falsas. */
 function aviso(hayNueva = true) {
   const p: Pantalla = { ...LIBRE };
-  let visible = false, tocar: (b: "luego" | "ya") => void = () => {}, volver = () => {};
-  const vista: VistaAviso = { mostrar: v => { visible = v }, alTocar: f => { tocar = f }, alVolver: f => { volver = f } };
+  let visible = false,
+    tocar: (b: "luego" | "ya") => void = () => {},
+    volver = () => {};
+  const vista: VistaAviso = {
+    mostrar: (v) => {
+      visible = v;
+    },
+    alTocar: (f) => {
+      tocar = f;
+    },
+    alVolver: (f) => {
+      volver = f;
+    },
+  };
   const a = { hayNueva: () => hayNueva, revisar: vi.fn(), actualizar: vi.fn() };
   const refrescar = montarAvisoVersion(a, () => ({ ...p, trabajo: hayTrabajo() }), vista);
   refrescar();
-  return { p, a, visto: () => visible, tocar: (b: "luego" | "ya") => tocar(b), volver: () => volver(), refrescar };
+  return {
+    p,
+    a,
+    visto: () => visible,
+    tocar: (b: "luego" | "ya") => tocar(b),
+    volver: () => volver(),
+    refrescar,
+  };
 }
 
 test("durante un respaldo o una restauración el aviso no sale, y sale al terminar", async () => {
@@ -129,28 +194,42 @@ test("durante un respaldo o una restauración el aviso no sale, y sale al termin
   expect(x.visto()).toBe(true);
   const fin = empezarTrabajo(); // crear respaldo
   expect(x.visto()).toBe(false);
-  fin(); fin(); // llamarlo de más no descuenta otro trabajo
+  fin();
+  fin(); // llamarlo de más no descuenta otro trabajo
   expect(x.visto()).toBe(true);
   let durante: boolean | null = null;
-  await conTrabajo(async () => { durante = x.visto() }); // restaurar
+  await conTrabajo(async () => {
+    durante = x.visto();
+  }); // restaurar
   expect(durante).toBe(false);
   expect(x.visto()).toBe(true);
-  await expect(conTrabajo(async () => { throw new Error("falló") })).rejects.toThrow();
+  await expect(
+    conTrabajo(async () => {
+      throw new Error("falló");
+    }),
+  ).rejects.toThrow();
   expect(hayTrabajo()).toBe(false);
   expect(x.visto()).toBe(true);
 });
 
 test("con el formulario de animal o una hoja abierta (registro a medio llenar) no sale", () => {
   const x = aviso();
-  x.p.ruta = "nuevo"; avisarCambio();
+  x.p.ruta = "nuevo";
+  avisarCambio();
   expect(x.visto()).toBe(false);
-  x.p.ruta = "editar-abc"; avisarCambio();
+  x.p.ruta = "editar-abc";
+  avisarCambio();
   expect(x.visto()).toBe(false);
-  x.p.ruta = "animal-abc"; x.p.hojas = 1; avisarCambio();
+  x.p.ruta = "animal-abc";
+  x.p.hojas = 1;
+  avisarCambio();
   expect(x.visto()).toBe(false);
-  x.p.hojas = 0; x.p.visor = true; avisarCambio();
+  x.p.hojas = 0;
+  x.p.visor = true;
+  avisarCambio();
   expect(x.visto()).toBe(false);
-  x.p.visor = false; avisarCambio();
+  x.p.visor = false;
+  avisarCambio();
   expect(x.visto()).toBe(true);
 });
 
@@ -193,12 +272,17 @@ test("el service worker no se activa solo: modo prompt y sin skipWaiting", () =>
 let appLista = false;
 async function app() {
   await montarApp();
-  if (!appLista) { initPhotoInputs(); initRestoreInput(); appLista = true; }
-  cerrarHojas(); cerrarVisor();
+  if (!appLista) {
+    initPhotoInputs();
+    initRestoreInput();
+    appLista = true;
+  }
+  cerrarHojas();
+  cerrarVisor();
 }
 /** Espera a que termine el trabajo en curso (como mucho ~2 s). */
 async function sinTrabajo() {
-  for (let i = 0; i < 400 && hayTrabajo(); i++) await new Promise(r => setTimeout(r, 5));
+  for (let i = 0; i < 400 && hayTrabajo(); i++) await new Promise((r) => setTimeout(r, 5));
   await tanda();
 }
 /** Elige `archivo` en el input `sel`, como lo hace el usuario. */
@@ -210,13 +294,20 @@ function elegir(sel: string, archivo: File) {
 /** Cuenta cuántas veces se avisa un cambio mientras corre `f`. */
 async function cambiosDurante(f: () => unknown) {
   let n = 0;
-  const dejar = alCambiar(() => { n++; });
-  try { await f(); } finally { dejar(); }
+  const dejar = alCambiar(() => {
+    n++;
+  });
+  try {
+    await f();
+  } finally {
+    dejar();
+  }
   return n;
 }
 
 test("preparar un respaldo cuenta como trabajo hasta que termina", async () => {
-  await app(); S.photos = [];
+  await app();
+  S.photos = [];
   await ir("ajustes");
   tocar('[data-act="bk-prepare"]');
   expect(hayTrabajo()).toBe(true);
@@ -226,7 +317,7 @@ test("preparar un respaldo cuenta como trabajo hasta que termina", async () => {
 
 test("restaurar un archivo cuenta como trabajo hasta que termina, aunque el archivo no sirva", async () => {
   await app();
-  vi.spyOn(console, "warn").mockImplementation(() => { });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   elegir("#inRestore", new File(["no es un respaldo"], "respaldo.zip"));
   expect(hayTrabajo()).toBe(true);
   await sinTrabajo();
@@ -236,7 +327,7 @@ test("restaurar un archivo cuenta como trabajo hasta que termina, aunque el arch
 
 test("recibir fotos de la cámara o la galería cuenta como trabajo hasta que termina", async () => {
   await app();
-  vi.spyOn(console, "warn").mockImplementation(() => { });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   for (const sel of ["#inCam", "#inGal"]) {
     ui.target = { type: "animal", id: "a1" };
     elegir(sel, new File(["x"], "foto.jpg", { type: "image/jpeg" }));
@@ -251,7 +342,11 @@ test("recibir fotos de la cámara o la galería cuenta como trabajo hasta que te
 test("abrir y cerrar una hoja o el visor, y cambiar de pantalla, avisan el cambio", async () => {
   await app();
   let o: HTMLElement | undefined;
-  expect(await cambiosDurante(() => { o = sheet("<p>Hoja</p>").parentElement!; })).toBe(1);
+  expect(
+    await cambiosDurante(() => {
+      o = sheet("<p>Hoja</p>").parentElement!;
+    }),
+  ).toBe(1);
   expect(await cambiosDurante(() => closeSheet(o))).toBe(1);
   expect(await cambiosDurante(() => openLightbox("a1", "p1"))).toBe(1);
   expect(document.querySelector(".lb")).not.toBeNull();

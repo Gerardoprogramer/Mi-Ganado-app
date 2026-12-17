@@ -4,10 +4,33 @@
 // para probar el escape (esc()) sin la red de la CSP: sin CSP, una carga sin escapar sí se ejecutaría.
 // Fuera: el peso (campo numérico: el navegador no deja escribir texto) y las fechas (selector de fecha).
 import { expect, test } from "@playwright/test";
-import { abrirApp, agregarAnimal, FOTO_1, hoja, irALista, llenarAnimal, pestana, recordar, registrar, titulo, tocarEnHoja, CAMPOS_ANIMAL, type DatosAnimal } from "./ayudas";
+import {
+  abrirApp,
+  agregarAnimal,
+  FOTO_1,
+  hoja,
+  irALista,
+  llenarAnimal,
+  pestana,
+  recordar,
+  registrar,
+  titulo,
+  tocarEnHoja,
+  CAMPOS_ANIMAL,
+  type DatosAnimal,
+} from "./ayudas";
 import { CARGAS, carga, revisar, seVeTalCual, vigilar } from "./vigilar";
 
-const CAMPOS_FICHA = ["arete", "nombre", "areteOficial", "raza", "madre", "padre", "potrero", "notas"] as const;
+const CAMPOS_FICHA = [
+  "arete",
+  "nombre",
+  "areteOficial",
+  "raza",
+  "madre",
+  "padre",
+  "potrero",
+  "notas",
+] as const;
 
 for (const sinCSP of [false, true]) {
   test.describe(sinCSP ? "sin CSP (solo el escape)" : "con la CSP de la app", () => {
@@ -18,14 +41,18 @@ for (const sinCSP of [false, true]) {
         const dialogos = await vigilar(page);
         const errores = await abrirApp(page);
         const c = (campo: string) => carga(tipo, campo);
-        const animal = Object.fromEntries(CAMPOS_FICHA.map(k => [k, c(k)])) as DatosAnimal;
+        const animal = Object.fromEntries(CAMPOS_FICHA.map((k) => [k, c(k)])) as DatosAnimal;
         const ficha = page.locator("#app");
 
         await test.step("formulario de animal nuevo → ficha", async () => {
           await agregarAnimal(page, animal, [FOTO_1], { revisarTitulo: false });
           await revisar(page, "ficha", dialogos);
-          await expect(titulo(page), "[ficha] campo «Arete»: el título no lo muestra tal cual").toHaveText("Arete " + c("arete"));
-          for (const k of CAMPOS_FICHA.slice(1)) await seVeTalCual(page, "ficha", CAMPOS_ANIMAL[k], c(k));
+          await expect(
+            titulo(page),
+            "[ficha] campo «Arete»: el título no lo muestra tal cual",
+          ).toHaveText("Arete " + c("arete"));
+          for (const k of CAMPOS_FICHA.slice(1))
+            await seVeTalCual(page, "ficha", CAMPOS_ANIMAL[k], c(k));
         });
 
         await test.step("registro, cambio de potrero y recordatorio → historial", async () => {
@@ -43,7 +70,13 @@ for (const sinCSP of [false, true]) {
           await hoja(page).getByLabel("Tipo").selectOption({ label: "Nota" });
           await revisar(page, "hoja de registro", dialogos);
           // Solo salen los detalles de 60 letras o menos.
-          if (c("detalle").length <= 60) await expect(hoja(page).getByRole("group", { name: "Usados antes" }).getByRole("button", { name: c("detalle"), exact: true }), "[hoja de registro] «Usados antes»: el detalle no sale tal cual").toBeVisible();
+          if (c("detalle").length <= 60)
+            await expect(
+              hoja(page)
+                .getByRole("group", { name: "Usados antes" })
+                .getByRole("button", { name: c("detalle"), exact: true }),
+              "[hoja de registro] «Usados antes»: el detalle no sale tal cual",
+            ).toBeVisible();
           await tocarEnHoja(page, "Cancelar");
         });
 
@@ -52,7 +85,10 @@ for (const sinCSP of [false, true]) {
           await page.locator(".lb").getByRole("button", { name: "Editar" }).click();
           await hoja(page).getByLabel("Nota").fill(c("notaFoto"));
           await tocarEnHoja(page, "Guardar");
-          await expect(page.locator("#lbc"), "[visor] campo «Nota»: no se ve tal cual").toContainText(c("notaFoto"));
+          await expect(
+            page.locator("#lbc"),
+            "[visor] campo «Nota»: no se ve tal cual",
+          ).toContainText(c("notaFoto"));
           await revisar(page, "visor", dialogos);
           await page.keyboard.press("Escape");
         });
@@ -61,14 +97,22 @@ for (const sinCSP of [false, true]) {
           await irALista(page);
           await revisar(page, "lista", dialogos);
           await seVeTalCual(page, "lista", "Nombre", c("nombre"));
-          await expect(page.getByLabel("Filtrar por potrero").locator("option").filter({ hasText: c("potreroNuevo") }), "[lista] filtro de potrero: la opción no sale tal cual").toHaveAttribute("value", c("potreroNuevo"));
+          await expect(
+            page
+              .getByLabel("Filtrar por potrero")
+              .locator("option")
+              .filter({ hasText: c("potreroNuevo") }),
+            "[lista] filtro de potrero: la opción no sale tal cual",
+          ).toHaveAttribute("value", c("potreroNuevo"));
           const buscar = page.getByLabel("Buscar animal");
           await buscar.fill(c("busqueda"));
           await expect(page.locator("#lista")).toContainText("Sin resultados");
           // Al volver, la lista se arma de nuevo con lo buscado dentro del atributo value.
           await pestana(page, "Pendientes");
           await pestana(page, "Mi hato");
-          await expect(buscar, "[lista] búsqueda: el texto buscado no vuelve tal cual").toHaveValue(c("busqueda"));
+          await expect(buscar, "[lista] búsqueda: el texto buscado no vuelve tal cual").toHaveValue(
+            c("busqueda"),
+          );
           await revisar(page, "lista con búsqueda", dialogos);
           await buscar.fill("");
         });
@@ -86,7 +130,11 @@ for (const sinCSP of [false, true]) {
           await ficha.locator(".acts-ficha").getByRole("button", { name: "Editar" }).click();
           await revisar(page, "formulario de edición", dialogos);
           const esperado: DatosAnimal = { ...animal, potrero: c("potreroNuevo") };
-          for (const k of CAMPOS_FICHA) await expect(page.locator("#fa").getByLabel(CAMPOS_ANIMAL[k], { exact: true }), `[formulario de edición] campo «${CAMPOS_ANIMAL[k]}»: el valor no vuelve tal cual`).toHaveValue(esperado[k]!);
+          for (const k of CAMPOS_FICHA)
+            await expect(
+              page.locator("#fa").getByLabel(CAMPOS_ANIMAL[k], { exact: true }),
+              `[formulario de edición] campo «${CAMPOS_ANIMAL[k]}»: el valor no vuelve tal cual`,
+            ).toHaveValue(esperado[k]!);
         });
 
         await test.step("vender con detalle de salida", async () => {
@@ -101,7 +149,14 @@ for (const sinCSP of [false, true]) {
           // Otro animal en finca con el mismo arete: la pregunta lleva el arete.
           await agregarAnimal(page, { arete: c("arete") });
           await agregarAnimal(page, { arete: c("arete") });
-          await expect(hoja(page).getByRole("heading"), "[pregunta de arete repetido] el arete no sale tal cual").toHaveText("Ya tienes otro animal en finca con el arete " + c("arete") + ". ¿Guardar de todos modos?");
+          await expect(
+            hoja(page).getByRole("heading"),
+            "[pregunta de arete repetido] el arete no sale tal cual",
+          ).toHaveText(
+            "Ya tienes otro animal en finca con el arete " +
+              c("arete") +
+              ". ¿Guardar de todos modos?",
+          );
           await revisar(page, "pregunta de arete repetido", dialogos);
           await tocarEnHoja(page, "Cancelar");
         });

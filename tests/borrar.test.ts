@@ -8,7 +8,14 @@ import { S, loadAll } from "../src/state";
 import { baseNueva, filas } from "./helpers";
 import type { Animal, Foto } from "../src/model/types";
 
-const foto = (id: string, animalId: string): Foto => ({ id, animalId, fecha: "2026-01-01", nota: "", thumb: new Blob(["t"]), creado: 1 });
+const foto = (id: string, animalId: string): Foto => ({
+  id,
+  animalId,
+  fecha: "2026-01-01",
+  nota: "",
+  thumb: new Blob(["t"]),
+  creado: 1,
+});
 
 beforeEach(async () => {
   await baseNueva();
@@ -16,34 +23,77 @@ beforeEach(async () => {
     await put("animals", { id } as Animal);
     await put("photos", foto("f-" + id, id));
     await put("full", { id: "f-" + id, blob: new Blob(["f"]) });
-    await put("events", { id: "e-" + id, animalId: id, tipo: "Nota", fecha: "2026-01-01", detalle: "", peso: "", potrero: "", creado: 1 });
-    await put("reminders", { id: "r-" + id, animalId: id, fecha: "2026-01-01", texto: "x", hecho: false, creado: 1 });
+    await put("events", {
+      id: "e-" + id,
+      animalId: id,
+      tipo: "Nota",
+      fecha: "2026-01-01",
+      detalle: "",
+      peso: "",
+      potrero: "",
+      creado: 1,
+    });
+    await put("reminders", {
+      id: "r-" + id,
+      animalId: id,
+      fecha: "2026-01-01",
+      texto: "x",
+      hecho: false,
+      creado: 1,
+    });
   }
   await put("meta", { k: "lastBackup", v: "2026-01-01T00:00:00.000Z" });
   await loadAll();
 });
 
 const todo = async () => ({
-  animals: (await filas("animals")).length, photos: (await filas("photos")).length, full: (await filas("full")).length,
-  events: (await filas("events")).length, reminders: (await filas("reminders")).length, meta: (await filas("meta")).length,
+  animals: (await filas("animals")).length,
+  photos: (await filas("photos")).length,
+  full: (await filas("full")).length,
+  events: (await filas("events")).length,
+  reminders: (await filas("reminders")).length,
+  meta: (await filas("meta")).length,
 });
 
 test("borrarAnimal borra el animal y todo lo suyo, y nada de los demás", async () => {
   await borrarAnimal("a1");
-  expect(await todo()).toEqual({ animals: 1, photos: 1, full: 1, events: 1, reminders: 1, meta: 1 });
+  expect(await todo()).toEqual({
+    animals: 1,
+    photos: 1,
+    full: 1,
+    events: 1,
+    reminders: 1,
+    meta: 1,
+  });
 });
 
 test("exploit: si un borrado falla a medias, borrarAnimal no deja nada a medio borrar", async () => {
   // Borrar los recordatorios falla después de haber borrado fotos y registros en la misma transacción.
-  const proto: IDBObjectStore = Object.getPrototypeOf(db!.transaction("reminders").objectStore("reminders"));
+  const proto: IDBObjectStore = Object.getPrototypeOf(
+    db!.transaction("reminders").objectStore("reminders"),
+  );
   // oxlint-disable-next-line typescript/unbound-method -- se llama con original.call(this, …)
   const original = proto.delete;
-  const spy = vi.spyOn(proto, "delete").mockImplementation(function (this: IDBObjectStore, k: IDBValidKey | IDBKeyRange) {
+  const spy = vi.spyOn(proto, "delete").mockImplementation(function (
+    this: IDBObjectStore,
+    k: IDBValidKey | IDBKeyRange,
+  ) {
     if (this.name === "reminders") throw new Error("falla a mitad");
     return original.call(this, k);
   });
-  try { await expect(borrarAnimal("a1")).rejects.toThrow("falla a mitad"); } finally { spy.mockRestore(); }
-  expect(await todo()).toEqual({ animals: 2, photos: 2, full: 2, events: 2, reminders: 2, meta: 1 });
+  try {
+    await expect(borrarAnimal("a1")).rejects.toThrow("falla a mitad");
+  } finally {
+    spy.mockRestore();
+  }
+  expect(await todo()).toEqual({
+    animals: 2,
+    photos: 2,
+    full: 2,
+    events: 2,
+    reminders: 2,
+    meta: 1,
+  });
 });
 
 // H7: borrarAnimal tomaba la lista de fotos, registros y recordatorios de S (la copia en memoria).
@@ -51,11 +101,29 @@ test("exploit: si un borrado falla a medias, borrarAnimal no deja nada a medio b
 test("exploit: borra lo del animal aunque la copia en memoria esté desactualizada", async () => {
   await put("photos", foto("f-nueva", "a1"));
   await put("full", { id: "f-nueva", blob: new Blob(["f"]) });
-  await put("events", { id: "e-nuevo", animalId: "a1", tipo: "Nota", fecha: "2026-01-02", detalle: "", peso: "", potrero: "", creado: 2 });
-  S.photos = []; S.events = []; S.reminders = []; // S no sabe nada de lo del animal
+  await put("events", {
+    id: "e-nuevo",
+    animalId: "a1",
+    tipo: "Nota",
+    fecha: "2026-01-02",
+    detalle: "",
+    peso: "",
+    potrero: "",
+    creado: 2,
+  });
+  S.photos = [];
+  S.events = [];
+  S.reminders = []; // S no sabe nada de lo del animal
   await borrarAnimal("a1");
-  expect(await todo()).toEqual({ animals: 1, photos: 1, full: 1, events: 1, reminders: 1, meta: 1 });
-  expect((await filas("photos")).map(p => p.animalId)).toEqual(["a2"]);
+  expect(await todo()).toEqual({
+    animals: 1,
+    photos: 1,
+    full: 1,
+    events: 1,
+    reminders: 1,
+    meta: 1,
+  });
+  expect((await filas("photos")).map((p) => p.animalId)).toEqual(["a2"]);
 });
 
 test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () => {
@@ -65,6 +133,20 @@ test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () =
   spy.mockClear();
   await borrarTodo();
   expect(spy).toHaveBeenCalledTimes(1);
-  expect(spy.mock.calls[0][0]).toEqual(["animals", "photos", "full", "events", "reminders", "meta"]);
-  expect(await todo()).toEqual({ animals: 0, photos: 0, full: 0, events: 0, reminders: 0, meta: 0 });
+  expect(spy.mock.calls[0][0]).toEqual([
+    "animals",
+    "photos",
+    "full",
+    "events",
+    "reminders",
+    "meta",
+  ]);
+  expect(await todo()).toEqual({
+    animals: 0,
+    photos: 0,
+    full: 0,
+    events: 0,
+    reminders: 0,
+    meta: 0,
+  });
 });
