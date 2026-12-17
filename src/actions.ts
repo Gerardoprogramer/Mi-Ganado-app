@@ -1,7 +1,7 @@
 import { soltarBorrador } from "./photos/urls";
 import { $, closestFrom, leerForm } from "./lib/dom";
 import type { Animal, Estado, Sexo } from "./model/types";
-import { uid } from "./lib/text";
+import { claveArete, uid } from "./lib/text";
 import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
 import { borrarAnimal, borrarTodo, guardarAnimal } from "./db/repo";
@@ -90,7 +90,7 @@ export function initActions(){
     const d=leerForm(form),id=currentId(),old=id?byId(id):null;
     const arete=d.arete.trim(),nombre=d.nombre.trim();
     if(!arete&&!nombre&&!d.areteOficial.trim()){marcarFaltaIdentificacion(form);return}
-    if(arete&&S.animals.some(a=>a.arete===arete&&a.id!==id&&a.estado==="finca")&&!await confirmBox("Ya tienes otro animal en finca con el arete "+arete+". ¿Guardar de todos modos?","Guardar"))return;
+    if(arete&&S.animals.some(a=>claveArete(a.arete)===claveArete(arete)&&a.id!==id&&a.estado==="finca")&&!await confirmBox("Ya tienes otro animal en finca con el arete "+arete+". ¿Guardar de todos modos?","Guardar"))return;
     let nac=d.nacimiento;if(!nac&&d.meses!==""&&+d.meses>=0)nac=addMonths(today(),-Math.round(+d.meses));
     // Copia nueva: el animal en memoria (S) no cambia hasta que la base confirma.
     const a:Animal=Object.assign({},old||{id:uid(),creado:Date.now(),portadaId:null},{arete,nombre,areteOficial:d.areteOficial.trim(),sexo:d.sexo as Sexo,raza:d.raza.trim(),nacimiento:nac||"",madre:d.madre.trim(),padre:d.padre.trim(),potrero:d.potrero.trim(),estado:d.estado as Estado,estadoFecha:d.estado==="finca"?"":d.estadoFecha,estadoNota:d.estado==="finca"?"":d.estadoNota.trim(),notas:d.notas.trim()});
