@@ -32,8 +32,8 @@ export function render(keep?:boolean){
   else if(h==="pendientes"){app.innerHTML=viewPend();tab="pendientes"}
   else if(h==="ajustes"){app.innerHTML=viewAjustes();tab="ajustes";void ajustesExtra()}
   else if(h==="nuevo"){app.innerHTML=viewForm(null)}
-  else if(/^editar-/.test(h)){app.innerHTML=viewForm(currentId())}
-  else if(/^animal-/.test(h)){app.innerHTML=viewAnimal(currentId())}
+  else if(h.startsWith("editar-")){app.innerHTML=viewForm(currentId())}
+  else if(h.startsWith("animal-")){app.innerHTML=viewAnimal(currentId())}
   else{app.innerHTML=viewList();renderList();tab="hato"}
   tabs(tab);
   if(clave)enfocar(app.querySelector<HTMLElement>(clave));
