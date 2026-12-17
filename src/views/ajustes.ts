@@ -57,7 +57,7 @@ export async function ajustesExtra(){
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
     $("#stor").textContent=cuantos()+". Espacio usado: "+mb(e.usage||0)+".";
-  }catch(x){const s=$("#stor");if(s)s.textContent=cuantos()+"."}
+  }catch{const s=$("#stor");if(s)s.textContent=cuantos()+"."}
   try{
     const p=await navigator.storage.persisted();const el=$("#persist");if(!el)return;
     el.innerHTML=p?'<span class="ok">✓ El celular protege estos datos de borrado automático.</span>':'<p class="persist-txt">El navegador podría borrar los datos si se queda sin espacio. Instalar la app y hacer respaldos lo evita.</p><button class="btn block" data-act="persist">Pedir protección de datos</button>';
