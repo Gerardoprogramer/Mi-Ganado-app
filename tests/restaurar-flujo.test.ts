@@ -141,6 +141,22 @@ test("si el navegador no guarda fotos (Blob) y el respaldo las trae, avisa antes
   expect(await foto()).toBe(antes);
 });
 
+test("un archivo que el celular no deja leer (se movió, sin permiso): su propio mensaje, no «dañado»", async () => {
+  class Movido extends File {
+    override slice() {
+      return {
+        arrayBuffer: () => Promise.reject(new DOMException("movido", "NotReadableError")),
+      } as unknown as Blob;
+    }
+  }
+  await restaurar(new Movido([new Uint8Array(5000)], "mi-ganado-respaldo-2026-03-10.zip"));
+  const s = await hojaCon("No se pudo leer el archivo.");
+  expect(s.textContent).toContain("elígelo otra vez");
+  expect(s.textContent).toContain("No se cambió nada. Código: SIN-LECTURA.");
+  expect(s.textContent).not.toContain("dañado");
+  expect(await foto()).toBe(antes);
+});
+
 test("la hoja dice qué trae el archivo; Cancelar no cambia nada", async () => {
   const p = restaurar(archivoZip());
   const s = await hojaCon("Restaurar respaldo");

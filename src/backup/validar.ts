@@ -19,6 +19,18 @@ export class RespaldoInvalido extends Error {
   override name = "RespaldoInvalido";
 }
 
+/** El respaldo lo hizo una versión de la app más nueva que esta (su formato todavía no se conoce aquí). */
+export class VersionNueva extends RespaldoInvalido {
+  override name = "VersionNueva";
+}
+/** Formato más nuevo que conoce esta copia de la app. */
+export const VERSION_MAX = 2;
+const revisarVersion = (v: unknown, esperada: number) => {
+  if (typeof v === "number" && Number.isInteger(v) && v > VERSION_MAX)
+    throw new VersionNueva("version: " + v + " (esta app conoce hasta " + VERSION_MAX + ")");
+  if (v !== esperada) fallo("version", "versión no soportada");
+};
+
 /** El archivo pesa más de lo que el celular puede leer con seguridad. */
 export class ArchivoDemasiadoGrande extends RespaldoInvalido {
   override name = "ArchivoDemasiadoGrande";
@@ -192,7 +204,7 @@ function filas<T extends { id: string }>(
 export function validarRespaldo(v: unknown): RespaldoV1 {
   const o = objeto(v, "respaldo");
   if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
-  if (o.version !== 1) fallo("version", "versión no soportada");
+  revisarVersion(o.version, 1);
   return {
     app: "mi-ganado",
     version: 1,
@@ -209,7 +221,7 @@ export function validarRespaldo(v: unknown): RespaldoV1 {
 export function validarDatosV2(v: unknown): DatosV2 {
   const o = objeto(v, "datos");
   if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
-  if (o.version !== 2) fallo("version", "versión no soportada");
+  revisarVersion(o.version, 2);
   return {
     app: "mi-ganado",
     version: 2,

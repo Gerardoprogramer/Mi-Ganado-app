@@ -48,7 +48,7 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y res
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
-                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion y respaldo-manipulado
+                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion, respaldo-manipulado y respaldo-llegada (Android: otros nombres y tipos, archivo cambiado o borrado), y entre-motores (respaldo de WebKit restaurado en Chromium y al revés, con la estructura de los dos ZIP comparada campo por campo; solo con `E2E_ENTRE_MOTORES=1`, job propio del CI en Linux). `node.d.ts`: lo poco de Node que usan los e2e
 .github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
 .oxlintrc.json          oxlint: reglas activas y las apagadas a propósito, cada una con su motivo
 .prettierrc.json        Prettier (printWidth 100) y .prettierignore (lo que no formatea)
@@ -185,7 +185,8 @@ fotos/<id>.jpg    la foto completa de cada foto de datos.json (si falta, la mini
   - revisa el CRC y que el tamaño declarado sea el real;
   - topes: 20001 entradas, 64 MB para `datos.json` y 15 MB por foto.
 - Cada foto de `datos.json` tiene exactamente su archivo, y no sobra ninguno. Se revisa que sea JPEG y se recodifica al restaurar.
-- Al elegir un archivo se miran los primeros bytes, no el nombre: `PK` es ZIP y `{` es JSON v1. Cualquier otra cosa da el mensaje «no es un respaldo de Mi Ganado».
+- Al elegir un archivo se miran los primeros bytes, no el nombre ni el tipo (cambian al pasar por WhatsApp, Drive o Descargas): `PK` es ZIP y `{` es JSON v1. Cualquier otra cosa da el mensaje «no es un respaldo de Mi Ganado».
+- Si el archivo no sirve, cada causa tiene su mensaje y termina con «Código: …» (`motivoArchivo` en `backup/restore.ts`): `NO-ES` (ni ZIP ni JSON de la app), `VACIO` (0 bytes; Chrome también da 0 si el archivo se borró después de elegirlo), `INCOMPLETO` (ZIP sin su final o JSON cortado), `REEMPACADO` (otra app volvió a armar el ZIP: compresión, «data descriptor», campos extra, comentario o los archivos dentro de una carpeta, como al descomprimir y comprimir en Archivos de iOS), `SIN-LECTURA` (el navegador no deja leer: `NotReadableError`, `NotFoundError`, `SecurityError`…; se movió, se borró o cambió después de elegirlo), `VERSION` (de una versión más nueva de la app), `GRANDE` y `DANADO` (lo demás: CRC, estructura, datos). Un error de lectura nunca se muestra como «dañado».
 
 **v1 (respaldos de antes): JSON**, que se sigue restaurando:
 
@@ -256,13 +257,13 @@ Pruebas de extremo a extremo (`e2e/`):
 - La primera vez: `npx playwright install chromium webkit`.
 - Corren contra la app compilada en `http://localhost:4173` (si ya hay un `npm run preview` abierto, lo usan tal cual: cerrarlo para probar cambios nuevos).
 - «Hoy» es siempre el 10 de marzo de 2026 (`page.clock`), para que Pendientes no dependa del día.
-- Proyecto `iphone`: WebKit con pantalla de iPhone 13. En Windows usa Chromium con esa pantalla: el WebKit de Playwright para Windows no guarda `Blob` en IndexedDB (no se pueden guardar fotos). `IPHONE_WEBKIT=1` lo fuerza. Proyecto `android`: Chromium con pantalla de Pixel 7.
+- Proyecto `iphone`: WebKit con pantalla de iPhone 13. En Windows usa Chromium con esa pantalla: en los contextos efímeros que arma Playwright (como la navegación privada) WebKit no guarda `Blob` en IndexedDB, en Windows y en Linux (no se pueden guardar fotos). Con perfil persistente sí (`launchPersistentContext`, como hace `entre-motores.spec.ts`). `IPHONE_WEBKIT=1` lo fuerza. Proyecto `android`: Chromium con pantalla de Pixel 7.
 - En WebKit la prueba quita `upgrade-insecure-requests` del `index.html` que sirve (WebKit lo aplica también a `http://localhost`). El resto de la CSP se aplica igual.
 - Seguridad: `inyeccion.spec.ts` corre cada carga con la CSP y sin ella (`bypassCSP`), para probar `esc()` solo. Una prueba falla si algo se ejecutó, si la CSP bloqueó algo (llegó al HTML sin escapar), si aparecen elementos o atributos `on*`, o si el texto no se ve tal cual; el mensaje dice la pantalla y el campo.
 - WebKit de Playwright no es Safari de iOS: cámara, «Guardar en Archivos», pantalla de inicio y teclado se siguen probando a mano.
 - Sin regresión visual por capturas: mantenerla cuesta más de lo que aporta aquí.
 
-CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm run lint`, `npm run format:check`, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
+CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm run lint`, `npm run format:check`, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Un job aparte, «entre-motores», instala WebKit y Chromium y corre solo `e2e/entre-motores.spec.ts`, en paralelo; deja los dos respaldos como artefacto. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
 
 Pruebas en computadora:
 

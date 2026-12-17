@@ -1,8 +1,9 @@
 // Pruebas de extremo a extremo (npm run test:e2e): la app compilada (npm run build) servida con
 // vite preview, con su CSP y su service worker, en un navegador de verdad con pantalla de celular.
 // - iphone: WebKit (el motor de Safari) con pantalla, toque y user agent de iPhone 13.
-//   En Windows, Chromium con esa misma pantalla: el WebKit de Playwright para Windows no guarda
-//   Blob en IndexedDB (la transacción queda colgada sin error), así que no se pueden guardar fotos.
+//   En Windows, Chromium con esa misma pantalla: en los contextos efímeros de Playwright (como la
+//   navegación privada) WebKit no guarda Blob en IndexedDB, así que no se pueden guardar fotos.
+//   Pasa también en Linux; con perfil persistente sí los guarda (ver e2e/entre-motores.spec.ts).
 //   IPHONE_WEBKIT=1 lo fuerza igual (para revisar si una versión nueva de Playwright ya lo corrigió).
 //   E2E_SOLO_CHROMIUM=1 (el CI) usa Chromium también para el iPhone: un solo navegador que instalar.
 // - android: Chromium con pantalla, toque y user agent de Pixel 7.

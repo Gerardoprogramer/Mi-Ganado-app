@@ -21,10 +21,23 @@ import { avisoGrande } from "./duracion";
 import { faltaEspacio } from "../db/errores";
 import { guardaFotos, SIN_FOTOS } from "../db/blobs";
 import { buildBackup, entregarRespaldo } from "./export";
-import { ArchivoDemasiadoGrande, RespaldoInvalido } from "./validar";
-import { desdeV1, leerArchivoRespaldo, NoEsRespaldo, type Respaldo } from "./leer";
+import { ArchivoDemasiadoGrande, RespaldoInvalido, VersionNueva } from "./validar";
+import {
+  ArchivoIlegible,
+  ArchivoIncompleto,
+  ArchivoReempacado,
+  ArchivoVacio,
+  desdeV1,
+  leerArchivoRespaldo,
+  NoEsRespaldo,
+  type Respaldo,
+} from "./leer";
 
 export {
+  ArchivoIlegible,
+  ArchivoIncompleto,
+  ArchivoReempacado,
+  ArchivoVacio,
   esJPEG,
   fotoDeRespaldo,
   leerRespaldo,
@@ -281,15 +294,45 @@ function ofrecerRespaldoAntes() {
   });
 }
 
-/** Mensaje para el usuario cuando el archivo elegido no sirve. */
+/**
+ * Por qué no sirve el archivo elegido. Va al final del mensaje como «Código: …», para que el
+ * ganadero lo pueda dictar si pide ayuda (el detalle técnico queda en la consola).
+ */
+export type MotivoArchivo =
+  "NO-ES" | "VACIO" | "INCOMPLETO" | "REEMPACADO" | "SIN-LECTURA" | "VERSION" | "GRANDE" | "DANADO";
+export function motivoArchivo(e: unknown): MotivoArchivo {
+  if (e instanceof ArchivoDemasiadoGrande) return "GRANDE";
+  if (e instanceof NoEsRespaldo) return "NO-ES";
+  if (e instanceof ArchivoVacio) return "VACIO";
+  if (e instanceof ArchivoIncompleto) return "INCOMPLETO";
+  if (e instanceof ArchivoReempacado) return "REEMPACADO";
+  if (e instanceof VersionNueva) return "VERSION";
+  if (e instanceof ArchivoIlegible) return "SIN-LECTURA";
+  if (e instanceof RespaldoInvalido) return "DANADO";
+  // Cualquier otro error vino del navegador al leer (NotReadableError, SecurityError…), no del archivo.
+  return "SIN-LECTURA";
+}
+const MENSAJES: Record<MotivoArchivo, (tam: number) => string> = {
+  "NO-ES": () =>
+    "Ese archivo no es un respaldo de Mi Ganado. No es el .zip ni el .json que guarda la app: elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes).",
+  VACIO: () =>
+    "El archivo está vacío (0 bytes) o ya no está donde lo elegiste. Vuelve a enviarlo o descárgalo otra vez, y elígelo desde Archivos o Descargas.",
+  INCOMPLETO: () =>
+    "El respaldo está incompleto. El archivo se cortó al copiarlo, enviarlo o descargarlo: vuelve a enviarlo (en WhatsApp, como documento) y espera a que termine de descargar.",
+  REEMPACADO: () =>
+    "Otra app volvió a armar este .zip (por ejemplo, al abrirlo en Archivos y comprimirlo otra vez). Envía el archivo mi-ganado-respaldo-….zip tal como lo guardó Mi Ganado, sin abrirlo antes.",
+  "SIN-LECTURA": () =>
+    "No se pudo leer el archivo. Puede que se haya movido o borrado después de elegirlo, o que el celular no dé permiso: guárdalo en Archivos o Descargas y elígelo otra vez desde ahí.",
+  VERSION: () =>
+    "Este respaldo es de una versión más nueva de Mi Ganado. Abre la app con internet para que se actualice y vuelve a intentar.",
+  GRANDE: (tam) => "El archivo es demasiado grande (" + Math.round(tam / 1048576) + " MB).",
+  DANADO: () =>
+    "Ese archivo no es un respaldo válido de Mi Ganado o está dañado. Prueba con otra copia del respaldo.",
+};
+/** Mensaje para el usuario cuando el archivo elegido no sirve, con su código de motivo. */
 export function mensajeArchivo(e: unknown, tam: number) {
-  if (e instanceof ArchivoDemasiadoGrande)
-    return (
-      "El archivo es demasiado grande (" + Math.round(tam / 1048576) + " MB). No se cambió nada."
-    );
-  if (e instanceof NoEsRespaldo)
-    return "Ese archivo no es un respaldo de Mi Ganado. Elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes). No se cambió nada.";
-  return "Ese archivo no es un respaldo válido de Mi Ganado o está dañado. No se cambió nada.";
+  const m = motivoArchivo(e);
+  return MENSAJES[m](tam) + " No se cambió nada. Código: " + m + ".";
 }
 
 export async function restaurar(file: File) {
@@ -358,9 +401,14 @@ export async function restaurar(file: File) {
     });
   } catch (e) {
     p.cerrar();
-    if (e instanceof RespaldoInvalido) {
+    if (e instanceof ArchivoIlegible) {
+      console.warn("No se pudo leer el respaldo:", e);
+      avisoError(mensajeArchivo(e, file.size));
+    } else if (e instanceof RespaldoInvalido) {
       console.warn("Respaldo dañado:", e);
-      avisoError("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.");
+      avisoError(
+        "El respaldo está dañado: una foto no se pudo leer. No se cambió nada. Código: DANADO.",
+      );
     } else avisarFallo(e, "No se pudo restaurar el respaldo. No se cambió nada.");
     return;
   }
