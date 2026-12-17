@@ -63,7 +63,7 @@ test("títulos y pestañas crecen hasta un tope (al menos el doble de su tamaño
 });
 
 test("initLetra pone la clase solo si está activo y el navegador lo entiende (plan B: desactivar)", () => {
-  const doc = () => ({ documentElement: { classes: new Set<string>(), classList: { toggle(c: string, v: boolean) { v ? this.s.add(c) : this.s.delete(c) }, s: new Set<string>() } } }) as unknown as Document;
+  const doc = () => ({ documentElement: { classes: new Set<string>(), classList: { toggle(c: string, v: boolean) { if (v) this.s.add(c); else this.s.delete(c); }, s: new Set<string>() } } }) as unknown as Document;
   const d1 = doc(); expect(initLetra(d1, () => true, true)).toBe(true);
   expect((d1.documentElement.classList as unknown as { s: Set<string> }).s.has("letra-sistema")).toBe(true);
   const d2 = doc(); expect(initLetra(d2, () => false, true)).toBe(false);
