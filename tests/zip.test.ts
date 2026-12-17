@@ -2,7 +2,14 @@
 // crearZip y lo rompe a propósito (tamaños falsos, índice cortado, nombres repetidos o maliciosos,
 // CRC malo, compresión, cifrado, bytes escondidos, comentario, topes).
 import { expect, test } from "vitest";
-import { abrirZip, crc32, crearZip, ZipInvalido, type ReglasZip } from "../src/backup/zip";
+import {
+  abrirZip,
+  crc32,
+  crearZip,
+  ZipIncompleto,
+  ZipInvalido,
+  type ReglasZip,
+} from "../src/backup/zip";
 
 const FECHA = new Date("2026-12-15T12:00:00.000Z");
 const txt = (s: string) => new TextEncoder().encode(s);
@@ -88,10 +95,26 @@ test("exploit: la cabecera local dice otro nombre que el índice", async () => {
   await expect((await abrir(b))[1].leer()).rejects.toThrow(/otro nombre/);
 });
 
-test("exploit: archivo cortado (sin el fin de archivo)", async () => {
+test("exploit: archivo cortado (sin el fin de archivo): ZipIncompleto, sea donde sea el corte", async () => {
   const b = await DOS();
-  await expect(abrir(b.subarray(0, b.length - 5))).rejects.toThrow(/índice/);
+  for (const corte of [5, 21, 22, 23, 60, b.length - 30])
+    await expect(abrir(b.subarray(0, b.length - corte)), "cortado " + corte).rejects.toThrow(
+      ZipIncompleto,
+    );
   await expect(abrir(b.subarray(0, 10))).rejects.toThrow(/demasiado corto/);
+  await expect(abrir(b.subarray(0, 10))).rejects.toThrow(ZipIncompleto);
+});
+
+test("un ZIP con comentario al final no es «incompleto»: es un ZIP que esta app no escribe", async () => {
+  const b = await DOS();
+  const con = new Uint8Array(b.length + 3);
+  con.set(b);
+  dv(con).setUint16(b.length - 2, 3, true); // largo del comentario
+  con.set([0x68, 0x6f, 0x6c], b.length); // "hol"
+  const e = await abrir(con).catch((x: unknown) => x);
+  expect(e).toBeInstanceOf(ZipInvalido);
+  expect(e).not.toBeInstanceOf(ZipIncompleto);
+  expect((e as Error).message).toMatch(/comentario/);
 });
 
 test("exploit: índice cortado (dice más entradas de las que tiene)", async () => {

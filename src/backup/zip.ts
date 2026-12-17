@@ -148,8 +148,22 @@ export async function crearZip(
 export class ZipInvalido extends Error {
   override name = "ZipInvalido";
 }
+/** El ZIP está cortado: le falta el final (por ejemplo, una copia o un envío que no terminó). */
+export class ZipIncompleto extends ZipInvalido {
+  override name = "ZipIncompleto";
+}
 const mal = (que: string): never => {
   throw new ZipInvalido(que);
+};
+/**
+ * ¿Hay un fin de ZIP completo (firma PK\x05\x06 y sus 22 bytes) en `b`? Si la firma está pero
+ * no caben sus 22 bytes, el archivo se cortó justo ahí.
+ */
+const tieneFinCompleto = (b: Uint8Array) => {
+  for (let i = b.length - 4; i >= 0; i--)
+    if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 0x05 && b[i + 3] === 0x06)
+      return i + FIN <= b.length;
+  return false;
 };
 
 /** Una entrada del ZIP ya revisada en el índice. `leer()` revisa la cabecera local, el tamaño real y el CRC. */
@@ -182,11 +196,15 @@ const leerRango = async (a: Archivo, desde: number, hasta: number) =>
  * Los datos de cada entrada se revisan al leerla (cabecera local, tamaño real y CRC).
  */
 export async function abrirZip(a: Archivo, reglas: ReglasZip): Promise<EntradaZip[]> {
-  if (a.size < FIN) mal("archivo demasiado corto");
+  if (a.size < FIN) throw new ZipIncompleto("archivo demasiado corto");
   if (a.size > MAX_32) mal("archivo demasiado grande");
   const fin = new DataView((await leerRango(a, a.size - FIN, a.size)).buffer);
-  if (fin.getUint32(0, true) !== FIRMA_FIN)
-    mal("no termina con el índice del ZIP (o tiene comentario)");
+  if (fin.getUint32(0, true) !== FIRMA_FIN) {
+    // Sin el índice al final: o tiene comentario (el fin está antes, a menos de 64 KiB), o está cortado.
+    const cola = await leerRango(a, Math.max(0, a.size - FIN - 0xffff), a.size);
+    if (tieneFinCompleto(cola)) mal("el ZIP tiene comentario");
+    throw new ZipIncompleto("no termina con el índice del ZIP: el archivo está cortado");
+  }
   if (fin.getUint16(4, true) !== 0 || fin.getUint16(6, true) !== 0) mal("ZIP de varios discos");
   const n = fin.getUint16(8, true);
   if (fin.getUint16(10, true) !== n) mal("cantidad de entradas no coincide");

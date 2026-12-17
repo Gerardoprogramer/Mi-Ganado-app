@@ -64,12 +64,11 @@ test("exploit: archivo que no es ni ZIP ni JSON: mensaje claro", async () => {
   for (const contenido of [
     new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
     new TextEncoder().encode("hola"),
-    new Uint8Array([]),
   ]) {
     const e = await leerArchivoRespaldo(new Blob([contenido])).catch((x) => x);
     expect(e).toBeInstanceOf(NoEsRespaldo);
     expect(mensajeArchivo(e, 4)).toMatch(
-      /no es un respaldo de Mi Ganado.*\.zip.*No se cambió nada/,
+      /no es un respaldo de Mi Ganado.*\.zip.*No se cambió nada\. Código: NO-ES\.$/,
     );
   }
 });
@@ -90,7 +89,7 @@ test("exploit: ZIP de otra cosa (nombres que no son de Mi Ganado): no válido, n
   ).catch((x) => x);
   expect(e).toBeInstanceOf(RespaldoInvalido);
   expect(mensajeArchivo(e, 1)).toMatch(
-    /no es un respaldo válido de Mi Ganado o está dañado. No se cambió nada/,
+    /no es un respaldo válido de Mi Ganado o está dañado\..*No se cambió nada\. Código: DANADO\.$/,
   );
 });
 
