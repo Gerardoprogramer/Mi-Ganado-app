@@ -73,15 +73,27 @@ function conPotrero(animalId:string,events:Evento[]):Animal|null{
 // Cada acción del usuario es una sola transacción: si se corta a mitad, no queda nada a medias.
 // Después de cada una hay que recargar S (loadAll), porque estas funciones no lo tocan.
 
-/** Agrega fotos a un animal; si no tenía portada, la primera nueva pasa a serlo. Devuelve los ids nuevos. */
-export async function agregarFotos(a:Animal,fotos:FotoNueva[]){
-  const filas=filasFotos(a.id,fotos),portada=!a.portadaId&&filas.length?{...a,portadaId:filas[0].foto.id}:null;
-  await enTransaccion(["animals","photos","full"],w=>{
-    for(const f of filas){w.put("photos",f.foto);w.put("full",f.full)}
-    if(portada)w.put("animals",portada);
-  });
-  return filas.map(f=>f.foto.id);
-}
+/** El animal ya no está en la base (se borró mientras se preparaban sus fotos). */
+export class AnimalNoEsta extends Error{override name="AnimalNoEsta"}
+/**
+ * Agrega fotos a un animal; si no tenía portada, la primera nueva pasa a serlo. Devuelve los ids nuevos.
+ * El animal se lee dentro de la misma transacción, no de memoria: preparar las fotos tarda, y en ese
+ * rato el animal pudo editarse (no se pisa la edición) o borrarse (falla con AnimalNoEsta y no lo revive).
+ */
+export function agregarFotos(animalId:string,fotos:FotoNueva[]){return new Promise<string[]>((res,rej)=>{
+  const filas=filasFotos(animalId,fotos);
+  const tx=db!.transaction(["animals","photos","full"],"readwrite");
+  let motivo:unknown=null;
+  tx.oncomplete=()=>res(filas.map(f=>f.foto.id));
+  tx.onabort=()=>rej(motivo??tx.error??new Error("transacción cancelada"));
+  const fallo=(e:unknown)=>{motivo=e;try{tx.abort()}catch{/* ya terminó */}};
+  const g=tx.objectStore("animals").get(animalId);
+  g.onsuccess=()=>{try{
+    const a=g.result as Animal|undefined;if(!a)return fallo(new AnimalNoEsta());
+    for(const f of filas){tx.objectStore("photos").put(f.foto);tx.objectStore("full").put(f.full)}
+    if(!a.portadaId&&filas.length)tx.objectStore("animals").put({...a,portadaId:filas[0].foto.id});
+  }catch(e){fallo(e)}};
+});}
 /** Borra una foto (miniatura y completa) y, si era la portada, la quita del animal. */
 export function borrarFoto(a:Animal,fotoId:string){
   const sinPortada=a.portadaId===fotoId?{...a,portadaId:null}:null;
