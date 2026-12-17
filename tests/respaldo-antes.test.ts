@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { convieneRespaldoAntes, preguntaRespaldoHTML } from "../src/backup/restore";
 
 const HOY = "2026-12-15";
-const con = (lastBackup: string | null, animales = 2, fotos = 3) => ({ animals: Array(animales).fill({}), photos: Array(fotos).fill({}), lastBackup });
+const con = (lastBackup: string | null, animales = 2, fotos = 3) => ({ animals: Array.from({ length: animales }, () => ({})), photos: Array.from({ length: fotos }, () => ({})), lastBackup });
 
 test("se ofrece si hay datos y nunca se respaldó o el respaldo es de antes de hoy", () => {
   expect(convieneRespaldoAntes(con(null), HOY)).toBe(true);
