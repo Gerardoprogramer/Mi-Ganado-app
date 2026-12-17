@@ -24,6 +24,8 @@ import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/f
 
 /** Hay un guardado del formulario de animal en curso. */
 let guardando=false;
+/** Se está preparando un respaldo: un segundo toque antes de que salga la hoja de progreso no arma otro. */
+let preparando=false;
 /** Listeners delegados de toda la app: click (data-act), input, change y submit del formulario de animal. */
 export function initActions(){
   document.addEventListener("click",async e=>{
@@ -50,7 +52,7 @@ export function initActions(){
       case"del-animal":if(await confirmBox("¿Eliminar este animal con todas sus fotos y registros?","Eliminar",true)){
         try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
         if(await recargarDatos())toast("Animal eliminado");go("")}break;
-      case"bk-prepare":{const out=$("#bkout"),fin=empezarTrabajo();try{
+      case"bk-prepare":{if(preparando)break;preparando=true;const out=$("#bkout"),fin=empezarTrabajo();try{
         const aviso=avisoGrande("crear",await bytesUsados(),S.photos.length);
         if(aviso&&!await confirmBox(aviso+" ¿Preparar el respaldo?","Preparar"))break;
         out.innerHTML="";ui.bk=null;
@@ -58,7 +60,7 @@ export function initActions(){
         try{ui.bk=await buildBackup(new Date(),(h,t)=>p.avance("Fotos",h,t));const mb=(ui.bk.size/1048576).toFixed(1);
           out.innerHTML='<p class="ok bk-listo">✓ Respaldo listo ('+mb+' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>'}
         catch(x){console.warn("No se pudo preparar el respaldo:",x);out.innerHTML='<p class="error">No se pudo preparar el respaldo.</p>'}
-        finally{p.cerrar()}}finally{fin()}break}
+        finally{p.cerrar()}}finally{fin();preparando=false}break}
       case"bk-share":if(ui.bk)await entregarRespaldo(ui.bk);break;
       case"bk-dl":if(ui.bk){descargar(ui.bk);await markBackup();toast("Respaldo descargado")}break;
       case"restore":$("#inRestore").click();break;

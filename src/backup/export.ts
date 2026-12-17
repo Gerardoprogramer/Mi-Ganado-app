@@ -44,8 +44,14 @@ export function descargar(f:File){const u=URL.createObjectURL(f),a=document.crea
  * por eso dice «Respaldo compartido» y no «guardado».
  */
 export const RESPALDO_COMPARTIDO="Respaldo compartido. Revisa que quedó guardado en Archivos, iCloud o Drive.";
+let entregando=false;
 export async function entregarRespaldo(f:File){
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast(RESPALDO_COMPARTIDO,4000);return true}}
-  catch(x){if(x&&(x as Error).name==="AbortError")return false}
-  descargar(f);await markBackup();toast("Respaldo descargado");return true;
+  // Un doble toque: el segundo share() falla mientras la hoja de compartir está abierta y caería en la descarga.
+  if(entregando)return false;
+  entregando=true;
+  try{
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Respaldo Mi Ganado"});await markBackup();toast(RESPALDO_COMPARTIDO,4000);return true}}
+    catch(x){if(x&&(x as Error).name==="AbortError")return false}
+    descargar(f);await markBackup();toast("Respaldo descargado");return true;
+  }finally{entregando=false}
 }
