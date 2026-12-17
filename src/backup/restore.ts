@@ -13,7 +13,7 @@ import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
 import { S, recargarDatos, requestRender } from "../state";
-import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
+import { sheet, closeSheet, confirmBox, fondo, alCerrarHoja } from "../ui/sheet";
 import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
 import { avisoGrande } from "./duracion";
@@ -132,6 +132,8 @@ export function preguntaRespaldoHTML(s:Actuales,hoy=today()){
 function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
   const s=sheet(preguntaRespaldoHTML(S),true),o=fondo(s);let listo=false,ocupado=false,archivo:File|null=null;
   const fin=(seguir:boolean)=>{if(listo)return;listo=true;closeSheet(o);res(seguir)};
+  // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
+  alCerrarHoja(o,()=>fin(false));
   o.addEventListener("click",e=>{if(e.target===o&&!ocupado)fin(false)});
   s.addEventListener("click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
     switch(b.dataset.x){
@@ -167,8 +169,10 @@ export async function restaurar(file:File){
   try{r=await leerArchivoRespaldo(file)}catch(e){console.warn("Respaldo rechazado:",e);avisoError(mensajeArchivo(e,file.size));return}
   ocultarToast();
   const modo=await new Promise<string>(res=>{
-    const s=sheet(hojaRestaurarHTML(r));
-    const o=fondo(s);s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){closeSheet(o);res(b.dataset.x!)}});o.addEventListener("click",e=>{if(e.target===o)res("no")});});
+    const s=sheet(hojaRestaurarHTML(r)),o=fondo(s);let elegido="no";
+    // Toque fuera, Escape o cerrarHojas() también cierran la hoja: cuentan como Cancelar.
+    alCerrarHoja(o,()=>res(elegido));
+    s.addEventListener("click",e=>{const b=closestFrom(e,"[data-x]");if(b){elegido=b.dataset.x!;closeSheet(o)}});});
   if(modo==="no")return;
   if(modo==="mez"){const n=contarReemplazos(r,S);
     if(n&&!await confirmBox((n===1?"Se va a reemplazar 1 registro":"Se van a reemplazar "+n+" registros")+" de este celular con los del archivo. ¿Combinar de todos modos?","Combinar"))return}
