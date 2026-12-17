@@ -71,6 +71,17 @@ test("si el canvas no entrega la foto (toBlob da null) es un error, y el bitmap 
   expect(lienzos.every((c) => c.width === 0 && c.height === 0)).toBe(true);
 });
 
+test("si el navegador entrega PNG en vez de JPEG (toBlob sin JPEG), es error: el respaldo exige JPEG", async () => {
+  const b = bitmap();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn(async () => b),
+  );
+  toBlobDa = () => new Blob(["png"], { type: "image/png" });
+  await expect(procesarFoto(new Blob(["jpg"]))).rejects.toThrow("No se pudo convertir la foto");
+  expect(b.close).toHaveBeenCalledTimes(1);
+});
+
 test("drawBlob reduce al lado mayor pedido sin agrandar fotos chicas", async () => {
   const tam: number[][] = [];
   vi.stubGlobal("document", {
@@ -79,7 +90,7 @@ test("drawBlob reduce al lado mayor pedido sin agrandar fotos chicas", async () 
         width: 0,
         height: 0,
         getContext: () => ({ drawImage: () => tam.push([c.width, c.height]) }),
-        toBlob: (cb) => cb(new Blob(["x"])),
+        toBlob: (cb) => cb(new Blob(["x"], { type: "image/jpeg" })),
       };
       return c;
     },
