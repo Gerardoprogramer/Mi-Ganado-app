@@ -28,7 +28,7 @@ test("abierta una vez con internet, abre y guarda sin señal", async ({ page, co
   await test.step("sin señal: registrar y agregar animales sigue funcionando", async () => {
     await abrirFicha(page, "601", "Arete 601");
     await registrar(page, { tipo: "Desparasitación", detalle: "Ivermectina" });
-    await expect(page.locator("#app").getByText("1 registros")).toBeVisible();
+    await expect(page.locator("#app").getByText("1 registro", { exact: true })).toBeVisible();
     await agregarAnimal(page, { arete: "602" });
     await page.reload();
     await expect(titulo(page)).toHaveText("Arete 602");
