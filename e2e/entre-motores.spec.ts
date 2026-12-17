@@ -55,9 +55,15 @@ test.setTimeout(240_000);
 const { defaultBrowserType: _i, ...IPHONE } = devices["iPhone 13"];
 const { defaultBrowserType: _a, ...ANDROID } = devices["Pixel 7"];
 
+/** Lo que dijo cada página en la consola: si algo falla, va al informe (estas páginas no traen traza). */
+const consola: string[] = [];
+const paginas: [string, Page][] = [];
 /** Un celular con su motor: WebKit con pantalla de iPhone, Chromium con la de Pixel 7. */
 async function celular(motor: string, baseURL: string): Promise<{ b: Browser; page: Page }> {
   const b = await MOTORES[motor].launch();
+  return { b, page: await pagina(b, motor, baseURL) };
+}
+async function pagina(b: Browser, motor: string, baseURL: string) {
   const ctx = await b.newContext({
     ...(motor === "webkit" ? IPHONE : ANDROID),
     baseURL,
@@ -65,7 +71,11 @@ async function celular(motor: string, baseURL: string): Promise<{ b: Browser; pa
     timezoneId: "America/Costa_Rica",
     serviceWorkers: "block",
   });
-  return { b, page: await ctx.newPage() };
+  const page = await ctx.newPage();
+  const n = motor + " #" + (paginas.length + 1);
+  page.on("console", (m) => consola.push(n + " [" + m.type() + "] " + m.text()));
+  paginas.push([n, page]);
+  return page;
 }
 
 /** Los mismos datos en cada celular: dos animales, dos fotos, un registro y un recordatorio. */
@@ -274,21 +284,27 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
       [A, B, y],
       [B, A, x],
     ] as const) {
-      const ctx = await c.b.newContext({
-        ...(MOTOR[destino] === "webkit" ? IPHONE : ANDROID),
-        baseURL,
-        locale: "es-CR",
-        timezoneId: "America/Costa_Rica",
-        serviceWorkers: "block",
-      });
-      const p = await ctx.newPage();
+      const p = await pagina(c.b, MOTOR[destino], baseURL);
       const err = await abrirApp(p);
       await restaurarYRevisar(p, archivos[origen], "respaldo de " + origen + " en " + destino);
       expect(err, "errores en " + destino).toEqual([]);
-      await ctx.close();
     }
     expect(errores[A], "errores en " + A).toEqual([]);
     expect(errores[B], "errores en " + B).toEqual([]);
+  } catch (e) {
+    for (const [n, p] of paginas) {
+      const texto = await p
+        .locator("body")
+        .innerText()
+        .catch(() => "(sin página)");
+      await info.attach(n + ".txt", { body: texto, contentType: "text/plain" });
+      console.log("----- " + n + " -----\n" + texto);
+      const foto = await p.screenshot().catch(() => null);
+      if (foto) await info.attach(n + ".png", { body: foto, contentType: "image/png" });
+    }
+    await info.attach("consola.txt", { body: consola.join("\n"), contentType: "text/plain" });
+    console.log("----- consola -----\n" + consola.join("\n"));
+    throw e;
   } finally {
     await x.b.close();
     await y.b.close();
