@@ -9,7 +9,7 @@ import { recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
 import { abrirVentana } from "./ventana";
 import { toast, avisarFallo } from "./toast";
-import type { Foto } from "../model/types";
+import type { Foto, FotoCompleta } from "../model/types";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
 
@@ -25,7 +25,9 @@ export let cerrarVisor=()=>{};
 export async function openLightbox(aid:string|null,pid:string|undefined){
   const ph=photosOf(aid);if(!ph.length)return;const a=byId(aid)!;
   let idx=Math.max(0,ph.findIndex(p=>p.id===pid));
-  const fulls=await Promise.all(ph.map(p=>getOne("full",p.id)));
+  let fulls:(FotoCompleta|undefined)[];
+  try{fulls=await Promise.all(ph.map(p=>getOne("full",p.id)))}
+  catch(e){avisarFallo(e,"No se pudieron abrir las fotos. Vuelve a intentar.");return}
   const urls=fulls.map((f,i)=>f?URL.createObjectURL(f.blob):thumbURL(ph[i]));
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
