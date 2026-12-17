@@ -11,6 +11,7 @@ import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { avisarCambio } from "./lib/ocupado";
+import { olvidarIndiceFotos } from "./model/queries";
 import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
 import { cerrarHojas } from "./ui/sheet";
 import { cerrarVisor } from "./ui/lightbox";
@@ -21,6 +22,7 @@ let vengoDe:string|null=null;
 export const tituloDocumento=(h1:string|null|undefined)=>!h1||h1==="Mi Ganado"?"Mi Ganado":h1+" · Mi Ganado";
 // Rutas: "" hato, #pendientes, #ajustes (Respaldo), #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?:boolean){
+  olvidarIndiceFotos();
   const h=location.hash.slice(1);const y=window.scrollY;
   const app=$("#app");let tab:"hato"|"pendientes"|"ajustes"|null=null;
   // Al volver a pintar la misma pantalla, el foco sigue en el botón equivalente (si no, se perdería en body).

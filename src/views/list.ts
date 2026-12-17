@@ -2,7 +2,7 @@ import { today, diasDesde, edad } from "../lib/dates";
 import { $, esc } from "../lib/dom";
 import { norm } from "../lib/text";
 import { SEXO } from "../model/constants";
-import { coverOf, nombreA } from "../model/queries";
+import { coverOf, nombreA, olvidarIndiceFotos } from "../model/queries";
 import { thumbURL } from "../photos/urls";
 import { S, ui } from "../state";
 import type { Animal } from "../model/types";
@@ -68,6 +68,7 @@ export function irAlUnico(){
   return L.length===1?L[0].id:null;
 }
 export function renderList(){
+  olvidarIndiceFotos();
   const L=filtrados();
   const enF=S.animals.filter(a=>a.estado==="finca");
   $("#contador").textContent=enF.length+(enF.length===1?" animal en finca":" animales en finca")+(L.length!==enF.length||ui.estado!=="finca"?" · mostrando "+L.length:"");
