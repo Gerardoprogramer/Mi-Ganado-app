@@ -257,7 +257,7 @@ Pruebas de extremo a extremo (`e2e/`):
 - La primera vez: `npx playwright install chromium webkit`.
 - Corren contra la app compilada en `http://localhost:4173` (si ya hay un `npm run preview` abierto, lo usan tal cual: cerrarlo para probar cambios nuevos).
 - «Hoy» es siempre el 10 de marzo de 2026 (`page.clock`), para que Pendientes no dependa del día.
-- Proyecto `iphone`: WebKit con pantalla de iPhone 13. En Windows usa Chromium con esa pantalla: el WebKit de Playwright para Windows no guarda `Blob` en IndexedDB (no se pueden guardar fotos). `IPHONE_WEBKIT=1` lo fuerza. Proyecto `android`: Chromium con pantalla de Pixel 7.
+- Proyecto `iphone`: WebKit con pantalla de iPhone 13. En Windows usa Chromium con esa pantalla: en los contextos efímeros que arma Playwright (como la navegación privada) WebKit no guarda `Blob` en IndexedDB, en Windows y en Linux (no se pueden guardar fotos). Con perfil persistente sí (`launchPersistentContext`, como hace `entre-motores.spec.ts`). `IPHONE_WEBKIT=1` lo fuerza. Proyecto `android`: Chromium con pantalla de Pixel 7.
 - En WebKit la prueba quita `upgrade-insecure-requests` del `index.html` que sirve (WebKit lo aplica también a `http://localhost`). El resto de la CSP se aplica igual.
 - Seguridad: `inyeccion.spec.ts` corre cada carga con la CSP y sin ella (`bypassCSP`), para probar `esc()` solo. Una prueba falla si algo se ejecutó, si la CSP bloqueó algo (llegó al HTML sin escapar), si aparecen elementos o atributos `on*`, o si el texto no se ve tal cual; el mensaje dice la pantalla y el campo.
 - WebKit de Playwright no es Safari de iOS: cámara, «Guardar en Archivos», pantalla de inicio y teclado se siguen probando a mano.

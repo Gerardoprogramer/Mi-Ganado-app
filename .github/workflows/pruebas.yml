@@ -69,8 +69,8 @@ jobs:
 
   entre-motores:
     name: Respaldo entre WebKit y Chromium
-    # El WebKit de Playwright para Windows no guarda Blob en IndexedDB; en Linux sí. Un job aparte,
-    # en paralelo con los e2e, para que instalar WebKit no alargue los demás.
+    # WebKit con perfil persistente (en un contexto efímero no guarda Blob en IndexedDB). Un job
+    # aparte, en paralelo con los e2e, para que instalar WebKit no alargue los demás.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

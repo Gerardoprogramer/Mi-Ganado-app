@@ -4,9 +4,9 @@
 // fechas, tamaños, CRC y campos extra. El escritor es el mismo código, pero cada motor tiene su Blob,
 // su IndexedDB y su codificador JPEG.
 //
-// Necesita WebKit con Blob en IndexedDB: corre con E2E_ENTRE_MOTORES=1 (job «entre-motores» del CI,
-// en Linux). El WebKit de Playwright para Windows no guarda Blob. E2E_MOTORES="chromium,chromium"
-// sirve para depurar la prueba en Windows sin WebKit.
+// Corre con E2E_ENTRE_MOTORES=1 (job «entre-motores» del CI): instala WebKit aparte. Cada celular
+// usa un perfil persistente: en los contextos efímeros de Playwright, WebKit no guarda Blob en
+// IndexedDB (en Windows y en Linux). E2E_MOTORES="chromium,chromium" cambia los motores.
 import { readFile } from "node:fs/promises";
 import {
   chromium,
@@ -14,9 +14,10 @@ import {
   expect,
   test,
   webkit,
-  type Browser,
+  type BrowserContext,
   type BrowserType,
   type Page,
+  type TestInfo,
 } from "@playwright/test";
 import {
   abrirApp,
@@ -57,24 +58,28 @@ const { defaultBrowserType: _a, ...ANDROID } = devices["Pixel 7"];
 
 /** Lo que dijo cada página en la consola: si algo falla, va al informe (estas páginas no traen traza). */
 const consola: string[] = [];
-const paginas: [string, Page][] = [];
-/** Un celular con su motor: WebKit con pantalla de iPhone, Chromium con la de Pixel 7. */
-async function celular(motor: string, baseURL: string): Promise<{ b: Browser; page: Page }> {
-  const b = await MOTORES[motor].launch();
-  return { b, page: await pagina(b, motor, baseURL) };
-}
-async function pagina(b: Browser, motor: string, baseURL: string) {
-  const ctx = await b.newContext({
-    ...(motor === "webkit" ? IPHONE : ANDROID),
-    baseURL,
-    locale: "es-CR",
-    timezoneId: "America/Costa_Rica",
-    serviceWorkers: "block",
-  });
-  const page = await ctx.newPage();
-  const n = motor + " #" + (paginas.length + 1);
-  page.on("console", (m) => consola.push(n + " [" + m.type() + "] " + m.text()));
-  paginas.push([n, page]);
+const celulares: { nombre: string; ctx: BrowserContext; page: Page }[] = [];
+/**
+ * Un celular nuevo, vacío: WebKit con pantalla de iPhone o Chromium con la de Pixel 7. Con perfil
+ * persistente, como Safari y Chrome de verdad: en un contexto efímero de Playwright (como la
+ * navegación privada) WebKit no guarda Blob en IndexedDB.
+ */
+async function celular(motor: string, baseURL: string, info: TestInfo) {
+  const nombre = motor + " #" + (celulares.length + 1);
+  const ctx = await MOTORES[motor].launchPersistentContext(
+    info.outputPath("perfil-" + (celulares.length + 1)),
+    {
+      ...(motor === "webkit" ? IPHONE : ANDROID),
+      baseURL,
+      locale: "es-CR",
+      timezoneId: "America/Costa_Rica",
+      serviceWorkers: "block",
+      acceptDownloads: true,
+    },
+  );
+  const page = ctx.pages()[0] ?? (await ctx.newPage());
+  page.on("console", (m) => consola.push(nombre + " [" + m.type() + "] " + m.text()));
+  celulares.push({ nombre, ctx, page });
   return page;
 }
 
@@ -244,18 +249,18 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
   browserName: _b,
 }, info) => {
   const baseURL = info.project.use.baseURL!;
-  const x = await celular(MA, baseURL),
-    y = await celular(MB, baseURL);
+  const x = await celular(MA, baseURL, info),
+    y = await celular(MB, baseURL, info);
   try {
     const archivos: Record<string, string> = {};
     const errores: Record<string, string[]> = {};
-    for (const [motor, c] of [
+    for (const [motor, page] of [
       [A, x],
       [B, y],
     ] as const) {
-      errores[motor] = await abrirApp(c.page);
-      await llenar(c.page);
-      const d = await descargarRespaldo(c.page);
+      errores[motor] = await abrirApp(page);
+      await llenar(page);
+      const d = await descargarRespaldo(page);
       expect(d.suggestedFilename(), motor + ": nombre del archivo").toBe(
         "mi-ganado-respaldo-2026-03-10.zip",
       );
@@ -280,11 +285,11 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
       for (const e of z.entradas) expect(e.dia).toBe(((2026 - 1980) << 9) | (3 << 5) | 10);
 
     // Cada respaldo se restaura en el otro motor, en un celular vacío.
-    for (const [origen, destino, c] of [
-      [A, B, y],
-      [B, A, x],
+    for (const [origen, destino] of [
+      [A, B],
+      [B, A],
     ] as const) {
-      const p = await pagina(c.b, MOTOR[destino], baseURL);
+      const p = await celular(MOTOR[destino], baseURL, info);
       const err = await abrirApp(p);
       await restaurarYRevisar(p, archivos[origen], "respaldo de " + origen + " en " + destino);
       expect(err, "errores en " + destino).toEqual([]);
@@ -292,7 +297,7 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
     expect(errores[A], "errores en " + A).toEqual([]);
     expect(errores[B], "errores en " + B).toEqual([]);
   } catch (e) {
-    for (const [n, p] of paginas) {
+    for (const { nombre: n, page: p } of celulares) {
       const texto = await p
         .locator("body")
         .innerText()
@@ -306,7 +311,6 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
     console.log("----- consola -----\n" + consola.join("\n"));
     throw e;
   } finally {
-    await x.b.close();
-    await y.b.close();
+    for (const c of celulares) await c.ctx.close();
   }
 });
