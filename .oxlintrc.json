@@ -36,6 +36,8 @@
     // import "./styles/app.css" y los ?raw de Vite: los revisa tsc con los tipos de Vite.
     "import/no-unassigned-import": "off",
     "import/default": "off",
+    // tsc ya lo revisa con noImplicitReturns, que sí entiende un switch que cubre todos los casos.
+    "typescript/consistent-return": "off",
     // .then() que solo hace algo (mostrar el plan B) sin devolver nada.
     "promise/always-return": "off",
 
