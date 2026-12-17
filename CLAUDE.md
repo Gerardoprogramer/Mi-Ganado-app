@@ -48,7 +48,7 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y res
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
-                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion, respaldo-manipulado y respaldo-llegada (Android: otros nombres y tipos, archivo cambiado o borrado)
+                        dia-de-trabajo, fotos, respaldo, sin-internet, inyeccion, respaldo-manipulado y respaldo-llegada (Android: otros nombres y tipos, archivo cambiado o borrado), y entre-motores (respaldo de WebKit restaurado en Chromium y al revés, con la estructura de los dos ZIP comparada campo por campo; solo con `E2E_ENTRE_MOTORES=1`, job propio del CI en Linux). `node.d.ts`: lo poco de Node que usan los e2e
 .github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
 .oxlintrc.json          oxlint: reglas activas y las apagadas a propósito, cada una con su motivo
 .prettierrc.json        Prettier (printWidth 100) y .prettierignore (lo que no formatea)
@@ -263,7 +263,7 @@ Pruebas de extremo a extremo (`e2e/`):
 - WebKit de Playwright no es Safari de iOS: cámara, «Guardar en Archivos», pantalla de inicio y teclado se siguen probando a mano.
 - Sin regresión visual por capturas: mantenerla cuesta más de lo que aporta aquí.
 
-CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm run lint`, `npm run format:check`, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
+CI (`.github/workflows/pruebas.yml`): en cada pull request y en `main`, `npm ci`, tipos, `npm run lint`, `npm run format:check`, `npm test`, la cobertura con su tope, `npm run build` y los e2e. Un job aparte, «entre-motores», instala WebKit y Chromium y corre solo `e2e/entre-motores.spec.ts`, en paralelo; deja los dos respaldos como artefacto. Los e2e corren solo con Chromium (`E2E_SOLO_CHROMIUM=1`), con pantalla de iPhone y de Android: instalar WebKit y sus dependencias en Linux suma minutos a cada corrida, y el motor de Safari se prueba en un iPhone real. Si un e2e falla, el informe de Playwright queda como artefacto del job.
 
 Pruebas en computadora:
 

@@ -66,3 +66,33 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  entre-motores:
+    name: Respaldo entre WebKit y Chromium
+    # El WebKit de Playwright para Windows no guarda Blob en IndexedDB; en Linux sí. Un job aparte,
+    # en paralelo con los e2e, para que instalar WebKit no alargue los demás.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar WebKit y Chromium
+        run: npx playwright install --with-deps chromium webkit
+      - name: Respaldo creado en un motor y restaurado en el otro
+        run: npx playwright test e2e/entre-motores.spec.ts --project=android
+        env:
+          E2E_ENTRE_MOTORES: "1"
+          E2E_SOLO_CHROMIUM: "1"
+      - name: Respaldos e informe de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: entre-motores
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
