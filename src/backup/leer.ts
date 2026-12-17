@@ -2,7 +2,7 @@
 // Todo se revisa antes de tocar la base. Las fotos del ZIP se leen de a una al restaurar,
 // sin cargar el archivo entero en memoria.
 import type { Animal, Evento, FotoMeta, Recordatorio, RespaldoV1 } from "../model/types";
-import { abrirZip, ZipIncompleto, ZipInvalido } from "./zip";
+import { abrirZip, ZipDeOtraApp, ZipIncompleto, ZipInvalido } from "./zip";
 import {
   ArchivoDemasiadoGrande,
   ID,
@@ -27,6 +27,10 @@ export class ArchivoVacio extends RespaldoInvalido {
 export class ArchivoIncompleto extends RespaldoInvalido {
   override name = "ArchivoIncompleto";
 }
+/** Es un ZIP con el respaldo, pero otra app lo volvió a armar (ver ZipDeOtraApp). */
+export class ArchivoReempacado extends RespaldoInvalido {
+  override name = "ArchivoReempacado";
+}
 /**
  * El navegador no pudo leer el archivo: no es que esté dañado. Pasa si se movió o se borró después
  * de elegirlo, si cambió mientras se leía o si el celular no dio permiso (NotReadableError,
@@ -44,9 +48,11 @@ const deLectura = (e: unknown) =>
 const deZip = (e: unknown) =>
   e instanceof ZipIncompleto
     ? new ArchivoIncompleto("zip: " + e.message)
-    : e instanceof ZipInvalido
-      ? new RespaldoInvalido("zip: " + e.message)
-      : deLectura(e);
+    : e instanceof ZipDeOtraApp
+      ? new ArchivoReempacado("zip: " + e.message)
+      : e instanceof ZipInvalido
+        ? new RespaldoInvalido("zip: " + e.message)
+        : deLectura(e);
 /** Lee con `leer()`; si el navegador falla al leer, lanza ArchivoIlegible. */
 async function leyendo<T>(leer: () => Promise<T>): Promise<T> {
   try {

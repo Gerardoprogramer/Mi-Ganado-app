@@ -8,13 +8,14 @@ import { expect, test } from "vitest";
 import {
   ArchivoIlegible,
   ArchivoIncompleto,
+  ArchivoReempacado,
   ArchivoVacio,
   leerArchivoRespaldo,
   mensajeArchivo,
   motivoArchivo,
 } from "../src/backup/restore";
 import { VersionNueva } from "../src/backup/validar";
-import { crearZip } from "../src/backup/zip";
+import { abrirZip, crearZip } from "../src/backup/zip";
 
 const bytesZip = () => {
   const b64 = ZIP.slice(ZIP.indexOf(",") + 1),
@@ -167,4 +168,78 @@ test("NO-ES y DANADO siguen con su mensaje, ahora con código", async () => {
   const danado = await motivo(new Blob([b]));
   expect(danado.m).toBe("DANADO");
   expect(danado.texto).toMatch(/Código: DANADO\.$/);
+});
+
+/** Inicio de la i-ésima entrada del índice del ZIP. */
+function entradaCentral(z: Uint8Array, i: number) {
+  const v = new DataView(z.buffer, z.byteOffset, z.byteLength);
+  let p = v.getUint32(z.length - 22 + 16, true);
+  for (let k = 0; k < i; k++)
+    p += 46 + v.getUint16(p + 28, true) + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  return { v, p };
+}
+
+test("REEMPACADO: el respaldo que otra app volvió a armar (Archivos de iOS, un compresor)", async () => {
+  // Los archivos del respaldo, dentro de una carpeta, como al comprimir la carpeta descomprimida.
+  const originales = await abrirZip(new Blob([bytesZip()]), {
+    nombreValido: () => true,
+    maxEntradas: 100,
+    maxTam: () => 1e8,
+  });
+  const carpeta = "mi-ganado-respaldo-2026-03-10/";
+  const enCarpeta = await crearZip(
+    [
+      { nombre: carpeta, datos: new Uint8Array() },
+      ...(await Promise.all(
+        originales.map(async (e) => ({ nombre: carpeta + e.nombre, datos: await e.leer() })),
+      )),
+    ],
+    new Date(0),
+  );
+  const sinEntradaDeCarpeta = await crearZip(
+    await Promise.all(
+      originales.map(async (e) => ({ nombre: carpeta + e.nombre, datos: await e.leer() })),
+    ),
+    new Date(0),
+  );
+  const mac = await crearZip(
+    [
+      ...(await Promise.all(
+        originales.map(async (e) => ({ nombre: e.nombre, datos: await e.leer() })),
+      )),
+      { nombre: "__MACOSX/._datos.json", datos: new Uint8Array([1]) },
+    ],
+    new Date(0),
+  );
+  const casos: [string, Blob | Uint8Array<ArrayBuffer>][] = [
+    ["carpeta", enCarpeta],
+    ["archivos en carpeta", sinEntradaDeCarpeta],
+    ["__MACOSX", mac],
+  ];
+  // Cambios en el índice: compresión, «data descriptor», campo extra, comentario del ZIP.
+  const parche = (fn: (v: DataView, p: number, z: Uint8Array) => void) => {
+    const z = bytesZip();
+    const { v, p } = entradaCentral(z, 1);
+    fn(v, p, z);
+    return z;
+  };
+  casos.push(["comprimida", parche((v, p) => v.setUint16(p + 10, 8, true))]);
+  casos.push(["data descriptor", parche((v, p) => v.setUint16(p + 8, 0x0808, true))]);
+  casos.push(["campo extra", parche((v, p) => v.setUint16(p + 30, 4, true))]);
+  const conComentario = new Uint8Array(bytesZip().length + 2);
+  conComentario.set(bytesZip());
+  new DataView(conComentario.buffer).setUint16(conComentario.length - 4, 2, true);
+  casos.push(["comentario", conComentario]);
+  for (const [caso, z] of casos) {
+    const { e, m, texto } = await motivo(new Blob([z]));
+    expect(e, caso).toBeInstanceOf(ArchivoReempacado);
+    expect(m, caso).toBe("REEMPACADO");
+    expect(texto).toMatch(/^Otra app volvió a armar este \.zip.*Código: REEMPACADO\.$/);
+  }
+  // Cifrado o un nombre cualquiera no son «otra app armó el respaldo»: está mal.
+  expect((await motivo(new Blob([parche((v, p) => v.setUint16(p + 8, 0x0801, true))]))).m).toBe(
+    "DANADO",
+  );
+  const raro = await crearZip([{ nombre: "virus.exe", datos: new Uint8Array([1]) }], new Date(0));
+  expect((await motivo(raro)).m).toBe("DANADO");
 });

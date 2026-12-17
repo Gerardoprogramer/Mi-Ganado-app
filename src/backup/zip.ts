@@ -152,8 +152,19 @@ export class ZipInvalido extends Error {
 export class ZipIncompleto extends ZipInvalido {
   override name = "ZipIncompleto";
 }
+/**
+ * Un ZIP armado por otra app (por ejemplo, Archivos de iOS o el compresor de una computadora al
+ * descomprimir y volver a comprimir): con compresión, campos extra, «data descriptor», comentario o
+ * los archivos dentro de una carpeta. No es el que escribe Mi Ganado.
+ */
+export class ZipDeOtraApp extends ZipInvalido {
+  override name = "ZipDeOtraApp";
+}
 const mal = (que: string): never => {
   throw new ZipInvalido(que);
+};
+const deOtraApp = (que: string): never => {
+  throw new ZipDeOtraApp(que);
 };
 /**
  * ¿Hay un fin de ZIP completo (firma PK\x05\x06 y sus 22 bytes) en `b`? Si la firma está pero
@@ -202,7 +213,7 @@ export async function abrirZip(a: Archivo, reglas: ReglasZip): Promise<EntradaZi
   if (fin.getUint32(0, true) !== FIRMA_FIN) {
     // Sin el índice al final: o tiene comentario (el fin está antes, a menos de 64 KiB), o está cortado.
     const cola = await leerRango(a, Math.max(0, a.size - FIN - 0xffff), a.size);
-    if (tieneFinCompleto(cola)) mal("el ZIP tiene comentario");
+    if (tieneFinCompleto(cola)) deOtraApp("el ZIP tiene comentario");
     throw new ZipIncompleto("no termina con el índice del ZIP: el archivo está cortado");
   }
   if (fin.getUint16(4, true) !== 0 || fin.getUint16(6, true) !== 0) mal("ZIP de varios discos");
@@ -211,7 +222,7 @@ export async function abrirZip(a: Archivo, reglas: ReglasZip): Promise<EntradaZi
   if (n > reglas.maxEntradas) mal("demasiadas entradas");
   const tamCentral = fin.getUint32(12, true),
     inicioCentral = fin.getUint32(16, true);
-  if (fin.getUint16(20, true) !== 0) mal("el ZIP tiene comentario");
+  if (fin.getUint16(20, true) !== 0) deOtraApp("el ZIP tiene comentario");
   if (inicioCentral + tamCentral !== a.size - FIN) mal("el índice no está donde dice");
   if (tamCentral > n * (CENTRAL + 256)) mal("índice demasiado grande");
   const cd = await leerRango(a, inicioCentral, inicioCentral + tamCentral),
@@ -233,10 +244,13 @@ export async function abrirZip(a: Archivo, reglas: ReglasZip): Promise<EntradaZi
       coment = v.getUint16(p + 32, true);
     const disco = v.getUint16(p + 34, true),
       local = v.getUint32(p + 42, true);
-    if ((flags & ~UTF8) !== 0) mal("entrada cifrada o con opciones no soportadas");
-    if (metodo !== 0) mal("entrada comprimida (se espera sin compresión)");
+    if (flags & 1) mal("entrada cifrada");
+    if ((flags & ~UTF8) !== 0)
+      deOtraApp("entrada con opciones no soportadas (por ejemplo, «data descriptor»)");
+    if (metodo !== 0) deOtraApp("entrada comprimida (se espera sin compresión)");
     if (comp !== tam) mal("tamaño comprimido distinto del real");
-    if (extra !== 0 || coment !== 0 || disco !== 0) mal("entrada con campos extra");
+    if (extra !== 0 || coment !== 0) deOtraApp("entrada con campos extra");
+    if (disco !== 0) mal("entrada en otro disco");
     if (largoNombre === 0 || p + CENTRAL + largoNombre > cd.length) mal("nombre cortado");
     const nb = cd.subarray(p + CENTRAL, p + CENTRAL + largoNombre);
     let nombre = "";
@@ -246,7 +260,17 @@ export async function abrirZip(a: Archivo, reglas: ReglasZip): Promise<EntradaZi
     }
     if (nombre.split("/").includes("..") || nombre.startsWith("/") || nombre.includes("\\"))
       mal("nombre con ruta no permitida: " + nombre);
-    if (!reglas.nombreValido(nombre)) mal("nombre no permitido: " + nombre);
+    if (!reglas.nombreValido(nombre)) {
+      // Una carpeta, o los archivos de la app dentro de una carpeta: otra app lo volvió a comprimir.
+      const sinCarpeta = nombre.slice(nombre.indexOf("/") + 1);
+      if (
+        nombre.endsWith("/") ||
+        nombre.startsWith("__MACOSX/") ||
+        (nombre.includes("/") && reglas.nombreValido(sinCarpeta))
+      )
+        deOtraApp("archivos dentro de una carpeta: " + nombre);
+      mal("nombre no permitido: " + nombre);
+    }
     if (vistos.has(nombre)) mal("nombre repetido: " + nombre);
     vistos.add(nombre);
     if (tam > reglas.maxTam(nombre)) mal("entrada demasiado grande: " + nombre);
