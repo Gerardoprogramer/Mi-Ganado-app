@@ -6,7 +6,7 @@ import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
 import { borrarAnimal, borrarTodo, guardarAnimal } from "./db/repo";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
-import { S, ui, loadAll, requestRender } from "./state";
+import { S, ui, recargarDatos, requestRender } from "./state";
 import { byId } from "./model/queries";
 import { go, currentId } from "./nav";
 import { buildBackup, markBackup, descargar, entregarRespaldo, bytesUsados } from "./backup/export";
@@ -49,7 +49,7 @@ export function initActions(){
         toast(r.hecho?"Hecho":"Pendiente otra vez");requestRender(true);break}
       case"del-animal":if(await confirmBox("¿Eliminar este animal con todas sus fotos y registros?","Eliminar",true)){
         try{await borrarAnimal(aid!)}catch(x){avisarFallo(x,"No se pudo eliminar el animal. No se cambió nada.");break}
-        await loadAll();toast("Animal eliminado");go("")}break;
+        if(await recargarDatos())toast("Animal eliminado");go("")}break;
       case"bk-prepare":{const out=$("#bkout"),fin=empezarTrabajo();try{
         const aviso=avisoGrande("crear",await bytesUsados(),S.photos.length);
         if(aviso&&!await confirmBox(aviso+" ¿Preparar el respaldo?","Preparar"))break;
@@ -67,10 +67,10 @@ export function initActions(){
       case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
         if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;
         try{await limpiarHuerfanos()}catch(x){avisarFallo(x,"No se pudieron limpiar. No se cambió nada.");break}
-        await loadAll();toast("Datos sueltos borrados");requestRender(true);break}
+        if(await recargarDatos())toast("Datos sueltos borrados");requestRender(true);break}
       case"wipe":if(await confirmBox("¿Borrar TODOS los datos de este celular?","Borrar todo",true)&&await confirmBox("Esta acción no se puede deshacer. ¿Seguro?","Sí, borrar todo",true)){
         try{await borrarTodo()}catch(x){avisarFallo(x,"No se pudieron borrar los datos. No se cambió nada: vuelve a intentar.");break}
-        S.lastBackup=null;await loadAll();toast("Datos borrados");go("")}break;
+        S.lastBackup=null;if(await recargarDatos())toast("Datos borrados");go("")}break;
     }
   });
   document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="q"){ui.q=el.value;renderList()}limpiarFaltaIdentificacion(el)});
@@ -93,9 +93,10 @@ export function initActions(){
     // Un solo guardado a la vez: un doble toque no crea dos animales.
     const btn=form.querySelector<HTMLButtonElement>('button[type="submit"]');if(guardando)return;guardando=true;if(btn)btn.disabled=true;
     try{
-      const g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[]);
-      ui.draft=null;soltarBorrador();await loadAll();toast("Guardado");go("animal-"+g.id);
-    }catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.")}
-    finally{guardando=false;if(btn)btn.disabled=false}
+      let g:Animal;
+      try{g=await guardarAnimal(a,!old&&ui.draft?ui.draft.photos:[])}
+      catch(x){avisarFallo(x,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
+      ui.draft=null;soltarBorrador();if(await recargarDatos())toast("Guardado");go("animal-"+g.id);
+    }finally{guardando=false;if(btn)btn.disabled=false}
   });
 }

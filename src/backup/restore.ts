@@ -12,7 +12,7 @@ import { diasDesde, fmt, today } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
-import { S, loadAll, requestRender } from "../state";
+import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
@@ -180,10 +180,11 @@ export async function restaurar(file:File){
   const p=hojaProgreso("Restaurando respaldo","Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.");
   try{
     await aplicarRespaldo(r,modo,procesarFoto,(h,t)=>{if(h<t)p.avance("Revisando fotos",h,t);else p.paso("Guardando todo (último paso)…")});
-    olvidarMiniaturas();await loadAll();p.cerrar();toast("Respaldo restaurado");requestRender(true);
   }catch(e){p.cerrar();
     if(e instanceof RespaldoInvalido){console.warn("Respaldo dañado:",e);avisoError("El respaldo está dañado: una foto no se pudo leer. No se cambió nada.")}
-    else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.")}
+    else avisarFallo(e,"No se pudo restaurar el respaldo. No se cambió nada.");
+    return}
+  olvidarMiniaturas();p.cerrar();if(await recargarDatos())toast("Respaldo restaurado");requestRender(true);
 }
 export function initRestoreInput(){
   $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)conTrabajo(()=>restaurar(f))});

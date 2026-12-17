@@ -5,7 +5,7 @@ import { TIPOS, MAX_PESO, MAX_REPETIR_DIAS } from "../model/constants";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
 import { borrarRegistro, guardarRegistro } from "../db/repo";
-import { S, loadAll, requestRender } from "../state";
+import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast, avisarFallo } from "../ui/toast";
 import type { Evento } from "../model/types";
@@ -55,12 +55,12 @@ export function eventSheet(animalId:string|null,ev?:Evento){
     if(b.dataset.x==="rep")$<HTMLInputElement>("#e-rep",s).value=b.dataset.v!;
     if(b.dataset.x==="del"&&await confirmBox("¿Borrar este registro?","Borrar",true)){
       try{await borrarRegistro(ev!)}catch(e){avisarFallo(e,"No se pudo borrar. No se cambió nada.");return}
-      await loadAll();closeSheet(o);requestRender(true)}});
+      closeSheet(o);await recargarDatos();requestRender(true)}});
   f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
     const rec:Evento={id:ev?ev.id:uid(),animalId:animalId!,tipo:d.tipo,fecha:d.fecha,detalle:d.detalle.trim(),peso:d.tipo==="Peso"?d.peso:"",potrero:d.tipo==="Cambio de potrero"?d.potrero.trim():"",creado:ev?ev.creado:Date.now()};
     const n=parseInt(d.rep,10);
     const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+rec.detalle.slice(0,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
     try{await guardarRegistro(rec,rem,ev?.tipo)}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
-    await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
+    closeSheet(o);if(await recargarDatos())toast("Guardado");requestRender(true)});
 }

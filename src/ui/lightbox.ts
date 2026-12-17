@@ -5,7 +5,7 @@ import { fmt, edad } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { byId, photosOf, nombreA } from "../model/queries";
 import { thumbURL } from "../photos/urls";
-import { loadAll, requestRender } from "../state";
+import { recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
 import { abrirVentana } from "./ventana";
 import { toast, avisarFallo } from "./toast";
@@ -54,7 +54,7 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
           p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
       case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
           try{await borrarFoto(a,p.id)}catch(x){avisarFallo(x,"No se pudo borrar la foto. No se cambió nada.");break}
-          await loadAll();close();requestRender(true);const nx=ph[idx>0?idx-1:1];if(nx)openLightbox(aid,nx.id)}break}
+          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});
 }

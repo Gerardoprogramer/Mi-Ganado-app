@@ -2,7 +2,7 @@ import { put, del } from "../db/idb";
 import { today, addDays, addMonths } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { uid } from "../lib/text";
-import { S, loadAll, requestRender } from "../state";
+import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast, avisarFallo } from "../ui/toast";
 import type { Recordatorio } from "../model/types";
@@ -31,5 +31,5 @@ export function remSheet(animalId:string|null,r?:Recordatorio){
   f.addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(f);
     try{await put("reminders",{id:r?r.id:uid(),animalId:animalId!,fecha:d.fecha,texto:d.texto.trim(),hecho:r?r.hecho:false,hechoFecha:r?r.hechoFecha:null,creado:r?r.creado:Date.now()})}
     catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
-    await loadAll();closeSheet(o);toast("Guardado");requestRender(true)});
+    closeSheet(o);if(await recargarDatos())toast("Guardado");requestRender(true)});
 }

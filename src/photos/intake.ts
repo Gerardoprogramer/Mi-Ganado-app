@@ -2,7 +2,7 @@ import { borradorURL } from "./urls";
 import { $, esc } from "../lib/dom";
 import { today, ymd } from "../lib/dates";
 import { agregarFotos, type FotoNueva } from "../db/repo";
-import { ui, loadAll, requestRender } from "../state";
+import { ui, recargarDatos, requestRender } from "../state";
 import { byId } from "../model/queries";
 import { toast, avisarFallo, avisoError } from "../ui/toast";
 import { procesarFoto, FotoIlegible } from "./process";
@@ -59,7 +59,10 @@ async function recibirFotos(files:File[],camara:boolean){
     const a=byId(t.id);if(!a)return;
     // Primero se preparan todas; después se guardan (con la portada) en una sola transacción.
     const r=await procesarVarias(files,fechaDe(camara));
-    if(r.fotos.length){await agregarFotos(a,r.fotos);await loadAll();requestRender(true)}
+    if(r.fotos.length){
+      try{await agregarFotos(a,r.fotos)}catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.");return}
+      const leida=await recargarDatos();requestRender(true);if(!leida)return;
+    }
     avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length}),r.fallidas>0);
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }
