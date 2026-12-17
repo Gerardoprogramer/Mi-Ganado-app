@@ -34,3 +34,13 @@ export function confirmBox(msg:string,ok="Sí",danger=false){return new Promise<
   alCerrarHoja(o,()=>res(r));
   s.addEventListener("click",e=>{const x=closestFrom(e,"[data-x]");if(!x)return;r=x.dataset.x==="y";closeSheet(o)});
 });}
+/**
+ * Envío del formulario de una hoja, de uno a la vez: mientras `fn` guarda, otro toque en Guardar no
+ * hace nada (cada envío arma un id nuevo, así que un doble toque guardaba dos veces).
+ */
+export function alEnviar(f:HTMLFormElement,fn:()=>Promise<void>){
+  let enCurso=false;
+  f.addEventListener("submit",async e=>{e.preventDefault();if(enCurso)return;enCurso=true;
+    const b=f.querySelector<HTMLButtonElement>('button:not([type="button"])');if(b)b.disabled=true;
+    try{await fn()}finally{enCurso=false;if(b)b.disabled=false}});
+}
