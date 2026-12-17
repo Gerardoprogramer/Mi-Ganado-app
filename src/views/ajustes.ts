@@ -40,7 +40,7 @@ export function sueltosHTML(h:Huerfanos,soloMiniatura:number){
   if(h.events.length)partes.push(plural(h.events.length,"registro","registros"));
   if(h.reminders.length)partes.push(plural(h.reminders.length,"recordatorio","recordatorios"));
   return(soloMiniatura?'<p class="nota-chica">'+(soloMiniatura===1?"Una foto antigua se conservó":soloMiniatura+" fotos antiguas se conservaron")+" solo en tamaño pequeño, porque la foto completa no se llegó a guardar.</p>":"")+
-    (n?'<p class="persist-txt">Hay datos sueltos de animales que ya no existen: '+partes.join(", ")+". No se ven en la app. Puedes dejarlos o limpiarlos.</p>"+'<button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>':"");
+    (n?'<p class="persist-txt">Hay datos sueltos de animales que ya no existen: '+partes.join(", ")+'. No se ven en la app. Puedes dejarlos o limpiarlos.</p><button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>':"");
 }
 async function revisarSueltos(){
   try{
