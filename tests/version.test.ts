@@ -1,16 +1,22 @@
+// @vitest-environment jsdom
 // Versión nueva de la app: se avisa con «Actualizar», nunca se recarga sola, y el aviso no sale
 // durante un respaldo, una restauración, una hoja abierta o el formulario de animal.
 import { expect, test, vi } from "vitest";
+// jsdom no tiene canvas: la foto «no se puede abrir», como una HEIC en Android. Basta para ver el trabajo.
+vi.mock("../src/photos/process", async orig => {
+  const o = await orig<typeof import("../src/photos/process")>();
+  return { ...o, procesarFoto: async () => { throw new o.FotoIlegible(); } };
+});
 import { crearActualizador, CADA_REVISION, type ContenedorSW, type RegistroSW } from "../src/pwa";
 import { montarAvisoVersion, puedeAvisar, avisoVersionHTML, TEXTO_VERSION, type Pantalla, type VistaAviso } from "../src/ui/version";
-import { empezarTrabajo, conTrabajo, hayTrabajo, avisarCambio } from "../src/lib/ocupado";
+import { empezarTrabajo, conTrabajo, hayTrabajo, avisarCambio, alCambiar } from "../src/lib/ocupado";
 import CONFIG from "../vite.config.ts?raw";
-import ACCIONES from "../src/actions.ts?raw";
-import RESTAURAR from "../src/backup/restore.ts?raw";
-import FOTOS from "../src/photos/intake.ts?raw";
-import HOJAS from "../src/ui/sheet.ts?raw";
-import VISOR from "../src/ui/lightbox.ts?raw";
-import RUTAS from "../src/router.ts?raw";
+import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { S, ui } from "../src/state";
+import { initPhotoInputs } from "../src/photos/intake";
+import { initRestoreInput } from "../src/backup/restore";
+import { sheet, closeSheet, cerrarHojas } from "../src/ui/sheet";
+import { openLightbox, cerrarVisor } from "../src/ui/lightbox";
 
 /** Service worker falso: estado y mensajes recibidos. */
 class SWFalso extends EventTarget {
@@ -183,11 +189,73 @@ test("el service worker no se activa solo: modo prompt y sin skipWaiting", () =>
   expect(CONFIG).not.toContain("skipWaiting: true");
 });
 
-test("respaldo, restauración y fotos se marcan como trabajo; hojas, visor y rutas avisan el cambio", () => {
-  expect(ACCIONES).toMatch(/case"bk-prepare":\{(?:if\(preparando\)break;preparando=true;)?const out=\$\("#bkout"\),fin=empezarTrabajo\(\);try\{[\s\S]*?\}finally\{fin\(\)[^}]*\}break\}/);
-  expect(RESTAURAR).toContain("if(f)void conTrabajo(()=>restaurar(f))");
-  expect(FOTOS.match(/conTrabajo\(\(\)=>recibirFotos/g)?.length).toBe(2);
-  expect(HOJAS.match(/avisarCambio\(\)/g)?.length).toBe(2);
-  expect(VISOR.match(/avisarCambio\(\)/g)?.length).toBe(2);
-  expect(RUTAS).toContain("avisarCambio();");
+// La app de verdad en jsdom: los trabajos largos y los cambios de pantalla que el aviso tiene que ver.
+let appLista = false;
+async function app() {
+  await montarApp();
+  if (!appLista) { initPhotoInputs(); initRestoreInput(); appLista = true; }
+  cerrarHojas(); cerrarVisor();
+}
+/** Espera a que termine el trabajo en curso (como mucho ~2 s). */
+async function sinTrabajo() {
+  for (let i = 0; i < 400 && hayTrabajo(); i++) await new Promise(r => setTimeout(r, 5));
+  await tanda();
+}
+/** Elige `archivo` en el input `sel`, como lo hace el usuario. */
+function elegir(sel: string, archivo: File) {
+  const input = document.querySelector<HTMLInputElement>(sel)!;
+  Object.defineProperty(input, "files", { configurable: true, value: [archivo] });
+  input.dispatchEvent(new Event("change"));
+}
+/** Cuenta cuántas veces se avisa un cambio mientras corre `f`. */
+async function cambiosDurante(f: () => unknown) {
+  let n = 0;
+  const dejar = alCambiar(() => { n++; });
+  try { await f(); } finally { dejar(); }
+  return n;
+}
+
+test("preparar un respaldo cuenta como trabajo hasta que termina", async () => {
+  await app(); S.photos = [];
+  await ir("ajustes");
+  tocar('[data-act="bk-prepare"]');
+  expect(hayTrabajo()).toBe(true);
+  await sinTrabajo();
+  expect(hayTrabajo()).toBe(false);
+});
+
+test("restaurar un archivo cuenta como trabajo hasta que termina, aunque el archivo no sirva", async () => {
+  await app();
+  vi.spyOn(console, "warn").mockImplementation(() => { });
+  elegir("#inRestore", new File(["no es un respaldo"], "respaldo.zip"));
+  expect(hayTrabajo()).toBe(true);
+  await sinTrabajo();
+  expect(hayTrabajo()).toBe(false);
+  vi.restoreAllMocks();
+});
+
+test("recibir fotos de la cámara o la galería cuenta como trabajo hasta que termina", async () => {
+  await app();
+  vi.spyOn(console, "warn").mockImplementation(() => { });
+  for (const sel of ["#inCam", "#inGal"]) {
+    ui.target = { type: "animal", id: "a1" };
+    elegir(sel, new File(["x"], "foto.jpg", { type: "image/jpeg" }));
+    expect(hayTrabajo(), sel).toBe(true);
+    await sinTrabajo();
+    expect(hayTrabajo(), sel).toBe(false);
+    cerrarHojas();
+  }
+  vi.restoreAllMocks();
+});
+
+test("abrir y cerrar una hoja o el visor, y cambiar de pantalla, avisan el cambio", async () => {
+  await app();
+  let o: HTMLElement | undefined;
+  expect(await cambiosDurante(() => { o = sheet("<p>Hoja</p>").parentElement!; })).toBe(1);
+  expect(await cambiosDurante(() => closeSheet(o))).toBe(1);
+  expect(await cambiosDurante(() => openLightbox("a1", "p1"))).toBe(1);
+  expect(document.querySelector(".lb")).not.toBeNull();
+  expect(await cambiosDurante(() => cerrarVisor())).toBe(1);
+  await ir("");
+  expect(await cambiosDurante(() => ir("pendientes"))).toBeGreaterThan(0);
 });
