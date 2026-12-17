@@ -4,7 +4,9 @@ export const ymd=(d:Date)=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.get
 export const today=()=>ymd(new Date());
 export const parse=(s:string)=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
 export const addDays=(s:string,n:number)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
-export const addMonths=(s:string,n:number)=>{const d=parse(s);d.setMonth(d.getMonth()+n);return ymd(d)};
+/** Suma meses. Si el día no existe en el mes de llegada, queda en el último (31 ene + 1 mes = 28 feb, no 3 mar). */
+export const addMonths=(s:string,n:number)=>{const d=parse(s),dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);
+  d.setDate(Math.min(dia,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ymd(d)};
 export const fmt=(s:string)=>s?parse(s).toLocaleDateString("es-CR",{day:"numeric",month:"short",year:"numeric"}):"";
 export const daysDiff=(a:string,b:string)=>Math.round((+parse(a)-+parse(b))/864e5);
 /** Edad legible a partir del nacimiento, a hoy o a la fecha `ref`. */

@@ -32,3 +32,13 @@ test("formato de fecha es-CR", () => {
   expect(fmt("")).toBe("");
   expect(fmt("2026-11-30")).toBe("30 nov 2026");
 });
+
+test("sumar meses a fin de mes se queda en el último día del mes, no salta al siguiente", () => {
+  expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+  expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
+  expect(addMonths("2026-03-31", -1)).toBe("2026-02-28");
+  expect(addMonths("2026-05-31", 1)).toBe("2026-06-30");
+  expect(addMonths("2026-12-31", 2)).toBe("2027-02-28");
+  expect(addMonths("2026-01-15", 1)).toBe("2026-02-15");
+  expect(addMonths("2026-03-10", -14)).toBe("2025-01-10");
+});
