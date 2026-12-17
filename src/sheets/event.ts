@@ -7,7 +7,7 @@ import { RANGO_FECHA } from "../views/form";
 import { borrarRegistro, guardarRegistro } from "../db/repo";
 import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo, alEnviar } from "../ui/sheet";
-import { toast, avisarFallo } from "../ui/toast";
+import { toast, avisarFallo, escuchar } from "../ui/toast";
 import type { Evento } from "../model/types";
 
 type DatosRegistro=Pick<Evento,"tipo"|"fecha"|"detalle"|"peso"|"potrero">;
@@ -49,7 +49,7 @@ export function eventSheet(animalId:string|null,ev?:Evento){
   const sug=s.querySelector<HTMLElement>("#e-sug");
   const upd=()=>{$("#e-pesow",s).hidden=sel.value!=="Peso";$("#e-potw",s).hidden=sel.value!=="Cambio de potrero";
     if(sug){const ds=detallesUsados(sel.value,S.events);sug.innerHTML=sugerenciasHTML(ds);sug.hidden=!ds.length}};upd();sel.addEventListener("change",upd);
-  s.addEventListener("click",async x=>{const b=closestFrom(x,"[data-x]");if(!b)return;
+  escuchar(s,"click",async x=>{const b=closestFrom(x,"[data-x]");if(!b)return;
     if(b.dataset.x==="cancel")closeSheet(o);
     if(b.dataset.x==="sug")$<HTMLTextAreaElement>("#e-det",s).value=b.dataset.v!;
     if(b.dataset.x==="rep")$<HTMLInputElement>("#e-rep",s).value=b.dataset.v!;

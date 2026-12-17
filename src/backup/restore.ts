@@ -15,7 +15,7 @@ import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
 import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo, alCerrarHoja } from "../ui/sheet";
-import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
+import { toast, avisarFallo, avisoError, ocultarToast, escuchar } from "../ui/toast";
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
 import { avisoGrande } from "./duracion";
 import { faltaEspacio } from "../db/errores";
@@ -136,7 +136,7 @@ function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
   // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
   alCerrarHoja(o,()=>fin(false));
   o.addEventListener("click",e=>{if(e.target===o&&!ocupado)fin(false)});
-  s.addEventListener("click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
+  escuchar(s,"click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
     switch(b.dataset.x){
       case"no":fin(false);break;
       case"seguir":fin(true);break;

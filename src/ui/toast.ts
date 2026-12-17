@@ -41,3 +41,12 @@ export function avisoError(msg:string){
 }
 /** Anota el error en la consola y avisa al usuario con una hoja: si es falta de espacio lo dice claro, si no muestra `base`. */
 export function avisarFallo(e:unknown,base:string){console.warn(base,e);avisoError(mensajeFallo(e,base))}
+/** Mensaje para un error que ninguna acción previó. */
+export const FALLO_INESPERADO="Algo no salió bien. Vuelve a intentar.";
+/**
+ * Listener que espera algo (async). Cada acción atrapa sus propios errores; si alguno se escapa,
+ * el usuario ve la hoja de error en vez de un toque que no hace nada (antes solo salía en la consola).
+ */
+export function escuchar<K extends keyof HTMLElementEventMap>(el:EventTarget,tipo:K,fn:(e:HTMLElementEventMap[K])=>Promise<void>){
+  el.addEventListener(tipo,e=>{fn(e as HTMLElementEventMap[K]).catch((x:unknown)=>{avisarFallo(x,FALLO_INESPERADO)})});
+}
