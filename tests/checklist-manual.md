@@ -102,6 +102,27 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 4. Android (Chrome): elige una foto HEIC (por ejemplo, una que te pasaron por Drive) junto con otras JPG. Las JPG se guardan y sale «…1 no se pudo abrir. Puede estar en un formato que este celular no abre (como HEIC)…».
 5. Android: **Foto** en la ficha y **Tomar foto** en el formulario abren la cámara.
 
+## Compatibilidad del navegador (iPhone real)
+
+Lo que Playwright no confirma porque su WebKit no es Safari de iOS. Antes de empezar, anota la versión de iOS
+(Ajustes → General → Información). Todo desde el ícono de pantalla de inicio, salvo donde dice «Safari».
+
+| # | API | Pasos | Qué debe pasar | Si no pasa |
+|---|---|---|---|---|
+| 1 | IndexedDB con Blob | Ficha → **Foto** → toma una. Cierra la app del todo (desliza hacia arriba) y ábrela. Toca la foto. | La foto sigue ahí y el visor la muestra nítida (la completa, no la miniatura). Nunca sale «Este celular no puede guardar fotos». | Si sale ese aviso, el iPhone no guarda Blob: anota la versión de iOS. |
+| 2 | createImageBitmap (orientación) | Desde la galería: una foto vertical, una horizontal, una con el iPhone de cabeza y una selfie. | Las cuatro quedan derechas en la miniatura y en el visor, como en Fotos. | Si alguna sale girada, falla `imageOrientation: "from-image"`: anota cuál. |
+| 3 | createImageBitmap (HEIC) | Ajustes → Cámara → Formatos → **Alta eficiencia**. Toma una foto con la cámara de iOS y elígela de la galería. | Se guarda derecha, sin «no se pudo abrir». | Anota si falla con «Más compatible» también. |
+| 4 | canvas.toBlob (memoria) | Galería → elige 20 fotos a la vez. Después, en otro animal, 20 más. | Se guardan todas; la app no se recarga ni se cierra. | Si la app se recarga, el canvas se quedó sin memoria: anota cuántas fotos. |
+| 5 | navigator.share con archivo | Respaldo → **Crear respaldo** → al terminar, **Guardar** → **Guardar en Archivos** → En mi iPhone. Abre Archivos. | Sale la hoja de compartir con el `.zip`. En Archivos el `.zip` pesa más de 0 KB. La app dice «Respaldo compartido…». | Si en vez de la hoja sale una descarga, `canShare` dijo que no: anota la versión de iOS. |
+| 6 | navigator.share (cancelar) | Repite el 5 pero cierra la hoja de compartir sin elegir nada. | No sale ningún mensaje y el aviso de «último respaldo» no cambia. | Si dice «Respaldo compartido», el `AbortError` no llegó. |
+| 7 | navigator.share (doble toque) | Repite el 5 tocando **Guardar** dos veces rápido. | Sale una sola hoja de compartir, sin descarga extra. | Anotar. |
+| 8 | storage.persist / persisted | Respaldo, en la app instalada. Después lo mismo en una pestaña de Safari. | Instalada: «✓ El celular protege estos datos de borrado automático». En Safari puede salir el botón **Pedir protección de datos**: tócalo y debe salir un mensaje. | Si la instalada no está protegida, anota la versión de iOS (WebKit lo da por heurística). |
+| 9 | storage.estimate | Respaldo. | iOS 17 o más nuevo: «Espacio usado: N MB». iOS 16: solo los animales y fotos, sin MB, y sin error. | Anotar. |
+| 10 | Service worker | Ver «Instalación y primera apertura»: Respaldo dice «✓ Lista para usar sin internet»; con modo avión la app abre desde cero y guarda un registro. | Abre sin señal y guarda. | Si queda en blanco, el service worker no tomó la app. |
+| 11 | input capture | Ficha → **Foto**. | Abre la cámara directo, sin el menú «Fototeca / Tomar foto / Elegir archivo». | Si sale el menú, anótalo con la versión de iOS (igual se puede elegir «Tomar foto»). |
+| 12 | display-mode / navigator.standalone | Abre la app desde el ícono y entra a Respaldo. Después ábrela en una pestaña de Safari y mira la lista. | Instalada: sale «Si borras el ícono de Mi Ganado, se borran tus datos» y no salen las instrucciones de instalar. Safari: aviso fijo «Estás usando Mi Ganado en Safari…». | Si la instalada pide instalarse, falló la detección. |
+| 13 | Wake Lock (pantalla encendida) | Ajustes → Pantalla y brillo → Bloqueo automático: **30 segundos**. Con 100 fotos o más, crea un respaldo y no toques la pantalla. | iOS 18.4 o más nuevo: la pantalla no se apaga hasta que termina. iOS 16.4 a 18.3: WebKit no la mantenía encendida en apps instaladas: puede apagarse. | Anota la versión de iOS, si se apagó y si salió el aviso de plan B. |
+
 ## Accesibilidad
 
 ### Al sol y con guantes
