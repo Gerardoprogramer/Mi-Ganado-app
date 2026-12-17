@@ -28,3 +28,8 @@ class FileReaderNode {
   }
 }
 g.FileReader ??= FileReaderNode;
+
+// ¿El navegador guarda fotos? En jsdom, fake-indexeddb no devuelve un Blob de jsdom al leer, y la
+// prueba de src/db/blobs.ts diría que no: aquí se da por buena. tests/blobs.test.ts prueba la de verdad.
+import { usarPrueba } from "../src/db/blobs";
+usarPrueba(async () => true);

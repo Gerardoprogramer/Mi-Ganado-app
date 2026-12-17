@@ -36,7 +36,7 @@ src/
   actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
   lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock), ocupado (trabajos largos en curso y cambios de pantalla)
   model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
-  db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio)
+  db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio), blobs (si el navegador guarda fotos)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
   ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido», y escuchar() para listeners async: si un error se escapa, sale esa hoja), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
@@ -282,6 +282,7 @@ Pruebas en iPhone:
 - `animal.potrero` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
 - El respaldo ZIP no copia las fotos a memoria: las lee de a una para el CRC y el archivo final las referencia. Con 3000 fotos (665 MB) se arma en unos 8 s en Chrome de escritorio.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
+- `db/blobs.ts` prueba si el navegador guarda un `Blob` en IndexedDB: donde no se puede, la escritura puede quedar colgada sin error. Corre la primera vez que se va a guardar una foto o restaurar un respaldo con fotos (no al abrir), en una base aparte (`mi-ganado-prueba-fotos`, se borra) y con tope de 5 s. Si dice que no, se repite una vez (un celular lento); el resultado vale para la sesión. Si las dos dicen que no, avisa antes de empezar («Este celular no puede guardar fotos…») y no cambia nada. En Vitest se da por buena (`tests/setup.ts`, `usarPrueba`).
 - `index.html` tiene un `<meta name="claude:search">` con una descripción de la app.
 - iOS:
   - En una pestaña de Safari los datos se pueden borrar solos: la lista muestra un aviso fijo para instalarla.

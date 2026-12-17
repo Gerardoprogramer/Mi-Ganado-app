@@ -46,6 +46,7 @@ import { S } from "../src/state";
 import { put } from "../src/db/idb";
 import { hojaRestaurarHTML, initRestoreInput, restaurar } from "../src/backup/restore";
 import { RespaldoInvalido } from "../src/backup/validar";
+import { usarPrueba } from "../src/db/blobs";
 
 const bytesZip = () => {
   const b = atob(ZIP.slice(ZIP.indexOf(",") + 1)),
@@ -111,6 +112,7 @@ beforeEach(async () => {
   espacio.quota = 0;
   espacio.usage = 0;
   fotos.fallo = null;
+  usarPrueba(async () => true);
   respaldo.falla = false;
   antes = await foto();
 });
@@ -125,6 +127,17 @@ test("un archivo que no es respaldo: hoja de error con el motivo y no cambia nad
   await restaurar(new File(["<html><script>x</script></html>"], "respaldo.zip"));
   const s = await hojaCon("no es un respaldo de Mi Ganado");
   expect(s.textContent).toContain("No se cambió nada.");
+  expect(await foto()).toBe(antes);
+});
+
+test("si el navegador no guarda fotos (Blob) y el respaldo las trae, avisa antes de empezar y no cambia nada", async () => {
+  const p = vi.fn(async () => false);
+  usarPrueba(p);
+  await restaurar(archivoZip());
+  expect(p).toHaveBeenCalledTimes(2); // reintentó una vez antes de bloquear
+  const s = await hojaCon("no puede guardar fotos");
+  expect(s.textContent).toContain("Actualiza el sistema del celular");
+  expect(s.textContent).toContain("Este respaldo trae fotos: no se cambió nada.");
   expect(await foto()).toBe(antes);
 });
 
