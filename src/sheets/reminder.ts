@@ -6,12 +6,14 @@ import { S, loadAll, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "../ui/sheet";
 import { toast, avisarFallo } from "../ui/toast";
 import type { Recordatorio } from "../model/types";
+import { LIMITES } from "../backup/validar";
+import { RANGO_FECHA } from "../views/form";
 
 /** HTML de la hoja de recordatorio. `editando` agrega Borrar, aparte y abajo. */
 export function remSheetHTML(e:Pick<Recordatorio,"fecha"|"texto">,editando:boolean){
   return'<h3>'+(editando?"Editar recordatorio":"Nuevo recordatorio")+'</h3><form autocomplete="off">'+
-  '<div class="fld"><label for="r-tx">¿Qué hay que hacer?</label><input id="r-tx" name="texto" value="'+esc(e.texto)+'" placeholder="Ej. Vacuna contra aftosa" required></div>'+
-  '<div class="fld"><label for="r-f">Fecha</label><input id="r-f" type="date" name="fecha" value="'+esc(e.fecha)+'" required><div class="quick"><button type="button" data-q="d:7">1 semana</button><button type="button" data-q="d:15">15 días</button><button type="button" data-q="m:1">1 mes</button><button type="button" data-q="m:3">3 meses</button><button type="button" data-q="m:6">6 meses</button></div></div>'+
+  '<div class="fld"><label for="r-tx">¿Qué hay que hacer?</label><input id="r-tx" name="texto" maxlength="'+LIMITES.recordatorio.texto+'" value="'+esc(e.texto)+'" placeholder="Ej. Vacuna contra aftosa" required></div>'+
+  '<div class="fld"><label for="r-f">Fecha</label><input id="r-f" type="date" name="fecha"'+RANGO_FECHA+' value="'+esc(e.fecha)+'" required><div class="quick"><button type="button" data-q="d:7">1 semana</button><button type="button" data-q="d:15">15 días</button><button type="button" data-q="m:1">1 mes</button><button type="button" data-q="m:3">3 meses</button><button type="button" data-q="m:6">6 meses</button></div></div>'+
   '<div class="btns"><button type="button" class="btn" data-x="cancel">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>'+
   (editando?'<div class="zona-borrar"><button type="button" class="btn danger block" data-x="del">Borrar este recordatorio</button></div>':"")+"</form>";
 }
