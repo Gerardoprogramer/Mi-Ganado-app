@@ -1,6 +1,6 @@
 import { today, addDays } from "../lib/dates";
 import { $, esc, closestFrom, leerForm } from "../lib/dom";
-import { norm, uid } from "../lib/text";
+import { cortar, norm, uid } from "../lib/text";
 import { TIPOS, MAX_PESO, MAX_REPETIR_DIAS } from "../model/constants";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
@@ -59,7 +59,7 @@ export function eventSheet(animalId:string|null,ev?:Evento){
   alEnviar(f,async()=>{const d=leerForm(f);
     const rec:Evento={id:ev?ev.id:uid(),animalId:animalId!,tipo:d.tipo,fecha:d.fecha,detalle:d.detalle.trim(),peso:d.tipo==="Peso"?d.peso:"",potrero:d.tipo==="Cambio de potrero"?d.potrero.trim():"",creado:ev?ev.creado:Date.now()};
     const n=parseInt(d.rep,10);
-    const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+rec.detalle.slice(0,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
+    const rem=!ev&&n>0?{id:uid(),animalId:animalId!,fecha:addDays(d.fecha,n),texto:rec.tipo+(rec.detalle?": "+cortar(rec.detalle,40):"")+" (repetir)",hecho:false,creado:Date.now()}:null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
     try{await guardarRegistro(rec,rem,ev?.tipo)}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
     closeSheet(o);if(await recargarDatos())toast("Guardado");requestRender(true)});
