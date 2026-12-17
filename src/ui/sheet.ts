@@ -1,6 +1,7 @@
 import { $, esc, closestFrom } from "../lib/dom";
 import { avisarCambio } from "../lib/ocupado";
 import { abrirVentana } from "./ventana";
+import { escuchar } from "./toast";
 
 const sheets:HTMLElement[]=[];
 /**
@@ -47,7 +48,7 @@ export function confirmBox(msg:string,ok="Sí",danger=false){return new Promise<
  */
 export function alEnviar(f:HTMLFormElement,fn:()=>Promise<void>){
   let enCurso=false;
-  f.addEventListener("submit",async e=>{e.preventDefault();if(enCurso)return;enCurso=true;
+  escuchar(f,"submit",async e=>{e.preventDefault();if(enCurso)return;enCurso=true;
     const b=f.querySelector<HTMLButtonElement>('button:not([type="button"])');if(b)b.disabled=true;
     try{await fn()}finally{enCurso=false;if(b)b.disabled=false}});
 }

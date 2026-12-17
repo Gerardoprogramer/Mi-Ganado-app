@@ -4,7 +4,7 @@ import { $, esc, closestFrom, leerForm } from "../lib/dom";
 import { uid } from "../lib/text";
 import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo, alEnviar } from "../ui/sheet";
-import { toast, avisarFallo } from "../ui/toast";
+import { toast, avisarFallo, escuchar } from "../ui/toast";
 import type { Recordatorio } from "../model/types";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
@@ -22,7 +22,7 @@ export function remSheet(animalId:string|null,r?:Recordatorio){
   const e=r||{fecha:addDays(today(),30),texto:""};
   const s=sheet(remSheetHTML(e,!!r));
   const o=fondo(s),f=$<HTMLFormElement>("form",s);
-  s.addEventListener("click",async x=>{
+  escuchar(s,"click",async x=>{
     const q=closestFrom(x,"[data-q]");if(q){const [k,n]=q.dataset.q!.split(":");$<HTMLInputElement>("#r-f",s).value=k==="d"?addDays(today(),+n):addMonths(today(),+n);return}
     const b=closestFrom(x,"[data-x]");if(!b)return;
     if(b.dataset.x==="cancel")closeSheet(o);

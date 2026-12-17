@@ -6,7 +6,7 @@ import APP from "../src/styles/app.css?raw";
 import { describe, expect, test } from "vitest";
 
 type RGB = [number, number, number];
-const hex = (h: string): RGB => { h = h.replace("#", ""); if (h.length === 3) h = [...h].map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB };
+const hex = (h: string): RGB => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB };
 const lin = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 };
 const luz = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 /** Razón de contraste WCAG entre dos colores. */

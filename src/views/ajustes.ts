@@ -40,7 +40,7 @@ export function sueltosHTML(h:Huerfanos,soloMiniatura:number){
   if(h.events.length)partes.push(plural(h.events.length,"registro","registros"));
   if(h.reminders.length)partes.push(plural(h.reminders.length,"recordatorio","recordatorios"));
   return(soloMiniatura?'<p class="nota-chica">'+(soloMiniatura===1?"Una foto antigua se conservó":soloMiniatura+" fotos antiguas se conservaron")+" solo en tamaño pequeño, porque la foto completa no se llegó a guardar.</p>":"")+
-    (n?'<p class="persist-txt">Hay datos sueltos de animales que ya no existen: '+partes.join(", ")+". No se ven en la app. Puedes dejarlos o limpiarlos.</p>"+'<button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>':"");
+    (n?'<p class="persist-txt">Hay datos sueltos de animales que ya no existen: '+partes.join(", ")+'. No se ven en la app. Puedes dejarlos o limpiarlos.</p><button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>':"");
 }
 async function revisarSueltos(){
   try{
@@ -51,13 +51,13 @@ async function revisarSueltos(){
 }
 const cuantos=()=>plural(S.animals.length,"animal","animales")+", "+plural(S.photos.length,"foto","fotos");
 export async function ajustesExtra(){
-  revisarSueltos();revisarSinInternet();
+  void revisarSueltos();void revisarSinInternet();
   // La primera vez, el service worker toma la página al terminar de guardar la app: actualizar el texto.
-  if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{revisarSinInternet()})}
+  if(!escuchaSW&&"serviceWorker"in navigator){escuchaSW=true;navigator.serviceWorker.addEventListener("controllerchange",()=>{void revisarSinInternet()})}
   try{
     const e=await navigator.storage.estimate();const mb=(n:number)=>(n/1048576).toFixed(1)+" MB";
     $("#stor").textContent=cuantos()+". Espacio usado: "+mb(e.usage||0)+".";
-  }catch(x){const s=$("#stor");if(s)s.textContent=cuantos()+"."}
+  }catch{const s=$("#stor");if(s)s.textContent=cuantos()+"."}
   try{
     const p=await navigator.storage.persisted();const el=$("#persist");if(!el)return;
     el.innerHTML=p?'<span class="ok">✓ El celular protege estos datos de borrado automático.</span>':'<p class="persist-txt">El navegador podría borrar los datos si se queda sin espacio. Instalar la app y hacer respaldos lo evita.</p><button class="btn block" data-act="persist">Pedir protección de datos</button>';

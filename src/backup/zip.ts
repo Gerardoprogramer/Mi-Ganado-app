@@ -60,7 +60,7 @@ export async function crearZip(entradas:EntradaNueva[],fecha:Date,alAvanzar?:(he
     c.setUint16(28,nombre.length,true);c.setUint16(30,0,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);
     c.setUint32(38,0,true);c.setUint32(42,offset,true);
     // El Blob original va tal cual (no la copia en memoria); los bytes en memoria, como copia propia.
-    partes.push(new Uint8Array(hb),nombre,e.datos instanceof Uint8Array?new Uint8Array(bytes.slice().buffer as ArrayBuffer):e.datos);
+    partes.push(new Uint8Array(hb),nombre,e.datos instanceof Uint8Array?new Uint8Array(bytes.slice().buffer):e.datos);
     central.push(new Uint8Array(cb),nombre);
     offset+=LOCAL+nombre.length+tam;
     alAvanzar?.(i+1,entradas.length);

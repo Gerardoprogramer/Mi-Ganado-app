@@ -24,7 +24,7 @@ export function drawBlob(src:ImageBitmap|HTMLImageElement,max:number,q:number){
   const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
   const vaciar=()=>{c.width=0;c.height=0};
   try{c.getContext("2d")!.drawImage(src,0,0,c.width,c.height)}catch(e){vaciar();throw e}
-  return new Promise<Blob>((res,rej)=>c.toBlob(b=>{vaciar();b?res(b):rej(new Error("No se pudo convertir la foto"))},"image/jpeg",q));
+  return new Promise<Blob>((res,rej)=>c.toBlob(b=>{vaciar();if(b)res(b);else rej(new Error("No se pudo convertir la foto"))},"image/jpeg",q));
 }
 /** Foto completa (1400 px) y miniatura (360 px). Suelta la imagen original al terminar, salga bien o mal. */
 export async function procesarFoto(file:Blob):Promise<FotoProcesada>{

@@ -39,7 +39,7 @@ async function elegir(campo: "inCam" | "inGal", files: File[]) {
   Object.defineProperty(input, "files", { configurable: true, value: files });
   input.dispatchEvent(new Event("change"));
   expect(input.value).toBe("");
-  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 5)); if (!/^Guardando/.test(toast() ?? "") || hoja()) break; }
+  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 5)); if (!(toast() ?? "").startsWith("Guardando") || hoja()) break; }
   await tanda();
 }
 const fotosDe = async (id: string) => (await filas("photos")).filter(p => p.animalId === id);

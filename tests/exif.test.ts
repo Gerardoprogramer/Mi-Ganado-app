@@ -27,7 +27,7 @@ function jpeg(o: { le?: boolean; ifd0?: Entrada[]; exif?: Entrada[]; antes?: num
     for (const e of es) {
       r.push(...u16(e.tag), ...u16(e.tipo), ...u32(e.cant));
       if (e.tag === 0x8769 && exif) r.push(...u32(posExif));
-      else if (typeof e.valor === "string") { r.push(...u32(datos + extra.length)); extra.push(...[...e.valor].map(c => c.charCodeAt(0))) }
+      else if (typeof e.valor === "string") { r.push(...u32(datos + extra.length)); extra.push(...e.valor.split("").map(c => c.charCodeAt(0))) }
       else r.push(...(e.valor.length ? e.valor : [0, 0, 0, 0]));
     }
     return [...r, 0, 0, 0, 0];

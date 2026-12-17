@@ -20,7 +20,6 @@ export async function montarApp() {
     URL.revokeObjectURL = () => { };
     Element.prototype.scrollTo = function () { };
     window.scrollTo = () => { };
-    document.documentElement.outerHTML; // jsdom ya tiene <html>
     const cuerpo = /<body>([\s\S]*)<\/body>/.exec(INDEX)![1].replace(/<script[\s\S]*?<\/script>/g, "");
     document.documentElement.lang = /<html lang="([^"]+)"/.exec(INDEX)![1];
     document.title = /<title>([^<]+)<\/title>/.exec(INDEX)![1];

@@ -8,7 +8,7 @@ import { thumbURL } from "../photos/urls";
 import { recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo } from "./sheet";
 import { abrirVentana } from "./ventana";
-import { toast, avisarFallo } from "./toast";
+import { toast, avisarFallo, escuchar } from "./toast";
 import type { Foto, FotoCompleta } from "../model/types";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
@@ -37,7 +37,7 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   const el=document.createElement("div");el.className="lb";document.body.classList.add("noscroll");
   el.innerHTML=visorHTML(urls,ph.map(p=>"Foto del "+fmt(p.fecha)));
   document.body.appendChild(el);
-  const soltar=abrirVentana(el,el,{etiqueta:"Fotos de "+nombreA(a),foco:$<HTMLElement>('[data-lb="close"]',el),alEscape:()=>close()});
+  const soltar=abrirVentana(el,el,{etiqueta:"Fotos de "+nombreA(a),foco:$('[data-lb="close"]',el),alEscape:()=>close()});
   avisarCambio();
   const tr=$(".lb-track",el);let t:ReturnType<typeof setTimeout>|undefined;
   const cap=()=>{const p=ph[idx];$("#lbn",el).textContent=(idx+1)+" de "+ph.length;
@@ -47,7 +47,7 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
   const key=(e:KeyboardEvent)=>{if(e.key==="ArrowLeft")go(idx-1);if(e.key==="ArrowRight")go(idx+1)};
   el.addEventListener("keydown",key);cerrarVisor=close;
   tr.addEventListener("scroll",()=>{clearTimeout(t);t=setTimeout(()=>{const i=Math.round(tr.scrollLeft/tr.clientWidth);if(i!==idx){idx=i;cap()}},90)});
-  el.addEventListener("click",async e=>{const b=closestFrom(e,"[data-lb]");if(!b)return;const p=ph[idx];
+  escuchar(el,"click",async e=>{const b=closestFrom(e,"[data-lb]");if(!b)return;const p=ph[idx];
     switch(b.dataset.lb){
       case"close":close();break;case"prev":go(idx-1);break;case"next":go(idx+1);break;
       case"cover":{const antes=a.portadaId;a.portadaId=p.id;
@@ -56,12 +56,12 @@ export async function openLightbox(aid:string|null,pid:string|undefined){
       case"edit":{const s=sheet(editFotoHTML(p));
         const o=fondo(s);
         s.addEventListener("click",x=>{if(closestFrom(x,'[data-x="c"]'))closeSheet(o)});
-        $("form",s).addEventListener("submit",async x=>{x.preventDefault();const d=leerForm(x.target as HTMLFormElement);
+        escuchar($("form",s),"submit",async x=>{x.preventDefault();const d=leerForm(x.target as HTMLFormElement);
           try{await put("photos",{...p,fecha:d.fecha,nota:d.nota.trim()})}catch(e){avisarFallo(e,"No se pudo guardar. No se cambió nada: vuelve a intentar.");return}
-          p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);openLightbox(aid,p.id)});break}
+          p.fecha=d.fecha;p.nota=d.nota.trim();closeSheet(o);close();requestRender(true);void openLightbox(aid,p.id)});break}
       case"del":{if(await confirmBox("¿Borrar esta foto?","Borrar",true)){
           try{await borrarFoto(a,p.id)}catch(x){avisarFallo(x,"No se pudo borrar la foto. No se cambió nada.");break}
-          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)openLightbox(aid,nx.id)}break}
+          close();const leida=await recargarDatos();requestRender(true);const nx=ph[idx>0?idx-1:1];if(leida&&nx)void openLightbox(aid,nx.id)}break}
     }});
   cap();requestAnimationFrame(()=>{tr.scrollLeft=idx*tr.clientWidth});
 }

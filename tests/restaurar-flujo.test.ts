@@ -110,7 +110,7 @@ test("Guardar respaldo primero: lo prepara, lo entrega, anota la fecha y despué
   // (Response viene de Node; jsdom no lo trae).
   // TextEncoder da un Uint8Array de otro «realm» que crearZip no reconoce: se copia a uno de aquí.
   for (const f of S.photos) f.thumb = await new Response("jpeg", { headers: { "content-type": "image/jpeg" } }).blob();
-  globalThis.TextEncoder = class extends TextEncoderJsdom { override encode(t?: string) { return new Uint8Array(super.encode(t)) as Uint8Array<ArrayBuffer>; } };
+  globalThis.TextEncoder = class extends TextEncoderJsdom { override encode(t?: string) { return new Uint8Array(super.encode(t)); } };
   const p = restaurar(archivoZip());
   await hojaCon("Restaurar respaldo"); await tocarBoton("Reemplazar todo lo que hay ahora");
   await hojaCon("¿Guardar primero un respaldo?"); await tocarBoton("Guardar respaldo primero");

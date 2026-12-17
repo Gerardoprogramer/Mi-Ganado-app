@@ -75,6 +75,6 @@ async function recibirFotos(files:File[],camara:boolean){
   }catch(e){avisarFallo(e,"No se pudo guardar la foto. No se cambió nada: vuelve a intentar.")}
 }
 export function initPhotoInputs(){
-  $<HTMLInputElement>("#inCam").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";conTrabajo(()=>recibirFotos(f,true))});
-  $<HTMLInputElement>("#inGal").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";conTrabajo(()=>recibirFotos(f,false))});
+  $<HTMLInputElement>("#inCam").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";void conTrabajo(()=>recibirFotos(f,true))});
+  $<HTMLInputElement>("#inGal").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=[...i.files!];i.value="";void conTrabajo(()=>recibirFotos(f,false))});
 }

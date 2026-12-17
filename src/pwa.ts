@@ -89,5 +89,5 @@ export function registerSW():void{
  */
 export async function listaSinInternet(nav:{serviceWorker?:Pick<ServiceWorkerContainer,"controller"|"getRegistration">}=navigator):Promise<boolean|null>{
   const sw=nav.serviceWorker;if(!sw)return null;
-  try{const reg=await sw.getRegistration();return!!(reg&&reg.active&&sw.controller)}catch(e){return false}
+  try{const reg=await sw.getRegistration();return!!(reg&&reg.active&&sw.controller)}catch{return false}
 }

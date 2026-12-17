@@ -30,6 +30,7 @@ test("reconoce el error de falta de espacio y nada más", () => {
 test("exploit: sin espacio a mitad de guardar, el error llega reconocible y no queda nada guardado", async () => {
   // Simula que el navegador se queda sin espacio al guardar la foto completa.
   const proto: IDBObjectStore = Object.getPrototypeOf(db!.transaction("full").objectStore("full"));
+  // oxlint-disable-next-line typescript/unbound-method -- se llama con original.call(this, …)
   const original = proto.put;
   const spy = vi.spyOn(proto, "put").mockImplementation(function (this: IDBObjectStore, v: unknown, k?: IDBValidKey) {
     if (this.name === "full") throw quota();

@@ -185,7 +185,7 @@ test("el service worker no se activa solo: modo prompt y sin skipWaiting", () =>
 
 test("respaldo, restauración y fotos se marcan como trabajo; hojas, visor y rutas avisan el cambio", () => {
   expect(ACCIONES).toMatch(/case"bk-prepare":\{(?:if\(preparando\)break;preparando=true;)?const out=\$\("#bkout"\),fin=empezarTrabajo\(\);try\{[\s\S]*?\}finally\{fin\(\)[^}]*\}break\}/);
-  expect(RESTAURAR).toContain("if(f)conTrabajo(()=>restaurar(f))");
+  expect(RESTAURAR).toContain("if(f)void conTrabajo(()=>restaurar(f))");
   expect(FOTOS.match(/conTrabajo\(\(\)=>recibirFotos/g)?.length).toBe(2);
   expect(HOJAS.match(/avisarCambio\(\)/g)?.length).toBe(2);
   expect(VISOR.match(/avisarCambio\(\)/g)?.length).toBe(2);

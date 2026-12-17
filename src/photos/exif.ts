@@ -37,7 +37,7 @@ export function fechaExifDeBytes(b:Uint8Array,hoy:string):string|null{
       i+=2+largo;
     }
     return null;
-  }catch(e){return null}
+  }catch{return null}
 }
 
 /** Lee el bloque TIFF del EXIF: directorio 0 y, si lo hay, el directorio EXIF. */
@@ -74,5 +74,5 @@ function fechaDeTiff(t:Uint8Array,hoy:string):string|null{
 
 /** Fecha de la toma ("AAAA-MM-DD") o null si el archivo no la trae o no se puede leer. */
 export async function fechaExif(f:Blob,hoy:string):Promise<string|null>{
-  try{return fechaExifDeBytes(new Uint8Array(await f.slice(0,BYTES_EXIF).arrayBuffer()),hoy)}catch(e){return null}
+  try{return fechaExifDeBytes(new Uint8Array(await f.slice(0,BYTES_EXIF).arrayBuffer()),hoy)}catch{return null}
 }

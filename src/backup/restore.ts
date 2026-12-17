@@ -15,7 +15,7 @@ import { procesarFoto } from "../photos/process";
 import { olvidarMiniaturas } from "../photos/urls";
 import { S, recargarDatos, requestRender } from "../state";
 import { sheet, closeSheet, confirmBox, fondo, alCerrarHoja } from "../ui/sheet";
-import { toast, avisarFallo, avisoError, ocultarToast } from "../ui/toast";
+import { toast, avisarFallo, avisoError, ocultarToast, escuchar } from "../ui/toast";
 import { hojaProgreso, montarProgreso } from "../ui/progreso";
 import { avisoGrande } from "./duracion";
 import { faltaEspacio } from "../db/errores";
@@ -112,7 +112,11 @@ export function contarReemplazos(data:Actual,actual:Actual){
 }
 /** HTML de la hoja que pregunta cómo restaurar. Todo dato del archivo pasa por esc(). */
 export function hojaRestaurarHTML(data:{animals:unknown[];photos:unknown[];fecha:string}){
+  // String() y Number() sobran según los tipos, pero el dato viene de un archivo: si algo raro pasara
+  // la validación, la hoja muestra «NaN» en vez de romperse (tests/restaurar-hoja.test.ts).
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
   const f=String(data.fecha||"").slice(0,10),cuando=/^\d{4}-\d{2}-\d{2}$/.test(f)?" Respaldo del "+fmt(f)+".":"";
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
   return'<h3>Restaurar respaldo</h3><p class="hoja-sub">'+esc(plural(Number(data.animals.length),"animal","animales")+" y "+plural(Number(data.photos.length),"foto","fotos"))+"."+esc(cuando)+'</p><div class="btns col"><button class="btn danger" data-x="rep">Reemplazar todo lo que hay ahora</button><button class="btn" data-x="mez">Combinar con lo que ya tengo</button><button class="btn" data-x="no">Cancelar</button></div>';
 }
 
@@ -136,7 +140,7 @@ function ofrecerRespaldoAntes(){return new Promise<boolean>(res=>{
   // Cerrada de otra forma (otra ventana actualizó la base): como Cancelar.
   alCerrarHoja(o,()=>fin(false));
   o.addEventListener("click",e=>{if(e.target===o&&!ocupado)fin(false)});
-  s.addEventListener("click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
+  escuchar(s,"click",async e=>{const b=closestFrom(e,"[data-x]");if(!b||ocupado)return;
     switch(b.dataset.x){
       case"no":fin(false);break;
       case"seguir":fin(true);break;
@@ -192,5 +196,5 @@ export async function restaurar(file:File){
   olvidarMiniaturas();p.cerrar();if(await recargarDatos())toast("Respaldo restaurado");requestRender(true);
 }
 export function initRestoreInput(){
-  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)conTrabajo(()=>restaurar(f))});
+  $("#inRestore").addEventListener("change",e=>{const i=e.target as HTMLInputElement;const f=i.files![0];i.value="";if(f)void conTrabajo(()=>restaurar(f))});
 }

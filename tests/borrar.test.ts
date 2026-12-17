@@ -36,6 +36,7 @@ test("borrarAnimal borra el animal y todo lo suyo, y nada de los demás", async 
 test("exploit: si un borrado falla a medias, borrarAnimal no deja nada a medio borrar", async () => {
   // Borrar los recordatorios falla después de haber borrado fotos y registros en la misma transacción.
   const proto: IDBObjectStore = Object.getPrototypeOf(db!.transaction("reminders").objectStore("reminders"));
+  // oxlint-disable-next-line typescript/unbound-method -- se llama con original.call(this, …)
   const original = proto.delete;
   const spy = vi.spyOn(proto, "delete").mockImplementation(function (this: IDBObjectStore, k: IDBValidKey | IDBKeyRange) {
     if (this.name === "reminders") throw new Error("falla a mitad");

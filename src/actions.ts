@@ -17,7 +17,7 @@ import { eventSheet } from "./sheets/event";
 import { remSheet } from "./sheets/reminder";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
-import { toast, avisarFallo } from "./ui/toast";
+import { toast, avisarFallo, escuchar } from "./ui/toast";
 import { ajustesExtra, respaldoListoHTML } from "./views/ajustes";
 import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
@@ -28,7 +28,7 @@ let guardando=false;
 let preparando=false;
 /** Listeners delegados de toda la app: click (data-act), input, change y submit del formulario de animal. */
 export function initActions(){
-  document.addEventListener("click",async e=>{
+  escuchar(document,"click",async e=>{
     const t=closestFrom(e,"[data-act]");if(!t||t.closest(".overlay")||t.closest(".lb"))return;
     const act=t.dataset.act,id=t.dataset.id;const aid=currentId();
     switch(act){
@@ -40,7 +40,7 @@ export function initActions(){
       case"foto-gal":ui.target={type:"animal",id:aid};$("#inGal").click();break;
       case"draft-cam":ui.target={type:"draft"};$("#inCam").click();break;
       case"draft-gal":ui.target={type:"draft"};$("#inGal").click();break;
-      case"open-photo":openLightbox(aid,id);break;
+      case"open-photo":void openLightbox(aid,id);break;
       case"ev-new":eventSheet(aid);break;
       case"ev-edit":eventSheet(aid,S.events.find(x=>x.id===id));break;
       case"rem-new":remSheet(aid);break;
@@ -66,7 +66,7 @@ export function initActions(){
       case"restore":$("#inRestore").click();break;
       case"persist":{let ok:boolean;
         try{ok=await navigator.storage.persist()}catch(x){console.warn("No se pudo pedir la protección:",x);toast("No se pudo pedir la protección. Vuelve a intentar.");break}
-        toast(ok?"Datos protegidos":"El navegador no lo permitió");ajustesExtra();break}
+        toast(ok?"Datos protegidos":"El navegador no lo permitió");void ajustesExtra();break}
       case"recargar":location.reload();break;
       case"limpiar-sueltos":{let n=0;try{n=totalHuerfanos(await contarHuerfanos())}catch(x){avisarFallo(x,"No se pudieron revisar los datos sueltos.");break}
         if(!n||!await confirmBox("¿Borrar "+(n===1?"1 dato suelto":n+" datos sueltos")+" de animales que ya no existen? No se puede deshacer.","Limpiar",true))break;
@@ -85,7 +85,7 @@ export function initActions(){
     if(el.id==="fpot"){ui.potrero=el.value;el.classList.toggle("on",!!ui.potrero);renderList()}
     if(el.id==="f-est"){$("#salida").hidden=el.value==="finca";if(el.value!=="finca"&&!$<HTMLInputElement>("#f-ef").value)$<HTMLInputElement>("#f-ef").value=today()}
   });
-  document.addEventListener("submit",async e=>{
+  escuchar(document,"submit",async e=>{
     const form=e.target as HTMLFormElement;if(form.id!=="fa")return;e.preventDefault();
     const d=leerForm(form),id=currentId(),old=id?byId(id):null;
     const arete=d.arete.trim(),nombre=d.nombre.trim();
