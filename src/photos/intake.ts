@@ -43,6 +43,8 @@ export const fechaDe=(camara:boolean)=>async(f:File)=>{
   return await fechaExif(f,hoy)??(f.lastModified?ymd(new Date(f.lastModified)):hoy);
 };
 
+/** El animal se borró (en otra ventana, o mientras se elegían las fotos). */
+export const ANIMAL_NO_ESTA="Este animal ya no está. No se guardó ninguna foto.";
 /** Si alguna foto falló, el mensaje queda en una hoja hasta tocar «Entendido»; si no, mensaje corto. */
 const avisarFotos=(msg:string,fallo:boolean)=>{if(fallo)avisoError(msg);else toast(msg)};
 /** Recibe fotos de la cámara o la galería según `ui.target` (borrador de animal nuevo o animal existente). */
@@ -56,7 +58,7 @@ async function recibirFotos(files:File[],camara:boolean){
       const box=$("#draftph");if(box)box.innerHTML=ui.draft!.photos.map(p=>'<img alt="" src="'+esc(borradorURL(p.thumb))+'">').join("");
       avisarFotos(mensajeFotos({...r,guardadas:r.fotos.length},true),r.fallidas>0);return;
     }
-    const a=byId(t.id);if(!a)return;
+    const a=byId(t.id);if(!a){avisoError(ANIMAL_NO_ESTA);return}
     // Primero se preparan todas; después se guardan (con la portada) en una sola transacción.
     const r=await procesarVarias(files,fechaDe(camara));
     if(r.fotos.length){
