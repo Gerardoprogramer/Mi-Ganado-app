@@ -37,7 +37,7 @@ test("respaldo: se crea en un celular y se restaura en otro; Combinar y Reemplaz
     await agregarAnimal(page, { arete: "402" });
     const descarga = await descargarRespaldo(page);
     expect(descarga.suggestedFilename(), "Respaldo: nombre del archivo").toBe(
-      "mi-ganado-respaldo-2026-03-10.zip",
+      "mi-ganado-respaldo-2026-03-10.ganado",
     );
     archivo = (await descarga.path())!;
     await expect(page.locator("#lastbk")).toContainText("Último respaldo: hoy.");
@@ -117,4 +117,22 @@ test("un archivo que no es respaldo: mensaje claro y no cambia nada", async ({ p
   );
   await tocarEnHoja(page, "Entendido");
   expect(await animalesEnLista(page)).toEqual(["Arete 500"]);
+});
+
+test("un respaldo .zip de antes (el formato de siempre, con su nombre viejo) se restaura", async ({
+  page,
+}) => {
+  const errores = await abrirApp(page);
+  // El respaldo congelado de las pruebas: así eran los .zip antes de llamarse .ganado.
+  await elegirRespaldo(page, "tests/fixtures/respaldo-v2.zip");
+  await expect(hoja(page), "No leyó el .zip viejo").toContainText(
+    "3 animales y 3 fotos. Respaldo del",
+  );
+  await tocarEnHoja(page, "Reemplazar todo lo que hay ahora");
+  await expect(mensaje(page)).toHaveText("Respaldo restaurado");
+  expect(await animalesEnLista(page)).toEqual(["Arete 55", "Arete 1234", "Pinta"]);
+  // Y el respaldo que se hace ahora con esos datos ya es .ganado.
+  const descarga = await descargarRespaldo(page);
+  expect(descarga.suggestedFilename()).toBe("mi-ganado-respaldo-2026-03-10.ganado");
+  expect(errores, "Errores de JavaScript").toEqual([]);
 });
