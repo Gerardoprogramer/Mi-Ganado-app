@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import {
   abrirApp,
   agregarAnimal,
+  anotar,
   FOTO_1,
   hoja,
   irALista,
@@ -136,6 +137,40 @@ for (const sinCSP of [false, true]) {
             hoja(page).getByLabel("Unir con otro potrero").locator("option"),
             "[hoja de un potrero] el otro potrero no sale tal cual para unir",
           ).toHaveText([c("potrero")]);
+          await tocarEnHoja(page, "Cancelar");
+        });
+
+        await test.step("Cuentas: categoría nueva y detalle de un gasto", async () => {
+          // «cat»: el nombre de categoría tiene tope de 60 letras y la carga más larga cabe así.
+          await anotar(page, {
+            tipo: "gasto",
+            monto: "1500",
+            categoriaNueva: c("cat"),
+            detalle: c("detalleCuenta"),
+          });
+          await revisar(page, "Cuentas", dialogos);
+          await seVeTalCual(page, "Cuentas", "Categoría", c("cat"));
+          await seVeTalCual(page, "Cuentas", "Detalle del gasto", c("detalleCuenta"));
+          await page.locator('[data-act="mov-edit"]').first().click();
+          await revisar(page, "hoja de editar gasto", dialogos);
+          await expect(
+            hoja(page).getByLabel("Detalle (opcional)"),
+            "[hoja de gasto] el detalle no vuelve tal cual en el campo",
+          ).toHaveValue(c("detalleCuenta"));
+          await expect(
+            hoja(page).getByRole("radio", { name: c("cat"), exact: true }),
+            "[hoja de gasto] la categoría no sale tal cual",
+          ).toBeChecked();
+          await tocarEnHoja(page, "Cancelar");
+          await page.getByRole("link", { name: "Categorías" }).click();
+          await revisar(page, "Categorías", dialogos);
+          await seVeTalCual(page, "Categorías", "Categoría", c("cat"));
+          await page.locator('[data-act="cat-abrir"]').first().click();
+          await revisar(page, "hoja de una categoría", dialogos);
+          await expect(
+            hoja(page).getByLabel("Nombre"),
+            "[hoja de una categoría] el nombre no vuelve tal cual en el campo",
+          ).toHaveValue(c("cat"));
           await tocarEnHoja(page, "Cancelar");
         });
 

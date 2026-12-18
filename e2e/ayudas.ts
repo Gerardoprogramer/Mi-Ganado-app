@@ -98,7 +98,10 @@ export const hoja = (page: Page) => page.locator(".overlay .sheet").last();
 export const mensaje = (page: Page) => page.locator("#toast");
 
 /** Va a una pestaña de abajo. */
-export async function pestana(page: Page, nombre: "Mi hato" | "Pendientes" | "Respaldo") {
+export async function pestana(
+  page: Page,
+  nombre: "Mi hato" | "Pendientes" | "Cuentas" | "Respaldo",
+) {
   // Mientras un campo tiene el foco (teclado abierto) las pestañas se esconden: se cierra el teclado.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   // La ficha y el formulario no tienen pestañas: se vuelve a la lista, como con el botón ‹.
@@ -267,3 +270,30 @@ export async function elegirRespaldo(
 /** Toca el botón con ese nombre en la hoja de arriba. */
 export const tocarEnHoja = (page: Page, nombre: string) =>
   hoja(page).getByRole("button", { name: nombre, exact: true }).click();
+
+/** Un gasto o un ingreso para anotar en Cuentas. */
+export interface Movimiento {
+  tipo: "gasto" | "ingreso";
+  monto: string;
+  /** Categoría que ya existe (se toca su botón)… */
+  categoria?: string;
+  /** …o una nueva, que se agrega desde la hoja. */
+  categoriaNueva?: string;
+  detalle?: string;
+}
+/** Anota un gasto o un ingreso desde la pestaña Cuentas, con el dedo. */
+export async function anotar(page: Page, m: Movimiento) {
+  await pestana(page, "Cuentas");
+  await page.getByRole("button", { name: m.tipo === "gasto" ? "+ Gasto" : "+ Ingreso" }).click();
+  const h = hoja(page);
+  await h.getByLabel("Monto en colones").fill(m.monto);
+  if (m.categoriaNueva) {
+    await h.getByRole("button", { name: "+ Agregar categoría" }).click();
+    await h.getByLabel("Nombre de la categoría nueva").fill(m.categoriaNueva);
+    await h.getByRole("button", { name: "Agregar", exact: true }).click();
+    await expect(h.getByRole("radio", { name: m.categoriaNueva, exact: true })).toBeChecked();
+  } else await h.getByRole("radio", { name: m.categoria, exact: true }).check();
+  if (m.detalle) await h.getByLabel("Detalle (opcional)").fill(m.detalle);
+  await h.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".overlay")).toHaveCount(0);
+}

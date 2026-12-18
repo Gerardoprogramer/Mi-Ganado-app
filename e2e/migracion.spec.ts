@@ -109,15 +109,18 @@ test("un celular con la base v3 abre la versión nueva: migra sin perder nada", 
         (f) => "potrero" in f,
       ).length,
       fotos: (await todo("full")).map((f) => (f.blob as Blob).size),
+      // De v3 sigue de largo hasta la actual (v5): las cuentas llegan vacías.
+      cuentas: (await todo("categorias")).length + (await todo("movimientos")).length,
     };
     d.close();
     return out;
   });
   expect(base).toEqual({
-    version: 4,
+    version: 5,
     potreros: ["norte", "Norte"].sort(),
     conTexto: 0,
     fotos: [jpeg.length],
+    cuentas: 0,
   });
 
   await test.step("la foto se sigue viendo y el historial dice a qué potrero entró", async () => {
