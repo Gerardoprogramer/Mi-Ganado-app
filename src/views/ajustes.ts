@@ -1,5 +1,6 @@
 import { diasDesde } from "../lib/dates";
-import { $ } from "../lib/dom";
+import { $, esc } from "../lib/dom";
+import { nombreRespaldo } from "../backup/export";
 import { S, ui } from "../state";
 import { entornoActual, instaladaIOS, type Entorno } from "../lib/plataforma";
 import { avisoPestanaHTML } from "./list";
@@ -26,11 +27,13 @@ export function viewAjustes() {
     (d === null
       ? "Todavía no has hecho ningún respaldo."
       : "Último respaldo: " + (d === 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días") + ".") +
-    " Crea un archivo con todos tus animales y fotos para guardarlo en Archivos, iCloud o Drive.</p>" +
+    " Crea un archivo con todos tus animales y fotos (" +
+    esc(nombreRespaldo()) +
+    ") para guardarlo en Archivos, iCloud o Drive.</p>" +
     '<button class="btn primary block" data-act="bk-prepare">Preparar respaldo</button><div id="bkout">' +
     (ui.bk ? respaldoListoHTML(ui.bk) : "") +
     "</div></section>" +
-    '<section class="card panel"><h2>Restaurar</h2><p>Carga un archivo de respaldo para recuperar tu información, por ejemplo si cambias de celular.</p><button class="btn block" data-act="restore">Elegir archivo de respaldo</button></section>' +
+    '<section class="card panel"><h2>Restaurar</h2><p>Carga un archivo de respaldo para recuperar tu información, por ejemplo si cambias de celular. Sirven el .ganado y los .zip o .json de antes.</p><button class="btn block" data-act="restore">Elegir archivo de respaldo</button></section>' +
     (standalone ? "" : instalarHTML()) +
     '<section class="card panel"><h2>Almacenamiento</h2><p id="stor">Calculando…</p><div id="sin-internet"></div><div id="persist"></div><div id="sueltos"></div></section>' +
     '<section class="card panel"><h2>Borrar todo</h2><p>Elimina todos los animales, fotos y registros de este celular. Haz un respaldo antes.</p><button class="btn danger block" data-act="wipe">Borrar todos los datos</button></section>'

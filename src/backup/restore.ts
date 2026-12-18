@@ -314,13 +314,13 @@ export function motivoArchivo(e: unknown): MotivoArchivo {
 }
 const MENSAJES: Record<MotivoArchivo, (tam: number) => string> = {
   "NO-ES": () =>
-    "Ese archivo no es un respaldo de Mi Ganado. No es el .zip ni el .json que guarda la app: elige el archivo mi-ganado-respaldo-….zip que guardaste desde Respaldo (o un .json de antes).",
+    "Ese archivo no es un respaldo de Mi Ganado. No es el archivo que guarda la app: elige el mi-ganado-respaldo-….ganado que guardaste desde Respaldo (o un .zip o .json de antes).",
   VACIO: () =>
     "El archivo está vacío (0 bytes) o ya no está donde lo elegiste. Vuelve a enviarlo o descárgalo otra vez, y elígelo desde Archivos o Descargas.",
   INCOMPLETO: () =>
     "El respaldo está incompleto. El archivo se cortó al copiarlo, enviarlo o descargarlo: vuelve a enviarlo (en WhatsApp, como documento) y espera a que termine de descargar.",
   REEMPACADO: () =>
-    "Otra app volvió a armar este .zip (por ejemplo, al abrirlo en Archivos y comprimirlo otra vez). Envía el archivo mi-ganado-respaldo-….zip tal como lo guardó Mi Ganado, sin abrirlo antes.",
+    "Otra app volvió a armar este archivo (por ejemplo, al abrir un .zip en Archivos y comprimirlo otra vez). Envía el archivo mi-ganado-respaldo-….ganado tal como lo guardó Mi Ganado, sin abrirlo antes.",
   "SIN-LECTURA": () =>
     "No se pudo leer el archivo. Puede que se haya movido o borrado después de elegirlo, o que el celular no dé permiso: guárdalo en Archivos o Descargas y elígelo otra vez desde ahí.",
   VERSION: () =>
