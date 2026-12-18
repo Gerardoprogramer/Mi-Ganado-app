@@ -111,7 +111,7 @@ export interface RespaldoV1 {
 }
 
 /**
- * `datos.json` del respaldo v2 (archivo .zip). Las fotos van aparte, una por archivo,
+ * `datos.json` del respaldo v2 (un ZIP; los nuevos se llaman .ganado, los de antes .zip). Las fotos van aparte, una por archivo,
  * como `fotos/<id>.jpg` (la foto completa).
  */
 export interface DatosV2 {
