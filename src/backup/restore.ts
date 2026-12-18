@@ -5,8 +5,9 @@
 // 3. Al final, una sola transacción mueve todo de `etapa` a las tablas reales (y, con
 //    "Reemplazar", vacía antes lo que había). Si algo falla, no cambia nada.
 // Si la app se cierra a mitad del paso 2, al abrir se vacía `etapa` y los datos quedan intactos.
-import type { FilaEtapa, Potrero, RespaldoV1 } from "../model/types";
+import type { Categoria, FilaEtapa, Potrero, RespaldoV1 } from "../model/types";
 import { combinarPotreros } from "../model/potreros";
+import { combinarCategorias } from "../model/cuentas";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
 import { diasDesde, fmt, today } from "../lib/dates";
@@ -48,7 +49,16 @@ export {
   type Respaldo,
 } from "./leer";
 
-const TABLAS_RESPALDO = ["animals", "photos", "full", "events", "reminders", "potreros"] as const;
+const TABLAS_RESPALDO = [
+  "animals",
+  "photos",
+  "full",
+  "events",
+  "reminders",
+  "potreros",
+  "categorias",
+  "movimientos",
+] as const;
 /** Fotos por tanda al pasar a `etapa`: pocas, para no juntar muchas imágenes en memoria. */
 export const TANDA = 8;
 
@@ -96,11 +106,12 @@ export async function fotosAEtapa(
 }
 
 /**
- * Paso 3: en una sola transacción, vacía las tablas si es "rep", guarda potreros, animales, registros y
- * recordatorios, mueve las fotos de `etapa` a `photos` y `full`, y vacía `etapa`.
+ * Paso 3: en una sola transacción, vacía las tablas si es "rep", guarda potreros, animales, registros,
+ * recordatorios y cuentas, mueve las fotos de `etapa` a `photos` y `full`, y vacía `etapa`.
  * Si en `etapa` no están todas las fotos del respaldo (otra ventana la vació), no cambia nada.
  * modo "mez" combina: put por id, así que un id repetido se sobrescribe. Los potreros se juntan por
- * nombre (combinarPotreros): los del celular se leen dentro de la misma transacción.
+ * nombre (combinarPotreros) y las categorías por nombre y tipo (combinarCategorias): las del celular se
+ * leen dentro de la misma transacción.
  */
 export function etapaATablas(r: Respaldo, modo: string) {
   return new Promise<void>((res, rej) => {
@@ -115,26 +126,32 @@ export function etapaATablas(r: Respaldo, modo: string) {
         /* ya terminó */
       }
     };
-    const guardar = (existentes: Potrero[]) => {
-      const c = combinarPotreros(existentes, r);
+    const guardar = (potreros: Potrero[], categorias: Categoria[]) => {
+      const c = combinarPotreros(potreros, r);
       for (const p of c.potreros) tx.objectStore("potreros").put(p);
       for (const a of c.animals) tx.objectStore("animals").put(a);
       for (const e of c.events) tx.objectStore("events").put(e);
       for (const x of r.reminders) tx.objectStore("reminders").put(x);
+      const k = combinarCategorias(categorias, r);
+      for (const x of k.categorias) tx.objectStore("categorias").put(x);
+      for (const m of k.movimientos) tx.objectStore("movimientos").put(m);
       moverFotos();
     };
     try {
       if (modo === "rep") {
         for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
-        guardar([]);
+        guardar([], []);
       } else {
         const g = tx.objectStore("potreros").getAll();
         g.onsuccess = () => {
-          try {
-            guardar(g.result as Potrero[]);
-          } catch (e) {
-            fallo(e);
-          }
+          const k = tx.objectStore("categorias").getAll();
+          k.onsuccess = () => {
+            try {
+              guardar(g.result as Potrero[], k.result as Categoria[]);
+            } catch (e) {
+              fallo(e);
+            }
+          };
         };
       }
     } catch (e) {
@@ -199,7 +216,9 @@ export async function aplicarRespaldo(
  */
 export function bytesRespaldo(data: Respaldo | RespaldoV1) {
   const r = normalizar(data);
-  const resto = JSON.stringify([r.animals, r.events, r.reminders, r.photos]).length * 2;
+  const resto =
+    JSON.stringify([r.animals, r.events, r.reminders, r.photos, r.categorias, r.movimientos])
+      .length * 2;
   return Math.ceil(r.bytesFotos * 1.15 + resto);
 }
 /** Lo que ya hay en el celular, tabla por tabla (como `S`). */
@@ -234,10 +253,27 @@ export function hojaRestaurarHTML(data: { animals: unknown[]; photos: unknown[];
   /* oxlint-enable typescript/no-unnecessary-type-conversion */
 }
 
-type Actuales = { animals: unknown[]; photos: unknown[]; lastBackup: string | null };
+/** Aviso aprobado para reemplazar con un respaldo de antes de las cuentas (v1 a v3). */
+export const AVISO_ANTES_DE_CUENTAS =
+  "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos.";
+/**
+ * ¿Hay que avisar que reemplazar borra las cuentas? Solo si el archivo no las trae (versión vieja) y
+ * el celular tiene movimientos o categorías propias: si no, no hay nada que perder.
+ */
+export const pierdeCuentas = (
+  r: { version: number },
+  s: { movimientos: unknown[]; categorias: unknown[] },
+) => r.version < 4 && (s.movimientos.length > 0 || s.categorias.length > 0);
+
+type Actuales = {
+  animals: unknown[];
+  photos: unknown[];
+  movimientos?: unknown[];
+  lastBackup: string | null;
+};
 /** ¿Conviene ofrecer un respaldo antes de reemplazar? Si hay datos y el último respaldo no es de hoy. */
 export function convieneRespaldoAntes(s: Actuales, hoy = today()) {
-  if (!s.animals.length && !s.photos.length) return false;
+  if (!s.animals.length && !s.photos.length && !s.movimientos?.length) return false;
   return !s.lastBackup || diasDesde(s.lastBackup, hoy) >= 1;
 }
 /** Texto de la pregunta "¿Guardar primero un respaldo?". */
@@ -247,8 +283,11 @@ export function preguntaRespaldoHTML(s: Actuales, hoy = today()) {
     '<h3>¿Guardar primero un respaldo?</h3><p class="hoja-sub">Reemplazar borra lo que tienes ahora en este celular: ' +
     esc(
       plural(s.animals.length, "animal", "animales") +
-        " y " +
-        plural(s.photos.length, "foto", "fotos"),
+        (s.movimientos?.length ? ", " : " y ") +
+        plural(s.photos.length, "foto", "fotos") +
+        (s.movimientos?.length
+          ? " y " + plural(s.movimientos.length, "gasto o ingreso", "gastos e ingresos")
+          : ""),
     ) +
     ". " +
     (d === null
@@ -399,6 +438,12 @@ export async function restaurar(file: File) {
     )
       return;
   }
+  if (
+    modo === "rep" &&
+    pierdeCuentas(r, S) &&
+    !(await confirmBox(AVISO_ANTES_DE_CUENTAS + " ¿Reemplazar de todos modos?", "Reemplazar", true))
+  )
+    return;
   if (modo === "rep" && convieneRespaldoAntes(S) && !(await ofrecerRespaldoAntes())) return;
   const falta = await faltaEspacio(bytesRespaldo(r));
   if (falta) {

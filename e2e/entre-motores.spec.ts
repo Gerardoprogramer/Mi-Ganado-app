@@ -23,6 +23,7 @@ import {
   abrirApp,
   abrirFicha,
   agregarAnimal,
+  anotar,
   descargarRespaldo,
   elegirRespaldo,
   FOTO_1,
@@ -30,6 +31,7 @@ import {
   hoja,
   irALista,
   mensaje,
+  pestana,
   recordar,
   registrar,
   tocarEnHoja,
@@ -83,7 +85,7 @@ async function celular(motor: string, baseURL: string, info: TestInfo) {
   return page;
 }
 
-/** Los mismos datos en cada celular: dos animales, dos fotos, un registro y un recordatorio. */
+/** Los mismos datos en cada celular: dos animales, dos fotos, un registro, un recordatorio y un gasto. */
 async function llenar(page: Page) {
   await agregarAnimal(page, { arete: "701", nombre: "Lucera", potrero: "El higuerón" }, [
     FOTO_1,
@@ -92,6 +94,12 @@ async function llenar(page: Page) {
   await registrar(page, { tipo: "Peso", peso: "380" });
   await recordar(page, "Desparasitar");
   await agregarAnimal(page, { arete: "702", nombre: "Ñata" });
+  await anotar(page, {
+    tipo: "gasto",
+    monto: "18.500",
+    categoriaNueva: "Diésel ñ",
+    detalle: "Tractor 🐄",
+  });
 }
 
 /** Restaura `archivo` en un celular vacío y revisa que quedó todo, con las fotos que se pueden ver. */
@@ -113,6 +121,10 @@ async function restaurarYRevisar(page: Page, archivo: string, caso: string) {
     .locator("#heroimg")
     .evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth));
   expect(ancho, caso + ": la miniatura restaurada no es una imagen").toBe(360);
+  await pestana(page, "Cuentas");
+  await expect(page.locator(".lista-movs .row"), caso + ": el gasto no llegó").toHaveText([
+    /Diésel ñGasto · 10 mar 2026Tractor 🐄₡18\u00a0500/,
+  ]);
 }
 
 // ---------- Estructura de un ZIP, leída aparte (sin el lector de la app) ----------

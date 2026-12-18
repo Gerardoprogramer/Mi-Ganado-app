@@ -40,7 +40,7 @@ vi.mock("../src/backup/leer", async (orig) => {
   };
 });
 
-import { montarApp, tanda } from "./a11y-entorno";
+import { montarApp, sinCuentas, tanda } from "./a11y-entorno";
 import { filas } from "./helpers";
 import { S } from "../src/state";
 import { put } from "../src/db/idb";
@@ -105,6 +105,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await montarApp();
+  await sinCuentas(); // el aviso de «antes de las cuentas» se prueba aparte, al final
   // Un animal propio que no está en el respaldo: Reemplazar lo borra y Combinar lo conserva.
   const mio = { ...S.animals[0], id: "propio", arete: "999" };
   await put("animals", mio);
@@ -372,4 +373,70 @@ test("sin fecha válida en el archivo, la hoja no inventa una", () => {
   expect(hojaRestaurarHTML({ animals: [], photos: [], fecha: "ayer" })).not.toContain(
     "Respaldo del",
   );
+});
+
+// Cuentas (F2): reemplazar con un respaldo de antes de las cuentas las borraría.
+test("con cuentas en el celular, Reemplazar con un respaldo viejo avisa primero; Cancelar no cambia nada", async () => {
+  const gasto = {
+    id: "m1",
+    creado: 1,
+    tipo: "gasto" as const,
+    fecha: "2026-12-01",
+    monto: 5000,
+    categoriaId: "fija-transporte",
+    detalle: "",
+    animalId: "",
+    origen: "manual" as const,
+    refId: "",
+  };
+  await put("movimientos", gasto);
+  S.movimientos = [gasto];
+  const p = restaurar(archivoZip());
+  await hojaCon("Restaurar respaldo");
+  await tocarBoton("Reemplazar todo lo que hay ahora");
+  const s = await hojaCon("Este respaldo es de antes de las cuentas");
+  expect(s.querySelector("h3")!.textContent).toBe(
+    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos. ¿Reemplazar de todos modos?",
+  );
+  await tocarBoton("Cancelar");
+  await p;
+  expect(await foto()).toBe(antes);
+  expect((await filas("movimientos")).map((m) => m.id)).toEqual(["m1"]);
+});
+
+test("con cuentas, aceptar el aviso sigue con «¿Guardar primero?» y reemplaza; Combinar no avisa", async () => {
+  const gasto = {
+    id: "m1",
+    creado: 1,
+    tipo: "gasto" as const,
+    fecha: "2026-12-01",
+    monto: 5000,
+    categoriaId: "fija-transporte",
+    detalle: "",
+    animalId: "",
+    origen: "manual" as const,
+    refId: "",
+  };
+  await put("movimientos", gasto);
+  S.movimientos = [gasto];
+  // Combinar: sin aviso, las cuentas quedan.
+  let p = restaurar(archivoZip());
+  await hojaCon("Restaurar respaldo");
+  await tocarBoton("Combinar con lo que ya tengo");
+  await hojaCon("¿Combinar de todos modos?"); // los animales del ejemplo ya están: se sobrescriben
+  await tocarBoton("Combinar");
+  await p;
+  expect((await filas("movimientos")).map((m) => m.id)).toEqual(["m1"]);
+  // Reemplazar: aviso, después «¿Guardar primero?» (cuenta el gasto), y se borran.
+  p = restaurar(archivoZip());
+  await hojaCon("Restaurar respaldo");
+  await tocarBoton("Reemplazar todo lo que hay ahora");
+  await hojaCon("Este respaldo es de antes de las cuentas");
+  await tocarBoton("Reemplazar");
+  const g = await hojaCon("¿Guardar primero un respaldo?");
+  expect(g.textContent).toContain("y 1 gasto o ingreso");
+  await tocarBoton("Reemplazar sin guardar");
+  await p;
+  expect(await filas("movimientos")).toEqual([]);
+  expect(S.movimientos).toEqual([]);
 });

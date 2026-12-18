@@ -1,15 +1,17 @@
-// Migración v3 → v4 con los respaldos de prueba grandes de respaldos-prueba/ (fuera de git: pesan
+// Migración v3 → v4 (y hasta la actual) con los respaldos de prueba grandes de respaldos-prueba/ (fuera de git: pesan
 // 1,3 GB). Solo corre en una computadora que los tenga y con RESPALDOS_PRUEBA=1; en el CI se salta.
 //   RESPALDOS_PRUEBA=1 NODE_OPTIONS=--max-old-space-size=8192 npx vitest run tests/respaldos-prueba.test.ts
 // Para cada archivo: se arma una base v3 (esquema congelado) con sus datos tal como los guardaba la
 // app (potrero como texto), la abre la app y se revisa la regla de «no perder nada» fila por fila
-// (fotos por tipo, tamaño y CRC). Después se arma un respaldo v3, se restaura en una base nueva y
-// tiene que dar las mismas filas. Se anota cuánto tardó la migración.
+// (fotos por tipo, tamaño y CRC). Después se le suman las cuentas de ejemplo, se arma un respaldo
+// (v4, el actual), se restaura en una base nueva y tiene que dar las mismas filas. Se anota cuánto
+// tardó la migración.
 import { describe, expect, test } from "vitest";
 import { existsSync, openAsBlob, readFileSync } from "node:fs";
 import { IDBFactory } from "fake-indexeddb";
-import { db, openDB, setDB } from "../src/db/idb";
+import { db, openDB, put, setDB } from "../src/db/idb";
 import { loadAll } from "../src/state";
+import { CATEGORIAS_EJEMPLO, MOVIMIENTOS_EJEMPLO } from "./cuentas-ejemplo";
 import { buildBackup } from "../src/backup/export";
 import {
   aplicarRespaldo,
@@ -83,7 +85,7 @@ async function leer(nombre: string): Promise<Datos> {
 
 describe.skipIf(!correr)("respaldos de prueba grandes: migración v3 → v4", () => {
   test.each(ARCHIVOS)(
-    "%s migra sin perder nada, y su respaldo v3 restaura las mismas filas",
+    "%s migra sin perder nada, y su respaldo actual restaura las mismas filas (con cuentas)",
     async (nombre) => {
       expect(existsSync(CARPETA + nombre), "falta " + CARPETA + nombre).toBe(true);
       db?.close();
@@ -112,7 +114,8 @@ describe.skipIf(!correr)("respaldos de prueba grandes: migración v3 → v4", ()
       const t0 = performance.now();
       setDB(await openDB());
       const ms = Math.round(performance.now() - t0);
-      const despues = await leerTodo(db!, [...TABLAS_V3, "potreros"]);
+      const despues = await leerTodo(db!, [...TABLAS_V3, "potreros", "categorias", "movimientos"]);
+      expect(despues.categorias.length + despues.movimientos.length, "cuentas vacías").toBe(0);
       console.info(
         nombre +
           ": " +
@@ -129,19 +132,23 @@ describe.skipIf(!correr)("respaldos de prueba grandes: migración v3 → v4", ()
       );
       await revisarMigracionV4(antes, despues);
 
-      // Ida y vuelta: respaldo v3 de la base migrada, restaurado en una base nueva.
+      // Ida y vuelta: respaldo de la base migrada, con cuentas, restaurado en una base nueva.
+      for (const c of CATEGORIAS_EJEMPLO) await put("categorias", c);
+      for (const m of MOVIMIENTOS_EJEMPLO) await put("movimientos", m);
       await loadAll();
       const archivo = await buildBackup(new Date("2026-12-18T12:00:00.000Z"));
       const r = await leerArchivoRespaldo(archivo);
-      expect(r.version).toBe(3);
+      expect(r.version).toBe(4);
       db!.close();
       setDB(null);
       globalThis.indexedDB = new IDBFactory();
       setDB(await openDB());
       await aplicarRespaldo(r, "rep", async (full) => ({ full, thumb: full }));
-      const vuelta = await leerTodo(db!, [...TABLAS_V3, "potreros"]);
+      const vuelta = await leerTodo(db!, [...TABLAS_V3, "potreros", "categorias", "movimientos"]);
       for (const t of ["potreros", "animals", "events", "reminders"])
         expect(vuelta[t], t).toEqual(despues[t]);
+      expect(vuelta.categorias).toEqual(CATEGORIAS_EJEMPLO);
+      expect(vuelta.movimientos).toEqual(MOVIMIENTOS_EJEMPLO);
       const porId = <T extends Record<string, unknown>>(xs: T[]) =>
         new Map(xs.map((x) => [x.id as string, x]));
       const fotos = porId(despues.photos),

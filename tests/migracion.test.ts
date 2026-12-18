@@ -155,8 +155,8 @@ afterEach(() => {
   alCerrarPorVersion(() => {});
 });
 
-test("las migraciones están numeradas: la versión actual es 4", () => {
-  expect(DB_VERSION).toBe(4);
+test("las migraciones están numeradas: la versión actual es 5", () => {
+  expect(DB_VERSION).toBe(5);
 });
 
 test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder nada", async () => {
@@ -200,6 +200,7 @@ test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder
     photos: ["foto-sin-animal"],
     events: ["ev-huerfano"],
     reminders: ["rem-huerfano"],
+    movimientos: [],
   });
   expect(totalHuerfanos(h)).toBe(4);
 });

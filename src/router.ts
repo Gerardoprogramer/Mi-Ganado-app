@@ -4,13 +4,15 @@ import { db, falloBase } from "./db/idb";
 import { avisoBaseHTML } from "./views/aviso";
 import { ui, onRender } from "./state";
 import { currentId } from "./nav";
-import { tabs } from "./views/tabs";
+import { tabs, type Pestana } from "./views/tabs";
 import { viewList, renderList } from "./views/list";
 import { viewPend } from "./views/pendientes";
 import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { viewPotreros } from "./views/potreros";
+import { viewCuentas } from "./views/cuentas";
+import { viewCategorias } from "./views/categorias";
 import { avisarCambio } from "./lib/ocupado";
 import { olvidarIndiceFotos } from "./model/queries";
 import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
@@ -28,13 +30,13 @@ let formularioDe: string | null = null;
 /** Título de la pestaña o de la app en el selector de apps: el de la pantalla, y el nombre de la app. */
 export const tituloDocumento = (h1: string | null | undefined) =>
   !h1 || h1 === "Mi Ganado" ? "Mi Ganado" : h1 + " · Mi Ganado";
-// Rutas: "" hato, #pendientes, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>.
+// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
   const h = location.hash.slice(1);
   const y = window.scrollY;
   const app = $("#app");
-  let tab: "hato" | "pendientes" | "ajustes" | null = null;
+  let tab: Pestana | null = null;
   // Al volver a pintar la misma pantalla, el foco sigue en el botón equivalente (si no, se perdería en body).
   const clave =
     keep && app.contains(document.activeElement) ? claveFoco(document.activeElement) : null;
@@ -53,6 +55,11 @@ export function render(keep?: boolean) {
   } else if (h === "pendientes") {
     app.innerHTML = viewPend();
     tab = "pendientes";
+  } else if (h === "cuentas") {
+    app.innerHTML = viewCuentas();
+    tab = "cuentas";
+  } else if (h === "categorias") {
+    app.innerHTML = viewCategorias();
   } else if (h === "ajustes") {
     app.innerHTML = viewAjustes();
     tab = "ajustes";

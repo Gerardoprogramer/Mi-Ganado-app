@@ -5,17 +5,21 @@
 import type {
   Animal,
   AnimalConTexto,
+  Categoria,
   DatosV2,
   DatosV3,
+  DatosV4,
   Evento,
   EventoConTexto,
   FotoMeta,
   FotoRespaldo,
+  Movimiento,
   Potrero,
   Recordatorio,
   RespaldoV1,
 } from "../model/types";
 import { TIPOS } from "../model/constants";
+import { CATEGORIAS_FIJAS, categoriaDe, MONTO_MAX, PREFIJO_FIJA } from "../model/cuentas";
 import { parse, ymd } from "../lib/dates";
 
 /** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
@@ -28,7 +32,7 @@ export class VersionNueva extends RespaldoInvalido {
   override name = "VersionNueva";
 }
 /** Formato más nuevo que conoce esta copia de la app. */
-export const VERSION_MAX = 3;
+export const VERSION_MAX = 4;
 const revisarVersion = (v: unknown, esperada: number) => {
   if (typeof v === "number" && Number.isInteger(v) && v > VERSION_MAX)
     throw new VersionNueva("version: " + v + " (esta app conoce hasta " + VERSION_MAX + ")");
@@ -104,6 +108,8 @@ export const LIMITES = {
   },
   evento: { detalle: LARGO, peso: 20, potrero: CORTO },
   potrero: { nombre: CORTO },
+  categoria: { nombre: 60 },
+  movimiento: { detalle: MEDIO },
   recordatorio: { texto: MEDIO },
   foto: { nota: MEDIO },
 } as const;
@@ -181,6 +187,60 @@ function potrero(v: unknown, r: string): Potrero {
     creado: numero(o.creado, r + ".creado"),
     nombre,
     tipo: opcion(o.tipo, r + ".tipo", ["propio"] as const),
+  };
+}
+/** Una categoría propia: nombre limpio, tipo conocido y nunca un id de las fijas. */
+function categoria(v: unknown, r: string): Categoria {
+  const o = objeto(v, r);
+  const i = id(o.id, r + ".id");
+  if (i.startsWith(PREFIJO_FIJA)) fallo(r + ".id", "id reservado para las categorías fijas");
+  const nombre = texto(o.nombre, r + ".nombre", LIMITES.categoria.nombre);
+  if (!nombre || nombre !== nombre.trim()) fallo(r + ".nombre", "nombre vacío o con espacios");
+  return {
+    id: i,
+    creado: numero(o.creado, r + ".creado"),
+    nombre,
+    tipo: opcion(o.tipo, r + ".tipo", ["gasto", "ingreso"] as const),
+    archivada:
+      typeof o.archivada === "boolean"
+        ? o.archivada
+        : fallo(r + ".archivada", "no es verdadero/falso"),
+  };
+}
+const AUTOMATICAS = new Set(CATEGORIAS_FIJAS.filter((c) => c.automatica).map((c) => c.id));
+/**
+ * Un movimiento: monto entero de 1 a 100 000 000 000 (Number.isSafeInteger: ni texto, ni decimales,
+ * ni NaN), categoría que existe (fija o del archivo) y del mismo tipo. El v4 solo trae los anotados
+ * a mano: origen "manual", sin animal ni referencia, y nunca en una categoría automática (las ventas).
+ */
+function movimiento(v: unknown, r: string, propias: Categoria[]): Movimiento {
+  const o = objeto(v, r);
+  const tipo = opcion(o.tipo, r + ".tipo", ["gasto", "ingreso"] as const);
+  const monto =
+    typeof o.monto === "number" &&
+    Number.isSafeInteger(o.monto) &&
+    o.monto >= 1 &&
+    o.monto <= MONTO_MAX
+      ? o.monto
+      : fallo(r + ".monto", "monto inválido");
+  const categoriaId = id(o.categoriaId, r + ".categoriaId");
+  const c =
+    categoriaDe(categoriaId, propias) ?? fallo(r + ".categoriaId", "la categoría no existe");
+  if (c.tipo !== tipo) fallo(r + ".categoriaId", "la categoría es de otro tipo");
+  if (AUTOMATICAS.has(c.id)) fallo(r + ".categoriaId", "esa categoría la pone la app sola");
+  if (o.animalId !== "") fallo(r + ".animalId", "va vacío");
+  if (o.refId !== "") fallo(r + ".refId", "va vacío");
+  return {
+    id: id(o.id, r + ".id"),
+    creado: numero(o.creado, r + ".creado"),
+    tipo,
+    fecha: fecha(o.fecha, r + ".fecha"),
+    monto,
+    categoriaId,
+    detalle: texto(o.detalle, r + ".detalle", LIMITES.movimiento.detalle),
+    animalId: "",
+    origen: opcion(o.origen, r + ".origen", ["manual"] as const),
+    refId: "",
   };
 }
 function recordatorio(v: unknown, r: string): Recordatorio {
@@ -283,6 +343,10 @@ export function validarDatosV3(v: unknown): DatosV3 {
   const o = objeto(v, "datos");
   if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
   revisarVersion(o.version, 3);
+  return cuerpoV3(o);
+}
+/** Lo que el v3 y el v4 tienen en común: todo menos las cuentas. */
+function cuerpoV3(o: Obj): DatosV3 {
   const potreros = filas(o.potreros, "potreros", potrero),
     ids = new Set(potreros.map((p) => p.id));
   return {
@@ -305,7 +369,25 @@ export function validarDatosV3(v: unknown): DatosV3 {
   };
 }
 
-/** datos.json de un ZIP: v2 (respaldos de antes) o v3. */
-export function validarDatos(v: unknown): DatosV2 | DatosV3 {
-  return (v as { version?: unknown } | null)?.version === 2 ? validarDatosV2(v) : validarDatosV3(v);
+/**
+ * Revisa el datos.json de un respaldo v4: como el v3, más las cuentas. Cada movimiento apunta a una
+ * categoría fija o a una propia del mismo archivo, del mismo tipo.
+ */
+export function validarDatosV4(v: unknown): DatosV4 {
+  const o = objeto(v, "datos");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  revisarVersion(o.version, 4);
+  const categorias = filas(o.categorias, "categorias", categoria);
+  return {
+    ...cuerpoV3(o),
+    version: 4,
+    categorias,
+    movimientos: filas(o.movimientos, "movimientos", (x, r) => movimiento(x, r, categorias)),
+  };
+}
+
+/** datos.json de un ZIP: v2 y v3 (respaldos de antes) o v4. */
+export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 {
+  const version = (v as { version?: unknown } | null)?.version;
+  return version === 2 ? validarDatosV2(v) : version === 3 ? validarDatosV3(v) : validarDatosV4(v);
 }

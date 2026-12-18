@@ -10,7 +10,7 @@ vi.mock("../src/photos/process", async (orig) => ({
   procesarFoto: async (f: Blob) => ({ full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) }),
 }));
 
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { ir, montarApp, sinCuentas, tanda, tocar } from "./a11y-entorno";
 import { filas } from "./helpers";
 import { S, ui } from "../src/state";
 import { initPhotoInputs } from "../src/photos/intake";
@@ -48,6 +48,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.restoreAllMocks();
   await montarApp();
+  await sinCuentas();
   cerrarHojas();
 });
 afterEach(() => {

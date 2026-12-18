@@ -1,6 +1,9 @@
-// Datos que quedaron sin dueño: filas que la app ya no muestra porque su animal o su foto no existe.
+// Datos que quedaron sin dueño: filas que la app ya no muestra porque su animal, su foto o su
+// categoría no existe.
 // No se borran solos: se cuentan en la pantalla Respaldo y solo se limpian si el usuario lo pide.
 import { db } from "./idb";
+import { esFija } from "../model/cuentas";
+import type { Movimiento } from "../model/types";
 
 export interface Huerfanos {
   /** Fotos completas sin su fila en `photos` (no se sabe de qué animal son). */
@@ -9,12 +12,25 @@ export interface Huerfanos {
   photos: IDBValidKey[];
   events: IDBValidKey[];
   reminders: IDBValidKey[];
+  /**
+   * Gastos e ingresos de una categoría que no existe (ni fija ni propia). Un movimiento de un
+   * animal borrado no es suelto: la plata se gastó o entró igual.
+   */
+  movimientos: IDBValidKey[];
 }
 export const totalHuerfanos = (h: Huerfanos) =>
-  h.full.length + h.photos.length + h.events.length + h.reminders.length;
+  h.full.length + h.photos.length + h.events.length + h.reminders.length + h.movimientos.length;
 
 const CON_ANIMAL = ["photos", "events", "reminders"] as const;
-export const TABLAS_HUERFANOS = ["animals", "photos", "full", "events", "reminders"] as const;
+export const TABLAS_HUERFANOS = [
+  "animals",
+  "photos",
+  "full",
+  "events",
+  "reminders",
+  "categorias",
+  "movimientos",
+] as const;
 
 /**
  * Busca huérfanos dentro de `tx` leyendo solo claves (no carga fotos), y llama a `listo` dentro de la
@@ -23,7 +39,9 @@ export const TABLAS_HUERFANOS = ["animals", "photos", "full", "events", "reminde
 function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
   const animales = new Set<IDBValidKey>(),
     fotos = new Set<IDBValidKey>();
-  let fullKeys: IDBValidKey[] = [];
+  let fullKeys: IDBValidKey[] = [],
+    categorias = new Set<IDBValidKey>(),
+    movimientos: Movimiento[] = [];
   const filas: Record<
     (typeof CON_ANIMAL)[number],
     { todas: IDBValidKey[]; conAnimal: [IDBValidKey, IDBValidKey][] }
@@ -32,7 +50,7 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
     events: { todas: [], conAnimal: [] },
     reminders: { todas: [], conAnimal: [] },
   };
-  let pendientes = 2 + CON_ANIMAL.length * 2;
+  let pendientes = 4 + CON_ANIMAL.length * 2;
   const fin = () => {
     if (--pendientes) return;
     for (const k of filas.photos.todas) fotos.add(k);
@@ -41,6 +59,9 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
       photos: [],
       events: [],
       reminders: [],
+      movimientos: movimientos
+        .filter((m) => !esFija(m.categoriaId) && !categorias.has(m.categoriaId))
+        .map((m) => m.id),
     };
     for (const n of CON_ANIMAL) {
       const vivas = new Set(
@@ -58,6 +79,17 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
   const kf = tx.objectStore("full").getAllKeys();
   kf.onsuccess = () => {
     fullKeys = kf.result;
+    fin();
+  };
+  const kc = tx.objectStore("categorias").getAllKeys();
+  kc.onsuccess = () => {
+    categorias = new Set(kc.result);
+    fin();
+  };
+  // Los movimientos son filas chicas (sin fotos): se leen enteros para ver su categoría.
+  const km = tx.objectStore("movimientos").getAll();
+  km.onsuccess = () => {
+    movimientos = km.result as Movimiento[];
     fin();
   };
   for (const n of CON_ANIMAL) {
@@ -110,5 +142,6 @@ export const limpiarHuerfanos = () =>
     }
     for (const k of h.events) tx.objectStore("events").delete(k);
     for (const k of h.reminders) tx.objectStore("reminders").delete(k);
+    for (const k of h.movimientos) tx.objectStore("movimientos").delete(k);
     return totalHuerfanos(h);
   });

@@ -13,6 +13,8 @@ test.each([
   ["Pendientes", "pendientes"],
   ["Respaldo", "ajustes"],
   ["Potreros", "potreros"],
+  ["Cuentas (rango con movimientos)", "cuentas"],
+  ["Categorías", "categorias"],
   ["un animal que no existe", "animal-zzz"],
 ])("%s no tiene fallas", async (_, hash) => {
   await ir(hash);
@@ -44,6 +46,55 @@ test.each([
   expect(await fallasAxe()).toEqual([]);
 });
 
+test.each([
+  ["Nuevo gasto", '[data-act=mov-nuevo][data-v="gasto"]'],
+  ["Nuevo ingreso", '[data-act=mov-nuevo][data-v="ingreso"]'],
+  ["Editar gasto (con Borrar)", "[data-act=mov-edit]"],
+])("la hoja «%s» no tiene fallas", async (_, sel) => {
+  await ir("cuentas");
+  tocar(sel);
+  await tanda();
+  expect(document.querySelector(".overlay")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test("la hoja de gasto con errores (monto, categoría) y «Agregar categoría» abierto no tiene fallas", async () => {
+  await ir("cuentas");
+  tocar('[data-act=mov-nuevo][data-v="gasto"]');
+  await tanda();
+  (document.querySelector("#m-monto") as HTMLInputElement).value = "1500,50";
+  document.querySelector<HTMLFormElement>(".sheet form")!.requestSubmit();
+  await tanda();
+  tocar('[data-x="cat-nueva"]');
+  tocar('[data-x="cat-agregar"]');
+  await tanda();
+  expect(document.querySelector("#m-error")!.textContent).toContain("Sin céntimos");
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test("Cuentas con el rango al revés (error debajo) y sin movimientos no tiene fallas", async () => {
+  const { ui } = await import("../src/state");
+  ui.periodo = { tipo: "rango", desde: "2026-12-31", hasta: "2026-01-01" };
+  await ir("cuentas");
+  expect(document.querySelector("#c-error")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+  ui.periodo = { tipo: "rango", desde: "2020-01-01", hasta: "2020-01-31" };
+  await ir("cuentas");
+  expect(document.querySelector(".empty")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test.each([
+  ["Agregar categoría", "[data-act=cat-nueva]"],
+  ["una categoría (renombrar, archivar, borrar)", "[data-act=cat-abrir]"],
+])("la hoja «%s» no tiene fallas", async (_, sel) => {
+  await ir("categorias");
+  tocar(sel);
+  await tanda();
+  expect(document.querySelector(".overlay")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+});
+
 test("el visor de fotos no tiene fallas", async () => {
   await ir("animal-a1");
   tocar(".hero");
@@ -59,6 +110,8 @@ test.each([
   ["Pendientes", "pendientes"],
   ["Respaldo", "ajustes"],
   ["Potreros", "potreros"],
+  ["Cuentas", "cuentas"],
+  ["Categorías", "categorias"],
 ])(
   "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro",
   async (_, hash) => {

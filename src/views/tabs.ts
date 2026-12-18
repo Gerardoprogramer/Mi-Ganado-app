@@ -2,7 +2,8 @@ import { $ } from "../lib/dom";
 import { urgentes } from "../model/queries";
 import { IC } from "../ui/icons";
 
-export function tabs(active: "hato" | "pendientes" | "ajustes" | null) {
+export type Pestana = "hato" | "pendientes" | "cuentas" | "ajustes";
+export function tabs(active: Pestana | null) {
   const n = urgentes();
   const t = $("#tabs");
   t.hidden = !active;
@@ -11,6 +12,7 @@ export function tabs(active: "hato" | "pendientes" | "ajustes" | null) {
     [
       ["", "hato", "Mi hato"],
       ["pendientes", "pend", "Pendientes"],
+      ["cuentas", "cuen", "Cuentas"],
       ["ajustes", "ajus", "Respaldo"],
     ] as const
   )

@@ -43,6 +43,20 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] En un registro nuevo, «Usados antes» muestra los detalles de ese tipo ya usados; tocar uno lo pone en Detalle.
 - [ ] Eliminar animal borra fotos, registros y recordatorios.
 
+## Cuentas
+
+- [ ] Cuatro pestañas abajo (Mi hato, Pendientes, Cuentas, Respaldo). Con Ajustes → Accesibilidad → Texto más grande al máximo, ninguna palabra se sale ni se parte (iPhone SE y uno grande).
+- [ ] «+ Gasto»: el teclado de números sale en «Monto en colones»; la fecha es hoy; las categorías usadas antes salen primero.
+- [ ] Montos: «15.000», «15 000» y «₡15000» guardan 15 000; «1500,50» dice «Sin céntimos» debajo del campo y no guarda; 0 y vacío también avisan.
+- [ ] El resumen dice Ingresos, Gastos y «Ganancia ₡…» o «Pérdida ₡…» (o «Sin ganancia ni pérdida»).
+- [ ] VoiceOver: los montos se leen como «15000 colones», el resultado como «Pérdida de 15000 colones»; nunca «colón costarricense» ni el símbolo suelto.
+- [ ] Este mes / Este año / Rango; en Rango, «Hasta» antes de «Desde» muestra el error debajo y VoiceOver lo lee.
+- [ ] «+ Ingreso»: no sale «Venta de animales» (llega con la venta de animales).
+- [ ] «+ Agregar categoría» dentro de la hoja: la nueva queda elegida; un nombre repetido avisa.
+- [ ] Tocar un movimiento lo edita; «Borrar» pide confirmación.
+- [ ] Categorías: archivar una la saca de la hoja, pero sus movimientos siguen con su nombre; una usada no se puede borrar; una sin usar sí.
+- [ ] Respaldo dice «El respaldo incluye tus cuentas: guárdalo en un lugar privado» (también junto a «Guardar / compartir archivo»).
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña.
@@ -55,6 +69,9 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] «Reemplazar todo» con datos y sin respaldo de hoy pregunta «¿Guardar primero un respaldo?»; «Guardar respaldo primero» deja guardar el archivo y después reemplaza.
 - [ ] Restaurar un respaldo `.zip` de antes (`tests/fixtures/respaldo-v2.zip`) y un `.json` de antes (`tests/fixtures/respaldo-v1.json`): los potreros salen en la pantalla Potreros.
 - [ ] Combinar dos veces el mismo respaldo viejo: los potreros no se repiten.
+- [ ] Con gastos anotados, «Reemplazar todo» con un respaldo de antes de las cuentas (`respaldo-v3.zip` o anterior) avisa «Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos». Cancelar no cambia nada.
+- [ ] Restaurar `tests/fixtures/respaldo-v4.zip`: Cuentas muestra los gastos e ingresos de noviembre y diciembre de 2026 (Rango) y la categoría archivada «Venta de queso».
+- [ ] Combinar un respaldo con una categoría del mismo nombre que una del celular: no se repite.
 - [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
 - [ ] Archivo que no es respaldo (una foto, un PDF): mensaje «Ese archivo no es un respaldo de Mi Ganado».
 - [ ] Al crear y al restaurar sale la hoja de progreso: «N de M (P %)», la barra y «No cierres la app ni bloquees el celular hasta que termine». La pantalla no se apaga mientras tanto (o, si el celular no lo permite, sale el aviso de plan B).
@@ -84,7 +101,7 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 4. Toca **Actualizar**: recarga una vez y quedas en la versión nueva, con los mismos datos.
 5. Con otra versión nueva publicada, empieza un respaldo (o una restauración, o abre «Nuevo registro» y escribe a medias): el aviso no debe salir hasta que termines o cierres la hoja.
 6. Nunca debe recargarse sola, aunque la dejes abierta mucho rato.
-7. Cuando la versión nueva cambia la base (por ejemplo la 4, potreros): con datos de la versión de antes, al actualizar cada animal sigue en su potrero, las fotos se ven y la pantalla Potreros lista los de antes. Si tarda más de 2 s sale «Actualizando Mi Ganado»; con otra pestaña de Safari abierta en la versión vieja sale «Cierra las otras ventanas de Mi Ganado» y sigue sola al cerrarla.
+7. Cuando la versión nueva cambia la base (por ejemplo la 5, cuentas: todo sigue igual y Cuentas abre vacía; o la 4, potreros): con datos de la versión de antes, al actualizar cada animal sigue en su potrero, las fotos se ven y la pantalla Potreros lista los de antes. Si tarda más de 2 s sale «Actualizando Mi Ganado»; con otra pestaña de Safari abierta en la versión vieja sale «Cierra las otras ventanas de Mi Ganado» y sigue sola al cerrarla.
 
 ### Señal mala
 
