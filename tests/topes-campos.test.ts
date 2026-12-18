@@ -9,7 +9,7 @@ import { remSheetHTML } from "../src/sheets/reminder";
 import { editFotoHTML } from "../src/ui/lightbox";
 import { validarRespaldo } from "../src/backup/validar";
 import { addDays, addMonths, today } from "../src/lib/dates";
-import type { Animal, Evento, Foto, Recordatorio } from "../src/model/types";
+import type { AnimalConTexto, EventoConTexto, Foto, Recordatorio } from "../src/model/types";
 
 beforeAll(montarApp);
 
@@ -72,7 +72,7 @@ function respaldoAlTope(extra: number) {
     f = formFoto();
   const x = (d: HTMLElement, n: string) =>
     "🐄".repeat(Math.floor(tope(d, n) / 2)) + "x".repeat((tope(d, n) % 2) + extra);
-  const animal: Animal = {
+  const animal: AnimalConTexto = {
     id: "a1",
     creado: 1,
     portadaId: null,
@@ -90,7 +90,7 @@ function respaldoAlTope(extra: number) {
     estadoNota: x(a, "estadoNota"),
     notas: x(a, "notas"),
   };
-  const ev: Evento = {
+  const ev: EventoConTexto = {
     id: "e1",
     animalId: "a1",
     tipo: "Vacuna",

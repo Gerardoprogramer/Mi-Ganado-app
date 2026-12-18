@@ -1,7 +1,7 @@
 // A-1: ids y fechas que vienen de un respaldo (o que ya están en la base) no pueden romper
 // el HTML. Cada vista o plantilla se arma con datos envenenados y se revisa que la carga
 // quede escapada como texto y que no aparezca ningún elemento nuevo.
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { S } from "../src/state";
 import type { Animal, Evento, Foto, Recordatorio } from "../src/model/types";
 import { viewAnimal } from "../src/views/animal";
@@ -12,6 +12,10 @@ import { remRow } from "../src/views/common";
 import { eventSheetHTML } from "../src/sheets/event";
 import { remSheetHTML } from "../src/sheets/reminder";
 import { editFotoHTML } from "../src/ui/lightbox";
+import { viewList } from "../src/views/list";
+import { viewPotreros } from "../src/views/potreros";
+import { potreroHTML } from "../src/sheets/potrero";
+import type { Potrero } from "../src/model/types";
 
 /** Carga típica: cierra el atributo y mete una imagen con onerror. */
 const X = '"><img src=x onerror=alert(document.domain)>';
@@ -29,7 +33,7 @@ const animal = (o: Partial<Animal> = {}): Animal => ({
   nacimiento: FX,
   madre: "",
   padre: "",
-  potrero: "",
+  potreroId: "",
   estado: "finca",
   estadoFecha: FX,
   estadoNota: "",
@@ -51,7 +55,7 @@ const evento: Evento = {
   fecha: FX,
   detalle: X,
   peso: X,
-  potrero: X,
+  potreroId: X,
   creado: 1,
 };
 const rec: Recordatorio = {
@@ -75,6 +79,7 @@ beforeEach(() => {
   S.photos = [foto];
   S.events = [evento];
   S.reminders = [rec, { ...rec, hecho: true }];
+  S.potreros = [];
 });
 
 test("lista del hato: id del animal en el href", () => sinInyeccion(animalCard(S.animals[0])));
@@ -92,6 +97,26 @@ test("pendientes: animalId e id del recordatorio", () => {
   sinInyeccion(remRow(rec, true));
   sinInyeccion(remRow({ ...rec, hecho: true }));
 });
-test("hoja de registro: fecha en value", () => sinInyeccion(eventSheetHTML(evento, [X], true)));
+test("hoja de registro: fecha en value", () =>
+  sinInyeccion(eventSheetHTML({ ...evento, potrero: X }, [X], true)));
 test("hoja de recordatorio: fecha en value", () => sinInyeccion(remSheetHTML(rec, true)));
 test("hoja de editar foto: fecha en value", () => sinInyeccion(editFotoHTML(foto)));
+
+// Potreros: el nombre lo escribe el usuario o viene de un respaldo; el id puede venir de un respaldo.
+const potrero: Potrero = { id: X, creado: 1, nombre: X, tipo: "propio" };
+const otro: Potrero = { id: X + "2", creado: 1, nombre: X + "2", tipo: "propio" };
+test("potrero envenenado (id y nombre) en lista, filtro, ficha, historial, formularios y pantalla Potreros", () => {
+  // La lista mira si es una pestaña de iOS: en Node no hay matchMedia ni navigator de verdad.
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("navigator", { userAgent: "", maxTouchPoints: 0 });
+  S.potreros = [potrero, otro];
+  S.animals = [animal({ potreroId: X })];
+  S.events = [{ ...evento, tipo: "Cambio de potrero", potreroId: X }];
+  sinInyeccion(animalCard(S.animals[0]));
+  sinInyeccion(viewList());
+  sinInyeccion(viewAnimal(X));
+  sinInyeccion(viewForm(X));
+  sinInyeccion(viewPotreros());
+  sinInyeccion(potreroHTML(potrero, [otro], 1, 1));
+  sinInyeccion(eventSheetHTML({ ...evento, potrero: X }, [X], true));
+});

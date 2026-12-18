@@ -3,6 +3,7 @@
 // Nunca cambiar ni quitar una migración ya publicada: para cambiar algo, agregar otra al final.
 // Una migración no borra datos del usuario.
 import type { Foto } from "../model/types";
+import { conPotreroId, PotrerosDeTexto } from "../model/potreros";
 
 export const DB_NAME = "mi-ganado";
 
@@ -58,7 +59,35 @@ const v3: Migracion = (d) => {
   d.createObjectStore("etapa", { keyPath: "id" });
 };
 
-export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3];
+/**
+ * v4: potreros como tabla propia. Cada nombre distinto que había en `animals.potrero` y en
+ * `events.potrero` (sin espacios en los bordes; los vacíos no) pasa a ser un potrero «propio», y cada
+ * fila cambia su texto por `potreroId`, en el mismo lugar. Entran todas las filas, también las de
+ * animales que ya no existen (datos sueltos): no se pierde ningún nombre. No une nombres que solo
+ * cambian en mayúsculas; eso lo decide el usuario con «Unir potreros».
+ * Si algo falla, la transacción de la actualización se cancela entera y la base queda en v3.
+ */
+const v4: Migracion = (d, tx) => {
+  const potreros = d.createObjectStore("potreros", { keyPath: "id" });
+  const t = new PotrerosDeTexto();
+  const pasar = (tabla: "animals" | "events", luego: () => void) => {
+    const c = tx.objectStore(tabla).openCursor();
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (!cur) return luego();
+      const f = cur.value as { potrero?: unknown; creado?: unknown };
+      cur.update(conPotreroId(f, t.id(f.potrero, f.creado)));
+      cur.continue();
+    };
+  };
+  pasar("animals", () =>
+    pasar("events", () => {
+      for (const p of t.potreros()) potreros.put(p);
+    }),
+  );
+};
+
+export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3, v4];
 export const DB_VERSION = MIGRACIONES.length;
 
 /** Corre, en orden, las migraciones que faltan desde `oldVersion` (0 en una instalación nueva). */

@@ -3,6 +3,9 @@
 .top h1{font-size:min(1.625rem,52px);margin:0;line-height:1.1;letter-spacing:-.01em}
 .top .sub{color:var(--mut);font-size:.875rem}
 .top .grow{flex:1;min-width:0}
+.top.con-enlace{flex-wrap:wrap}
+.top.con-enlace .grow{min-width:min(100%,8em)}
+.top .top-btn{flex:none;min-height:44px;padding:0 14px;font-size:min(.9375rem,24px)}
 .back{border:0;background:var(--soft);width:44px;height:44px;border-radius:50%;font-size:22px;display:grid;place-items:center;cursor:pointer;flex:none}
 .searchbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px;display:flex;gap:8px}
 .searchbar input{flex:1;min-width:0;width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--campo);background:var(--card);padding:0 16px;font-size:max(16px,min(1.0625rem,34px))}
@@ -81,6 +84,8 @@ select.chip{grid-column:1/-1;width:100%;text-align:left;padding:9px 15px;font-si
 .grid span{display:block;font-size:.75rem;color:var(--mut);margin-top:3px;overflow-wrap:anywhere}
 .row{display:flex;gap:12px;padding:12px 14px;align-items:center;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border-bottom:0}
+.lista-potreros{margin-bottom:12px}
+.unir .btn{margin-top:8px}
 /* Filas que se tocan: son botones (teclado y VoiceOver), con el aspecto de una fila. */
 button.row,.row-main{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer}
 button.row{border-bottom:1px solid var(--line)}

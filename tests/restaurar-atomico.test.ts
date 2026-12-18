@@ -33,7 +33,7 @@ beforeEach(async () => {
     fecha: "2026-01-01",
     detalle: "",
     peso: "",
-    potrero: "",
+    potreroId: "",
     creado: 1,
   });
 });

@@ -3,7 +3,8 @@ import type { Animal } from "../model/types";
 import { esc } from "../lib/dom";
 import { RAZAS, MAX_EDAD_MESES } from "../model/constants";
 import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
-import { byId } from "../model/queries";
+import { byId, nombrePotrero } from "../model/queries";
+import { ordenarPotreros } from "../model/potreros";
 import { S, ui } from "../state";
 import { IC } from "../ui/icons";
 import { viewAnimal } from "./animal";
@@ -52,7 +53,7 @@ export function viewForm(id: string | null) {
     ui.draft = { forId: id || null, photos: [] };
   }
   const v: Partial<Animal> = a || { estado: "finca", sexo: "H" };
-  const pots = [...new Set(S.animals.map((x) => x.potrero).filter(Boolean))];
+  const pots = ordenarPotreros(S.potreros).map((p) => p.nombre);
   return (
     '<header class="top"><button class="back" data-act="go" data-v="' +
     (a ? "animal-" + esc(a.id) : "") +
@@ -115,7 +116,7 @@ export function viewForm(id: string | null) {
     '<div class="fld"><label for="f-pot">Potrero actual</label><input id="f-pot" name="potrero"' +
     tope("potrero") +
     ' list="pots" value="' +
-    esc(v.potrero) +
+    esc(nombrePotrero(v.potreroId ?? "")) +
     '" placeholder="Ej. Potrero norte"><datalist id="pots">' +
     pots.map((p) => '<option value="' + esc(p) + '">').join("") +
     "</datalist></div>" +

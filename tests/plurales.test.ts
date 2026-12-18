@@ -38,7 +38,7 @@ test("historial con un solo registro", () => {
       fecha: "2026-01-01",
       detalle: "",
       peso: "",
-      potrero: "",
+      potreroId: "",
       creado: 1,
     });
   expect(viewAnimal("a1")).toContain("<small>1 registro</small>");

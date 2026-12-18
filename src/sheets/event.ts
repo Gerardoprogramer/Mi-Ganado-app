@@ -6,11 +6,14 @@ import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
 import { borrarRegistro, guardarRegistro } from "../db/repo";
 import { S, recargarDatos, requestRender } from "../state";
+import { nombrePotrero } from "../model/queries";
+import { ordenarPotreros, resolverPotrero } from "../model/potreros";
 import { sheet, closeSheet, confirmBox, fondo, alEnviar } from "../ui/sheet";
 import { toast, avisarFallo, escuchar } from "../ui/toast";
 import type { Evento } from "../model/types";
 
-type DatosRegistro = Pick<Evento, "tipo" | "fecha" | "detalle" | "peso" | "potrero">;
+/** Lo que muestra la hoja: `potrero` es el nombre del potrero (el registro guarda su id). */
+type DatosRegistro = Pick<Evento, "tipo" | "fecha" | "detalle" | "peso"> & { potrero: string };
 /**
  * Detalles ya usados en registros de este tipo (de cualquier animal), del más reciente al más viejo,
  * sin repetir y solo los cortos: tocar uno llena el detalle (vacunar a varios con el mismo producto).
@@ -99,8 +102,10 @@ export function eventSheetHTML(e: DatosRegistro, pots: string[], editando: boole
 }
 /** Hoja para crear (sin `ev`) o editar un registro del historial. */
 export function eventSheet(animalId: string | null, ev?: Evento) {
-  const e = ev || { tipo: "Vacuna", fecha: today(), detalle: "", peso: "", potrero: "" };
-  const pots = [...new Set(S.animals.map((x) => x.potrero).filter(Boolean))];
+  const e = ev
+    ? { ...ev, potrero: nombrePotrero(ev.potreroId) }
+    : { tipo: "Vacuna", fecha: today(), detalle: "", peso: "", potrero: "" };
+  const pots = ordenarPotreros(S.potreros).map((p) => p.nombre);
   const s = sheet(eventSheetHTML(e, pots, !!ev));
   const o = fondo(s),
     f = $<HTMLFormElement>("form", s),
@@ -137,6 +142,11 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
   });
   alEnviar(f, async () => {
     const d = leerForm(f);
+    // El potrero escrito: uno que ya existe o uno nuevo, que se guarda junto con el registro.
+    const pot =
+      d.tipo === "Cambio de potrero"
+        ? resolverPotrero(d.potrero, S.potreros)
+        : { id: "", nuevo: null };
     const rec: Evento = {
       id: ev ? ev.id : uid(),
       animalId: animalId!,
@@ -144,7 +154,7 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
       fecha: d.fecha,
       detalle: d.detalle.trim(),
       peso: d.tipo === "Peso" ? d.peso : "",
-      potrero: d.tipo === "Cambio de potrero" ? d.potrero.trim() : "",
+      potreroId: pot.id,
       creado: ev ? ev.creado : Date.now(),
     };
     const n = parseInt(d.rep, 10);
@@ -161,7 +171,7 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
         : null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
     try {
-      await guardarRegistro(rec, rem, ev?.tipo);
+      await guardarRegistro(rec, rem, ev?.tipo, pot.nuevo);
     } catch (e) {
       avisarFallo(e, "No se pudo guardar. No se cambió nada: vuelve a intentar.");
       return;

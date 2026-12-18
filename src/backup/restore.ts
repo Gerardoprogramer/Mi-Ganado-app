@@ -5,7 +5,8 @@
 // 3. Al final, una sola transacción mueve todo de `etapa` a las tablas reales (y, con
 //    "Reemplazar", vacía antes lo que había). Si algo falla, no cambia nada.
 // Si la app se cierra a mitad del paso 2, al abrir se vacía `etapa` y los datos quedan intactos.
-import type { FilaEtapa, RespaldoV1 } from "../model/types";
+import type { FilaEtapa, Potrero, RespaldoV1 } from "../model/types";
+import { combinarPotreros } from "../model/potreros";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
 import { diasDesde, fmt, today } from "../lib/dates";
@@ -47,7 +48,7 @@ export {
   type Respaldo,
 } from "./leer";
 
-const TABLAS_RESPALDO = ["animals", "photos", "full", "events", "reminders"] as const;
+const TABLAS_RESPALDO = ["animals", "photos", "full", "events", "reminders", "potreros"] as const;
 /** Fotos por tanda al pasar a `etapa`: pocas, para no juntar muchas imágenes en memoria. */
 export const TANDA = 8;
 
@@ -95,10 +96,11 @@ export async function fotosAEtapa(
 }
 
 /**
- * Paso 3: en una sola transacción, vacía las tablas si es "rep", guarda animales, registros y
+ * Paso 3: en una sola transacción, vacía las tablas si es "rep", guarda potreros, animales, registros y
  * recordatorios, mueve las fotos de `etapa` a `photos` y `full`, y vacía `etapa`.
  * Si en `etapa` no están todas las fotos del respaldo (otra ventana la vació), no cambia nada.
- * modo "mez" combina: put por id, así que un id repetido se sobrescribe.
+ * modo "mez" combina: put por id, así que un id repetido se sobrescribe. Los potreros se juntan por
+ * nombre (combinarPotreros): los del celular se leen dentro de la misma transacción.
  */
 export function etapaATablas(r: Respaldo, modo: string) {
   return new Promise<void>((res, rej) => {
@@ -113,11 +115,32 @@ export function etapaATablas(r: Respaldo, modo: string) {
         /* ya terminó */
       }
     };
-    try {
-      if (modo === "rep") for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
-      for (const a of r.animals) tx.objectStore("animals").put(a);
-      for (const e of r.events) tx.objectStore("events").put(e);
+    const guardar = (existentes: Potrero[]) => {
+      const c = combinarPotreros(existentes, r);
+      for (const p of c.potreros) tx.objectStore("potreros").put(p);
+      for (const a of c.animals) tx.objectStore("animals").put(a);
+      for (const e of c.events) tx.objectStore("events").put(e);
       for (const x of r.reminders) tx.objectStore("reminders").put(x);
+      moverFotos();
+    };
+    try {
+      if (modo === "rep") {
+        for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
+        guardar([]);
+      } else {
+        const g = tx.objectStore("potreros").getAll();
+        g.onsuccess = () => {
+          try {
+            guardar(g.result as Potrero[]);
+          } catch (e) {
+            fallo(e);
+          }
+        };
+      }
+    } catch (e) {
+      fallo(e);
+    }
+    function moverFotos() {
       const esperadas = new Set(r.photos.map((p) => p.id));
       let movidas = 0;
       const c = tx.objectStore("etapa").openCursor();
@@ -143,8 +166,6 @@ export function etapaATablas(r: Respaldo, modo: string) {
           fallo(e);
         }
       };
-    } catch (e) {
-      fallo(e);
     }
   });
 }

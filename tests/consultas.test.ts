@@ -17,7 +17,7 @@ const animal = (o: Partial<Animal>): Animal => ({
   nacimiento: "",
   madre: "",
   padre: "",
-  potrero: "",
+  potreroId: "",
   estado: "finca",
   estadoFecha: "",
   estadoNota: "",

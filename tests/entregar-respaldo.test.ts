@@ -150,7 +150,7 @@ test("el avance cuenta las fotos; una foto sin completa ni miniatura no entra (n
     nacimiento: "",
     madre: "",
     padre: "",
-    potrero: "",
+    potreroId: "",
     estado: "finca",
     estadoFecha: "",
     estadoNota: "",

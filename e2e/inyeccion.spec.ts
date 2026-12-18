@@ -103,7 +103,7 @@ for (const sinCSP of [false, true]) {
               .locator("option")
               .filter({ hasText: c("potreroNuevo") }),
             "[lista] filtro de potrero: la opción no sale tal cual",
-          ).toHaveAttribute("value", c("potreroNuevo"));
+          ).toHaveText(c("potreroNuevo"));
           const buscar = page.getByLabel("Buscar animal");
           await buscar.fill(c("busqueda"));
           await expect(page.locator("#lista")).toContainText("Sin resultados");
@@ -115,6 +115,28 @@ for (const sinCSP of [false, true]) {
           );
           await revisar(page, "lista con búsqueda", dialogos);
           await buscar.fill("");
+        });
+
+        await test.step("pantalla Potreros y la hoja de un potrero", async () => {
+          await irALista(page);
+          await page.getByRole("link", { name: "Potreros" }).click();
+          await revisar(page, "Potreros", dialogos);
+          await seVeTalCual(page, "Potreros", "Potrero actual", c("potrero"));
+          await seVeTalCual(page, "Potreros", "Nuevo potrero", c("potreroNuevo"));
+          await page
+            .locator('[data-act="pot-abrir"]')
+            .filter({ hasText: c("potreroNuevo") })
+            .click();
+          await revisar(page, "hoja de un potrero", dialogos);
+          await expect(
+            hoja(page).getByLabel("Nombre"),
+            "[hoja de un potrero] el nombre no vuelve tal cual en el campo",
+          ).toHaveValue(c("potreroNuevo"));
+          await expect(
+            hoja(page).getByLabel("Unir con otro potrero").locator("option"),
+            "[hoja de un potrero] el otro potrero no sale tal cual para unir",
+          ).toHaveText([c("potrero")]);
+          await tocarEnHoja(page, "Cancelar");
         });
 
         await test.step("Pendientes", async () => {

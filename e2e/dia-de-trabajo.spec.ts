@@ -52,6 +52,11 @@ test("un día de trabajo: animales, registros, recordatorios, Pendientes y una v
       .locator("#heroimg")
       .evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth));
     expect(ancho, "Ficha 101: la miniatura no es una imagen válida").toBe(360);
+    // Con potrero, el historial empieza con su «Cambio de potrero» de hoy (dice desde cuándo está ahí).
+    await expect(ficha.getByText("1 registro", { exact: true })).toBeVisible();
+    await expect(ficha.locator("[data-act=ev-edit]")).toHaveText(
+      /Cambio de potrero.*10 mar.*→ Potrero norte/,
+    );
   });
 
   await test.step("agregar la novilla 102 sin foto", async () => {
@@ -91,7 +96,8 @@ test("un día de trabajo: animales, registros, recordatorios, Pendientes y una v
     await expect(mensaje(page)).toHaveText("Guardado");
     await registrar(page, { tipo: "Peso", peso: "350.5" });
     await registrar(page, { tipo: "Cambio de potrero", potrero: "Potrero sur" });
-    await expect(ficha.getByText("3 registros")).toBeVisible();
+    // El cambio automático de cuando se agregó, más estos tres.
+    await expect(ficha.getByText("4 registros")).toBeVisible();
     const datos = ficha.locator("dl");
     await expect(
       datos.locator("dt:has-text('Último peso') + dd"),
@@ -187,7 +193,7 @@ test("un día de trabajo: animales, registros, recordatorios, Pendientes y una v
   await test.step("al volver a abrir la app, todo sigue ahí", async () => {
     await page.reload();
     await abrirFicha(page, "101", "Arete 101");
-    await expect(ficha.getByText("3 registros")).toBeVisible();
+    await expect(ficha.getByText("4 registros")).toBeVisible();
     await expect(ficha.getByText("1 foto", { exact: true })).toBeVisible();
   });
 

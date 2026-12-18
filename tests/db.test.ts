@@ -6,7 +6,7 @@ beforeEach(baseNueva);
 test("el esquema no cambia: nombre, versión, tablas, claves e índices", () => {
   const db = conexion();
   expect(db.name).toBe("mi-ganado");
-  expect(db.version).toBe(3);
+  expect(db.version).toBe(4);
   const tx = db.transaction([...db.objectStoreNames]);
   const esquema = Object.fromEntries(
     [...db.objectStoreNames].map((n) => {
@@ -24,6 +24,7 @@ test("el esquema no cambia: nombre, versión, tablas, claves e índices", () => 
     full: { keyPath: "id", indices: [] },
     meta: { keyPath: "k", indices: [] },
     photos: { keyPath: "id", indices: [["animalId", "animalId"]] },
+    potreros: { keyPath: "id", indices: [] },
     reminders: { keyPath: "id", indices: [["animalId", "animalId"]] },
   });
 });

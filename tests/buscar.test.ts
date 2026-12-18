@@ -19,7 +19,7 @@ const animal = (id: string, arete: string, extra: Partial<Animal> = {}): Animal 
   nacimiento: "",
   madre: "",
   padre: "",
-  potrero: "",
+  potreroId: "",
   estado: "finca",
   estadoFecha: "",
   estadoNota: "",

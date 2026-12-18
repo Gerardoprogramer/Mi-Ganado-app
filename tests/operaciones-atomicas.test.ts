@@ -28,7 +28,7 @@ const animal = (o: Partial<Animal> = {}): Animal => ({
   nacimiento: "",
   madre: "",
   padre: "",
-  potrero: "Norte",
+  potreroId: "Norte",
   estado: "finca",
   estadoFecha: "",
   estadoNota: "",
@@ -42,14 +42,14 @@ const foto = (n: string): FotoNueva => ({
 });
 /** Algo que IndexedDB no puede guardar (DataCloneError): simula un fallo a mitad de la operación. */
 const malo = (() => 1) as unknown as string;
-const cambio = (id: string, fecha: string, potrero: string): Evento => ({
+const cambio = (id: string, fecha: string, potreroId: string): Evento => ({
   id,
   animalId: "a1",
   tipo: "Cambio de potrero",
   fecha,
   detalle: "",
   peso: "",
-  potrero,
+  potreroId,
   creado: 1,
 });
 const recordatorio = (o: Partial<Recordatorio> = {}): Recordatorio => ({
@@ -61,7 +61,7 @@ const recordatorio = (o: Partial<Recordatorio> = {}): Recordatorio => ({
   creado: 1,
   ...o,
 });
-const potrero = async () => (await getOne("animals", "a1"))!.potrero;
+const potrero = async () => (await getOne("animals", "a1"))!.potreroId;
 /** Hace que guardar el animal falle (lo que está en memoria trae un dato que la base no acepta). */
 const romperAnimalEnMemoria = () => {
   S.animals[0].notas = malo;
@@ -145,7 +145,7 @@ test("exploit: si no se puede actualizar el potrero, el registro no queda desfas
 });
 
 test("editar un cambio de potrero a otro tipo devuelve el potrero del cambio anterior", async () => {
-  await put("animals", animal({ potrero: "Quebrada" }));
+  await put("animals", animal({ potreroId: "Quebrada" }));
   await put("events", cambio("e1", "2026-01-01", "Sur"));
   await put("events", cambio("e2", "2026-02-01", "Quebrada"));
   await loadAll();
@@ -158,7 +158,7 @@ test("editar un cambio de potrero a otro tipo devuelve el potrero del cambio ant
 });
 
 test("borrar el cambio de potrero más reciente vuelve al anterior en la misma operación", async () => {
-  await put("animals", animal({ potrero: "Quebrada" }));
+  await put("animals", animal({ potreroId: "Quebrada" }));
   await put("events", cambio("e1", "2026-01-01", "Sur"));
   await put("events", cambio("e2", "2026-02-01", "Quebrada"));
   await loadAll();
@@ -168,7 +168,7 @@ test("borrar el cambio de potrero más reciente vuelve al anterior en la misma o
 });
 
 test("exploit: si no se puede volver al potrero anterior, el registro no se borra", async () => {
-  await put("animals", animal({ potrero: "Quebrada" }));
+  await put("animals", animal({ potreroId: "Quebrada" }));
   await put("events", cambio("e1", "2026-01-01", "Sur"));
   await put("events", cambio("e2", "2026-02-01", "Quebrada"));
   await loadAll();

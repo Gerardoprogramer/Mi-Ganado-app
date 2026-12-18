@@ -1,21 +1,19 @@
 // Formato del respaldo.
 // - respaldo-v1.json: respaldo real generado con la app antes de la migración (tag legacy-v1). Se tiene
 //   que poder restaurar siempre.
-// - respaldo-v2.zip: el mismo contenido respaldado con el formato actual (ZIP "store"), con fecha fija.
+// - respaldo-v2.zip: el mismo contenido en el formato v2 (ZIP "store", potrero como texto), con fecha
+//   fija. Ya no se crea, pero se tiene que poder restaurar siempre.
+// - respaldo-v3.zip: el mismo contenido respaldado con el formato actual (v3, con la tabla de potreros).
 //   Se compara byte a byte: si esta prueba falla, cambió el formato del archivo.
-//   Revisado también con el zipfile de Python (testzip sin errores, CRC correctos).
+//   Los dos revisados también con el zipfile de Python (testzip sin errores, CRC correctos).
 import TEXTO from "./fixtures/respaldo-v1.json?raw";
 import ZIP from "./fixtures/respaldo-v2.zip?inline";
+import ZIP3 from "./fixtures/respaldo-v3.zip?inline";
 import { beforeEach, expect, test } from "vitest";
 import { put, getOne } from "../src/db/idb";
 import { S, loadAll } from "../src/state";
 import { buildBackup, nombreRespaldo } from "../src/backup/export";
-import {
-  leerRespaldo,
-  aplicarRespaldo,
-  leerArchivoRespaldo,
-  fotoDeRespaldo,
-} from "../src/backup/restore";
+import { leerRespaldo, aplicarRespaldo, leerArchivoRespaldo, desdeV1 } from "../src/backup/restore";
 import { baseNueva, filas } from "./helpers";
 import type { Animal } from "../src/model/types";
 
@@ -25,42 +23,53 @@ const miniatura = async (full: Blob) => ({
   thumb: new Blob(["mini"], { type: "image/jpeg" }),
 });
 const FECHA = new Date("2026-12-15T12:00:00.000Z");
-const bytesFixtureV2 = () => {
-  const b = atob(ZIP.slice(ZIP.indexOf(",") + 1)),
+const deDataURL = (u: string) => {
+  const b = atob(u.slice(u.indexOf(",") + 1)),
     a = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
   return a;
 };
+const bytesFixtureV2 = () => deDataURL(ZIP);
+const bytesFixtureV3 = () => deDataURL(ZIP3);
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 
 beforeEach(baseNueva);
 
-test("respaldar da exactamente el ZIP v2 congelado (mismo formato byte a byte)", async () => {
+test("respaldar da exactamente el ZIP v3 congelado (mismo formato byte a byte)", async () => {
   await aplicarRespaldo(leerRespaldo(TEXTO), "rep", miniatura);
   await loadAll();
   const archivo = await buildBackup(FECHA);
-  expect(await bytes(archivo)).toEqual(bytesFixtureV2());
+  expect(await bytes(archivo)).toEqual(bytesFixtureV3());
   expect(archivo.name).toBe(nombreRespaldo());
   expect(archivo.name).toMatch(/^mi-ganado-respaldo-\d{4}-\d{2}-\d{2}\.ganado$/);
   expect(archivo.type).toBe("application/octet-stream");
 });
 
-test("el ZIP v2 trae lo mismo que el JSON v1: mismos datos y mismas fotos byte a byte", async () => {
-  const v1 = leerRespaldo(TEXTO);
-  const v2 = await leerArchivoRespaldo(new Blob([bytesFixtureV2()]));
-  expect(v2.version).toBe(2);
-  expect(JSON.stringify([v2.animals, v2.events, v2.reminders])).toBe(
-    JSON.stringify([v1.animals, v1.events, v1.reminders]),
-  );
-  expect(v2.photos).toEqual(v1.photos.map(({ data: _, ...m }) => m));
-  for (const p of v1.photos)
-    expect(await bytes(await v2.leerFoto(p.id))).toEqual(await bytes(fotoDeRespaldo(p.data)));
+test("los ZIP v2 y v3 traen lo mismo que el JSON v1: mismos datos (con los mismos potreros) y mismas fotos byte a byte", async () => {
+  const v1 = desdeV1(leerRespaldo(TEXTO));
+  for (const [zip, version] of [
+    [bytesFixtureV2(), 2],
+    [bytesFixtureV3(), 3],
+  ] as const) {
+    const r = await leerArchivoRespaldo(new Blob([zip]));
+    expect(r.version).toBe(version);
+    expect(JSON.stringify([r.potreros, r.animals, r.events, r.reminders])).toBe(
+      JSON.stringify([v1.potreros, v1.animals, v1.events, v1.reminders]),
+    );
+    expect(r.photos).toEqual(v1.photos);
+    for (const p of v1.photos)
+      expect(await bytes(await r.leerFoto(p.id))).toEqual(await bytes(await v1.leerFoto(p.id)));
+  }
+  expect(v1.potreros.map((p) => p.nombre)).toEqual(["Potrero norte", "Potrero sur"]);
 });
 
-test("restaurar el ZIP y volver a respaldar da el mismo archivo", async () => {
-  await aplicarRespaldo(await leerArchivoRespaldo(new Blob([bytesFixtureV2()])), "rep", miniatura);
-  await loadAll();
-  expect(await bytes(await buildBackup(FECHA))).toEqual(bytesFixtureV2());
+test("restaurar el ZIP v2 o el v3 y volver a respaldar da el mismo archivo v3", async () => {
+  for (const zip of [bytesFixtureV2(), bytesFixtureV3()]) {
+    await baseNueva();
+    await aplicarRespaldo(await leerArchivoRespaldo(new Blob([zip])), "rep", miniatura);
+    await loadAll();
+    expect(await bytes(await buildBackup(FECHA))).toEqual(bytesFixtureV3());
+  }
 });
 
 test("restaurar guarda miniatura en photos y foto completa en full con el mismo id", async () => {

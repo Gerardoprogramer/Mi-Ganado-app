@@ -31,11 +31,16 @@ void (async () => {
     requestRender();
   });
   try {
+    // Mientras la base se actualiza no hay nada que tocar: si tarda, la pantalla lo dice.
+    const tapar = (que: "bloqueada" | "actualizando") => {
+      $("#app").innerHTML = avisoBaseHTML(que);
+      tabs(null);
+    };
     setDB(
-      await openDB(() => {
-        $("#app").innerHTML = avisoBaseHTML("bloqueada");
-        tabs(null);
-      }),
+      await openDB(
+        () => tapar("bloqueada"),
+        () => tapar("actualizando"),
+      ),
     );
     await loadAll();
     // Si la app se cerró a mitad de una restauración, quedan fotos en `etapa`: se descartan (los datos no se tocaron).

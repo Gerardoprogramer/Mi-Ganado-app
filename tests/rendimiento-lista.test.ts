@@ -47,7 +47,7 @@ function hatoGrande() {
     nacimiento: "",
     madre: "",
     padre: "",
-    potrero: "",
+    potreroId: "",
     estado: "finca",
     estadoFecha: "",
     estadoNota: "",
