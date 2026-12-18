@@ -40,10 +40,10 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 
 ## Respaldo
 
-- [ ] Preparar respaldo → Guardar/compartir (iPhone: «Guardar en Archivos») y Descargar. El archivo se llama `mi-ganado-respaldo-AAAA-MM-DD.zip`.
+- [ ] Preparar respaldo → Guardar/compartir (iPhone: «Guardar en Archivos») y Descargar. El archivo se llama `mi-ganado-respaldo-AAAA-MM-DD.ganado`, y la pantalla Respaldo dice ese nombre.
 - [ ] Restaurar con «Reemplazar todo» y con «Combinar».
 - [ ] «Reemplazar todo» con datos y sin respaldo de hoy pregunta «¿Guardar primero un respaldo?»; «Guardar respaldo primero» deja guardar el archivo y después reemplaza.
-- [ ] Restaurar un respaldo `.json` de antes (`tests/fixtures/respaldo-v1.json`).
+- [ ] Restaurar un respaldo `.zip` de antes (`tests/fixtures/respaldo-v2.zip`) y un `.json` de antes (`tests/fixtures/respaldo-v1.json`).
 - [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
 - [ ] Archivo que no es respaldo (una foto, un PDF): mensaje «Ese archivo no es un respaldo de Mi Ganado».
 - [ ] Al crear y al restaurar sale la hoja de progreso: «N de M (P %)», la barra y «No cierres la app ni bloquees el celular hasta que termine». La pantalla no se apaga mientras tanto (o, si el celular no lo permite, sale el aviso de plan B).
@@ -113,7 +113,7 @@ Lo que Playwright no confirma porque su WebKit no es Safari de iOS. Antes de emp
 | 2 | createImageBitmap (orientación) | Desde la galería: una foto vertical, una horizontal, una con el iPhone de cabeza y una selfie. | Las cuatro quedan derechas en la miniatura y en el visor, como en Fotos. | Si alguna sale girada, falla `imageOrientation: "from-image"`: anota cuál. |
 | 3 | createImageBitmap (HEIC) | Ajustes → Cámara → Formatos → **Alta eficiencia**. Toma una foto con la cámara de iOS y elígela de la galería. | Se guarda derecha, sin «no se pudo abrir». | Anota si falla con «Más compatible» también. |
 | 4 | canvas.toBlob (memoria) | Galería → elige 20 fotos a la vez. Después, en otro animal, 20 más. | Se guardan todas; la app no se recarga ni se cierra. | Si la app se recarga, el canvas se quedó sin memoria: anota cuántas fotos. |
-| 5 | navigator.share con archivo | Respaldo → **Crear respaldo** → al terminar, **Guardar** → **Guardar en Archivos** → En mi iPhone. Abre Archivos. | Sale la hoja de compartir con el `.zip`. En Archivos el `.zip` pesa más de 0 KB. La app dice «Respaldo compartido…». | Si en vez de la hoja sale una descarga, `canShare` dijo que no: anota la versión de iOS. |
+| 5 | navigator.share con archivo | Respaldo → **Crear respaldo** → al terminar, **Guardar** → **Guardar en Archivos** → En mi iPhone. Abre Archivos. | Sale la hoja de compartir con el `.ganado`. En Archivos el `.ganado` pesa más de 0 KB. La app dice «Respaldo compartido…». | Si en vez de la hoja sale una descarga, `canShare` dijo que no: anota la versión de iOS. |
 | 6 | navigator.share (cancelar) | Repite el 5 pero cierra la hoja de compartir sin elegir nada. | No sale ningún mensaje y el aviso de «último respaldo» no cambia. | Si dice «Respaldo compartido», el `AbortError` no llegó. |
 | 7 | navigator.share (doble toque) | Repite el 5 tocando **Guardar** dos veces rápido. | Sale una sola hoja de compartir, sin descarga extra. | Anotar. |
 | 8 | storage.persist / persisted | Respaldo, en la app instalada. Después lo mismo en una pestaña de Safari. | Instalada: «✓ El celular protege estos datos de borrado automático». En Safari puede salir el botón **Pedir protección de datos**: tócalo y debe salir un mensaje. | Si la instalada no está protegida, anota la versión de iOS (WebKit lo da por heurística). |
@@ -122,6 +122,9 @@ Lo que Playwright no confirma porque su WebKit no es Safari de iOS. Antes de emp
 | 11 | input capture | Ficha → **Foto**. | Abre la cámara directo, sin el menú «Fototeca / Tomar foto / Elegir archivo». | Si sale el menú, anótalo con la versión de iOS (igual se puede elegir «Tomar foto»). |
 | 12 | display-mode / navigator.standalone | Abre la app desde el ícono y entra a Respaldo. Después ábrela en una pestaña de Safari y mira la lista. | Instalada: sale «Si borras el ícono de Mi Ganado, se borran tus datos» y no salen las instrucciones de instalar. Safari: aviso fijo «Estás usando Mi Ganado en Safari…». | Si la instalada pide instalarse, falló la detección. |
 | 13 | Wake Lock (pantalla encendida) | Ajustes → Pantalla y brillo → Bloqueo automático: **30 segundos**. Con 100 fotos o más, crea un respaldo y no toques la pantalla. | iOS 18.4 o más nuevo: la pantalla no se apaga hasta que termina. iOS 16.4 a 18.3: WebKit no la mantenía encendida en apps instaladas: puede apagarse. | Anota la versión de iOS, si se apagó y si salió el aviso de plan B. |
+| 14 | Archivo `.ganado` en iPhone | Guarda un respaldo en Archivos (fila 5). Abre Archivos y toca el `.ganado`. Después, en Mi Ganado → Respaldo → **Elegir archivo de respaldo**, busca ese archivo. | Archivos no lo descomprime ni crea una carpeta. En el selector, el `.ganado` se puede tocar (no sale en gris) y abre la hoja «Restaurar respaldo». Un `.zip` viejo también se puede elegir. | Si sale en gris, iOS no acepta `application/octet-stream` para `.ganado`: anota la versión de iOS. |
+| 15 | Archivo `.ganado` por WhatsApp | Desde Archivos, comparte el `.ganado` por WhatsApp (como documento) a otro celular y restáuralo allá. | Llega con el mismo nombre y restaura. Si algo falla, el mensaje termina con «Código: …». | Anota el código. |
+| 16 | Android | En Chrome de Android: Respaldo → **Guardar / compartir archivo**. Después **Elegir archivo de respaldo** desde Descargas. | Se descarga `mi-ganado-respaldo-AAAA-MM-DD.ganado` en Descargas (Chrome no comparte `.ganado`), y el selector lo deja elegir. | Si se guarda con otro nombre o extensión, anótalo. |
 
 ## Accesibilidad
 
