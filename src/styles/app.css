@@ -38,7 +38,7 @@ select.chip{grid-column:1/-1;width:100%;text-align:left;padding:9px 15px;font-si
 .fab{position:fixed;right:max(18px,calc(50% - 320px + 18px),calc(env(safe-area-inset-right) + 18px));bottom:calc(var(--alto-tabs) + 24px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--pri);color:var(--pri-ink);font-size:34px;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.28);z-index:8;line-height:1;padding-bottom:4px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tabs[hidden]{display:none}
-.tabs a{flex:1;max-width:214px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:min(.7812rem,20px);color:var(--mut);position:relative}
+.tabs a{flex:1;max-width:214px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 8px;font-size:min(.7812rem,17px,4.3vw);overflow-wrap:normal;min-width:0;text-align:center;color:var(--mut);position:relative}
 .tabs a.on{color:var(--pri);font-weight:700}
 .tabs svg{width:26px;height:26px}
 .tabs .dot{position:absolute;top:4px;left:calc(50% + 8px);background:var(--bad);color:var(--tono-ink);border-radius:999px;font-size:min(.6875rem,16px);font-weight:700;min-width:1.65em;height:1.65em;display:grid;place-items:center;padding:0 5px}
@@ -170,3 +170,28 @@ body.con-version .toast{bottom:calc(var(--alto-tabs) + var(--alto-aviso) + 46px 
 html.teclado .overlay{top:var(--vv-arriba);bottom:auto;height:var(--vv-alto)}
 html.teclado .sheet{max-height:calc(var(--vv-alto) - 8px)}
 body.escribiendo .tabs,body.escribiendo .fab,body.escribiendo .aviso-version{display:none}
+/* Cuentas */
+.periodo{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr))}
+.resumen .totales{margin:0;display:grid;gap:8px}
+.resumen .totales>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:12px}
+.resumen dt{color:var(--mut);font-weight:600}
+.resumen dd{margin:0;font-weight:700;font-size:1.0625rem}
+.resumen .res{border-top:1px solid var(--line);padding-top:8px}
+.resumen .res dd{font-size:1.25rem}
+.resumen .res.ganancia dd{color:var(--pri)}
+.resumen .res.perdida dd{color:var(--bad)}
+.cuentas-btns{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 6px}
+.cuentas-btns .btn{flex:1 1 8rem}
+.row .monto{flex:none;max-width:50%;text-align:right;font-weight:700;overflow-wrap:anywhere}
+.row .monto.ingreso{color:var(--pri)}
+.lista-cats .row{cursor:default}
+.cats{border:0;margin:0 0 13px;padding:0;min-width:0}
+.cats legend{padding:0;margin-bottom:5px;font-size:min(.875rem,28px);color:var(--mut);font-weight:600}
+.cats .chips{padding-bottom:4px}
+.cats label.chip{display:flex;align-items:center;justify-content:center;position:relative}
+.cats input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.cats label.chip:has(input:checked){background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+.cats label.chip:has(input:focus-visible){outline:2px solid var(--pri);outline-offset:2px}
+.cats .chip.otra{border-style:dashed}
+.aviso-cuentas{font-weight:600}
+.lista-categorias .archivada .tp{color:var(--mut)}

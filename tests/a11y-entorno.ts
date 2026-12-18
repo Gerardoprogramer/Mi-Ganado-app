@@ -1,5 +1,5 @@
 // Entorno para las pruebas de accesibilidad con axe-core: la app de verdad (router, acciones, hojas)
-// dentro de jsdom, con los datos de tests/fixtures/respaldo-v1.json en memoria.
+// dentro de jsdom, con los datos de tests/fixtures/respaldo-v1.json y las cuentas de ejemplo en memoria.
 // Los archivos que lo usan empiezan con `// @vitest-environment jsdom`.
 import axe from "axe-core";
 import { vi } from "vitest";
@@ -10,6 +10,7 @@ import { baseNueva } from "./helpers";
 import { put, clear } from "../src/db/idb";
 import { desdeTexto } from "../src/model/potreros";
 import type { AnimalConTexto, EventoConTexto, Foto, Recordatorio } from "../src/model/types";
+import { CATEGORIAS_EJEMPLO, MOVIMIENTOS_EJEMPLO } from "./cuentas-ejemplo";
 
 let listo = false;
 /** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
@@ -61,15 +62,35 @@ export async function cargarEjemplo() {
     ...p,
     thumb: new Blob(["x"], { type: "image/jpeg" }),
   }));
+  S.categorias = structuredClone(CATEGORIAS_EJEMPLO);
+  S.movimientos = structuredClone(MOVIMIENTOS_EJEMPLO);
   S.lastBackup = null;
-  for (const t of ["animals", "events", "reminders", "photos", "full", "potreros", "meta"] as const)
+  for (const t of [
+    "animals",
+    "events",
+    "reminders",
+    "photos",
+    "full",
+    "potreros",
+    "categorias",
+    "movimientos",
+    "meta",
+  ] as const)
     await clear(t);
+  for (const c of S.categorias) await put("categorias", c);
+  for (const m of S.movimientos) await put("movimientos", m);
   for (const p of S.potreros) await put("potreros", p);
   for (const a of S.animals) await put("animals", a);
   for (const e of S.events) await put("events", e);
   for (const r of S.reminders) await put("reminders", r);
   for (const p of S.photos) await put("photos", p);
-  Object.assign(ui, { q: "", estado: "finca", potrero: "" });
+  // Las cuentas de ejemplo son de noviembre y diciembre de 2026: un rango fijo, que no dependa de hoy.
+  Object.assign(ui, {
+    q: "",
+    estado: "finca",
+    potrero: "",
+    periodo: { tipo: "rango", desde: "2026-11-01", hasta: "2026-12-31" },
+  });
 }
 
 /** Cierra hojas y visor que hayan quedado abiertos y va a `hash`. */
@@ -118,4 +139,15 @@ export async function fallasAxe(raiz: Element | Document = document) {
       (n) => v.id + ": " + n.target.join(" ") + " — " + n.failureSummary?.split("\n")[1]?.trim(),
     ),
   );
+}
+
+/**
+ * Sin cuentas en el celular: para las pruebas de restaurar de antes de las cuentas, que restauran un
+ * respaldo v1 o v2 y no esperan el aviso «Este respaldo es de antes de las cuentas».
+ */
+export async function sinCuentas() {
+  S.categorias = [];
+  S.movimientos = [];
+  await clear("categorias");
+  await clear("movimientos");
 }

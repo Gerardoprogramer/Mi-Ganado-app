@@ -15,7 +15,12 @@ import { editFotoHTML } from "../src/ui/lightbox";
 import { viewList } from "../src/views/list";
 import { viewPotreros } from "../src/views/potreros";
 import { potreroHTML } from "../src/sheets/potrero";
-import type { Potrero } from "../src/model/types";
+import type { Categoria, Movimiento, Potrero } from "../src/model/types";
+import { viewCuentas, movimientoHTML } from "../src/views/cuentas";
+import { viewCategorias } from "../src/views/categorias";
+import { movimientoSheetHTML, categoriasHTML } from "../src/sheets/movimiento";
+import { categoriaHTML } from "../src/sheets/categoria";
+import { ui } from "../src/state";
 
 /** Carga típica: cierra el atributo y mete una imagen con onerror. */
 const X = '"><img src=x onerror=alert(document.domain)>';
@@ -119,4 +124,34 @@ test("potrero envenenado (id y nombre) en lista, filtro, ficha, historial, formu
   sinInyeccion(viewPotreros());
   sinInyeccion(potreroHTML(potrero, [otro], 1, 1));
   sinInyeccion(eventSheetHTML({ ...evento, potrero: X }, [X], true));
+});
+
+// Cuentas: el detalle y el nombre de la categoría los escribe el usuario o vienen de un respaldo,
+// igual que los ids y la fecha.
+const categoria: Categoria = { id: X, creado: 1, nombre: X, tipo: "gasto", archivada: false };
+const movimiento: Movimiento = {
+  id: X,
+  creado: 1,
+  tipo: "gasto",
+  fecha: "2026-01-01",
+  monto: 1500,
+  categoriaId: X,
+  detalle: X,
+  animalId: "",
+  origen: "manual",
+  refId: "",
+};
+test("cuentas envenenadas (detalle, nombre e id de categoría, id del movimiento) en Cuentas, Categorías y sus hojas", () => {
+  S.categorias = [categoria, { ...categoria, id: X + "2", archivada: true }];
+  S.movimientos = [movimiento];
+  ui.periodo = { tipo: "rango", desde: "2026-01-01", hasta: "2026-01-31" };
+  sinInyeccion(viewCuentas("2026-01-15"));
+  sinInyeccion(movimientoHTML(movimiento));
+  sinInyeccion(viewCategorias());
+  sinInyeccion(movimientoSheetHTML("gasto", movimiento, [categoria]));
+  sinInyeccion(categoriasHTML([categoria], X));
+  sinInyeccion(categoriaHTML(categoria, 1));
+  // El rango también viene de la pantalla: una fecha rara en el value no rompe el campo.
+  ui.periodo = { tipo: "rango", desde: FX, hasta: FX };
+  sinInyeccion(viewCuentas("2026-01-15"));
 });

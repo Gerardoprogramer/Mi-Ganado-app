@@ -8,7 +8,7 @@ import { sueltosHTML } from "../src/views/ajustes";
 import { baseNueva } from "./helpers";
 import { leerArchivoRespaldo } from "../src/backup/restore";
 
-const nada = { full: [], photos: [], events: [], reminders: [] };
+const nada = { full: [], photos: [], events: [], reminders: [], movimientos: [] };
 
 beforeEach(baseNueva);
 
@@ -18,11 +18,21 @@ test("sin datos sueltos no se muestra nada ni el botón", () => {
 
 test("con datos sueltos dice cuántos y de qué tipo, y ofrece limpiarlos (no los borra)", () => {
   const html = sueltosHTML(
-    { full: ["f"], photos: ["p"], events: ["e1", "e2"], reminders: ["r"] },
+    { full: ["f"], photos: ["p"], events: ["e1", "e2"], reminders: ["r"], movimientos: [] },
     0,
   );
-  expect(html).toContain("2 fotos, 2 registros, 1 recordatorio");
+  expect(html).toContain("animales que ya no existen: 2 fotos, 2 registros, 1 recordatorio");
   expect(html).toContain('data-act="limpiar-sueltos"');
+});
+
+test("gastos o ingresos de una categoría que ya no existe también son datos sueltos", () => {
+  const solo = sueltosHTML({ ...nada, movimientos: ["m1", "m2"] }, 0);
+  expect(solo).toContain("categorías que ya no existen: 2 gastos e ingresos");
+  expect(solo).toContain('data-act="limpiar-sueltos"');
+  const mezcla = sueltosHTML({ ...nada, events: ["e"], movimientos: ["m1"] }, 0);
+  expect(mezcla).toContain(
+    "animales o categorías que ya no existen: 1 registro, 1 gasto o ingreso",
+  );
 });
 
 test("avisa las fotos antiguas que se conservaron solo en tamaño pequeño", () => {

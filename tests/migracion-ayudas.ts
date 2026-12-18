@@ -1,5 +1,6 @@
-// Ayudas para probar la migración v3 → v4 (potreros como tabla): el esquema v3 congelado, escribir y
-// leer la base sin el código de la app, y la regla de «no perder nada» que se revisa tabla por tabla.
+// Ayudas para probar las migraciones v3 → v4 (potreros como tabla) y v4 → v5 (cuentas): los esquemas
+// v3 y v4 congelados, escribir y leer la base sin el código de la app, y la regla de «no perder nada»
+// que se revisa tabla por tabla.
 import { expect } from "vitest";
 import { DB_NAME } from "../src/db/schema";
 import { crc32 } from "../src/backup/zip";
@@ -26,6 +27,13 @@ export const TABLAS_V3 = [
   "meta",
   "etapa",
 ] as const;
+
+/** Esquema v4 tal como se publicó: el v3 más la tabla `potreros`. Congelado, igual que el v3. */
+export function crearV4(d: IDBDatabase) {
+  crearV3(d);
+  d.createObjectStore("potreros", { keyPath: "id" });
+}
+export const TABLAS_V4 = [...TABLAS_V3, "potreros"] as const;
 
 /** Abre (o crea) la base en una versión dada, sin el código de la app. */
 export const abrirCruda = (version: number, alCrear?: (d: IDBDatabase) => void) =>
@@ -73,6 +81,29 @@ const porId = (xs: Fila[], k = "id") => new Map(xs.map((x) => [String(x[k]), x] 
 /** El nombre que tenía la fila antes, como lo guarda la migración: sin espacios en los bordes. */
 const textoAntes = (v: unknown) =>
   typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+
+/**
+ * La regla de «no perder nada» de una migración que no toca filas (como la v5): cada tabla de antes
+ * tiene las mismas filas (mismas claves) y nada más, cada fila con los mismos campos en el mismo orden
+ * y los mismos valores; las fotos, mismo tipo, tamaño y CRC.
+ */
+export async function revisarSinCambios(
+  antes: Record<string, Fila[]>,
+  despues: Record<string, Fila[]>,
+  tablas: readonly string[],
+) {
+  for (const t of tablas) {
+    const k = t === "meta" ? "k" : "id";
+    const a = porId(antes[t], k),
+      d = porId(despues[t], k);
+    expect([...d.keys()].sort(), t).toEqual([...a.keys()].sort());
+    for (const [id, fa] of a) {
+      const fd = d.get(id)!;
+      expect(Object.keys(fd), t + " " + id + ": campos y orden").toEqual(Object.keys(fa));
+      expect(await sinBlobs(fd), t + " " + id).toEqual(await sinBlobs(fa));
+    }
+  }
+}
 
 /**
  * La regla de «no perder nada» de la migración v4:

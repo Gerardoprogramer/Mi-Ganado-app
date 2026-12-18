@@ -16,6 +16,8 @@ import { empezarTrabajo } from "./lib/ocupado";
 import { eventSheet } from "./sheets/event";
 import { remSheet } from "./sheets/reminder";
 import { nuevoPotreroSheet, potreroSheet } from "./sheets/potrero";
+import { movimientoSheet } from "./sheets/movimiento";
+import { categoriaSheet, nuevaCategoriaSheet } from "./sheets/categoria";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo, escuchar } from "./ui/toast";
@@ -45,6 +47,29 @@ export function initActions() {
       case "estado":
         ui.estado = t.dataset.v as typeof ui.estado;
         requestRender();
+        break;
+      case "cue-periodo": {
+        const v = t.dataset.v;
+        if (v === "mes" || v === "anio") ui.periodo = { tipo: v };
+        // Al pasar a Rango se empieza con este mes hasta hoy: se ve algo y se ajusta desde ahí.
+        else if (ui.periodo.tipo !== "rango")
+          ui.periodo = { tipo: "rango", desde: today().slice(0, 8) + "01", hasta: today() };
+        requestRender(true);
+        break;
+      }
+      case "mov-nuevo":
+        movimientoSheet(t.dataset.v === "ingreso" ? "ingreso" : "gasto");
+        break;
+      case "mov-edit": {
+        const m = S.movimientos.find((x) => x.id === id);
+        if (m) movimientoSheet(m.tipo, m);
+        break;
+      }
+      case "cat-nueva":
+        nuevaCategoriaSheet();
+        break;
+      case "cat-abrir":
+        categoriaSheet(id!);
         break;
       // «Foto» abre la cámara directo; la galería tiene su propio botón en la sección Fotos.
       case "foto-cam":
@@ -256,6 +281,10 @@ export function initActions() {
       ui.potrero = el.value;
       el.classList.toggle("on", !!ui.potrero);
       renderList();
+    }
+    if ((el.id === "c-desde" || el.id === "c-hasta") && ui.periodo.tipo === "rango") {
+      ui.periodo = { ...ui.periodo, [el.id === "c-desde" ? "desde" : "hasta"]: el.value };
+      requestRender(true);
     }
     if (el.id === "f-est") {
       $("#salida").hidden = el.value === "finca";

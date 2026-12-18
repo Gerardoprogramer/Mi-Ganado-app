@@ -4,7 +4,16 @@ import { byId } from "../model/queries";
 import { uid } from "../lib/text";
 import { today } from "../lib/dates";
 import { resolverPotrero } from "../model/potreros";
-import type { Animal, Evento, FotoProcesada, Potrero, Recordatorio } from "../model/types";
+import type {
+  Animal,
+  Categoria,
+  Evento,
+  FotoProcesada,
+  Movimiento,
+  Potrero,
+  Recordatorio,
+} from "../model/types";
+import { categoriaDe, MONTO_MAX, nombreCategoriaUsado, PREFIJO_FIJA } from "../model/cuentas";
 
 /** Foto ya procesada (completa y miniatura), lista para guardar. */
 export type FotoNueva = FotoProcesada & { fecha: string; nota?: string };
@@ -122,7 +131,17 @@ export function borrarAnimal(aid: string) {
   });
 }
 /** Vacía todas las tablas, incluida `meta`, en una sola transacción. */
-const TODAS = ["animals", "photos", "full", "events", "reminders", "potreros", "meta"] as const;
+const TODAS = [
+  "animals",
+  "photos",
+  "full",
+  "events",
+  "reminders",
+  "potreros",
+  "categorias",
+  "movimientos",
+  "meta",
+] as const;
 export function borrarTodo() {
   return enTransaccion([...TODAS], (w) => {
     for (const n of TODAS) w.clear(n);
@@ -334,5 +353,70 @@ export function borrarPotrero(id: string) {
       if (animales || registros) return fallo(new PotreroEnUso(animales + " / " + registros));
       tx.objectStore("potreros").delete(id);
     });
+  });
+}
+
+// Cuentas: movimientos (gastos e ingresos) y categorías propias.
+
+/**
+ * Guarda un gasto o un ingreso. Lo mismo que exige el respaldo: monto entero de 1 a 100 000 000 000
+ * y una categoría que existe, del mismo tipo. Así nada que no se pueda restaurar llega a la base.
+ */
+export function guardarMovimiento(m: Movimiento) {
+  if (!Number.isSafeInteger(m.monto) || m.monto < 1 || m.monto > MONTO_MAX)
+    return Promise.reject(new Error("monto inválido: " + m.monto));
+  const c = categoriaDe(m.categoriaId, S.categorias);
+  // Las automáticas (Venta de animales) solo las pone la app: el respaldo las rechaza a mano.
+  if (c?.tipo !== m.tipo || (c as { automatica?: boolean }).automatica)
+    return Promise.reject(new Error("categoría inválida: " + m.categoriaId));
+  if (m.origen !== "manual" || m.animalId || m.refId)
+    return Promise.reject(new Error("por ahora solo movimientos anotados a mano"));
+  return put("movimientos", m);
+}
+/** Borra un movimiento. */
+export const borrarMovimiento = (id: string) =>
+  enTransaccion(["movimientos"], (w) => w.del("movimientos", id));
+
+/** Ya hay otra categoría del mismo tipo con ese nombre (mayúsculas y tildes no cuentan, y las fijas también valen). */
+export class CategoriaRepetida extends Error {
+  override name = "CategoriaRepetida";
+}
+/** La categoría tiene movimientos: no se puede borrar (sí archivar). */
+export class CategoriaEnUso extends Error {
+  override name = "CategoriaEnUso";
+}
+/** Guarda una categoría propia nueva, con otro nombre o archivada. Nunca una fija. */
+export function guardarCategoria(c: Categoria) {
+  const nombre = c.nombre.trim();
+  if (!nombre) return Promise.reject(new Error("categoría sin nombre"));
+  if (c.id.startsWith(PREFIJO_FIJA)) return Promise.reject(new Error("las fijas no se cambian"));
+  if (nombreCategoriaUsado(nombre, c.tipo, S.categorias, c.id))
+    return Promise.reject(new CategoriaRepetida(nombre));
+  return put("categorias", { ...c, nombre });
+}
+/**
+ * Borra una categoría propia que ningún movimiento usa. Lo busca en la base dentro de la misma
+ * transacción: si alguno la usa, falla con CategoriaEnUso y no cambia nada.
+ */
+export function borrarCategoria(id: string) {
+  return new Promise<void>((res, rej) => {
+    const tx = db!.transaction(["movimientos", "categorias"], "readwrite");
+    let motivo: unknown = null;
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const c = tx.objectStore("movimientos").openCursor();
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (cur) {
+        if ((cur.value as Movimiento).categoriaId === id) {
+          motivo = new CategoriaEnUso(id);
+          tx.abort();
+          return;
+        }
+        cur.continue();
+        return;
+      }
+      tx.objectStore("categorias").delete(id);
+    };
   });
 }

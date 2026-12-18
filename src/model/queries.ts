@@ -1,6 +1,7 @@
 import { S } from "../state";
 import { today } from "../lib/dates";
 import type { Animal, Foto } from "./types";
+import { categoriaDe } from "./cuentas";
 
 export const byId = (id: string | null) => S.animals.find((a) => a.id === id);
 // Fotos agrupadas por animal y ordenadas. Se arman una vez por render (el router y la lista llaman a
@@ -37,6 +38,9 @@ export const coverOf = (a: Animal) => {
 /** Nombre del potrero con ese id, o "" si no tiene (o si el potrero ya no existe). */
 export const nombrePotrero = (id: string) =>
   (id && S.potreros.find((p) => p.id === id)?.nombre) || "";
+/** Nombre de una categoría (fija o propia, también archivada). Si no existe, lo dice: es un dato suelto. */
+export const nombreCategoria = (id: string) =>
+  categoriaDe(id, S.categorias)?.nombre ?? "Categoría que ya no existe";
 export const nombreA = (a: Animal) =>
   a.arete ? "Arete " + a.arete : a.nombre || "Sin identificar";
 /** Recordatorios sin hacer de animales en finca, por fecha. */

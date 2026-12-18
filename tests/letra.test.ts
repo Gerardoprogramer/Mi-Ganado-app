@@ -80,10 +80,24 @@ test("títulos y pestañas crecen hasta un tope (al menos el doble de su tamaño
     expect(m, sel).not.toBeNull();
     return [+m![1] * 16, +m![2]];
   };
-  for (const sel of [".top h1", ".hero .over b", ".sheet h3", ".info .t", ".tabs a"]) {
+  for (const sel of [".top h1", ".hero .over b", ".sheet h3", ".info .t"]) {
     const [normal, max] = tope(sel);
     expect(max, sel).toBeGreaterThanOrEqual(normal * 1.6);
   }
+});
+
+// EXCEPCIÓN documentada (F2, aprobada): las pestañas no llegan al doble. Con cuatro pestañas (Mi hato,
+// Pendientes, Cuentas, Respaldo), «Pendientes» no cabe en un cuarto de 320 px por encima de unos 14 px.
+// Por eso su letra tiene tres topes: .7812rem (12.5 px normal), 17 px y 4.3vw (14 px a 320 px, 16 a
+// 375, 17 desde 395). La letra grande del sistema sigue valiendo en todo lo demás; en las pestañas el
+// ícono y la palabra se ven igual. Sin cortes de palabra (overflow-wrap:normal): «Pendien-tes» partido
+// se lee peor. e2e/pestanas.spec.ts mide a 320, 375 y 430 px con la letra al máximo que ninguna se sale.
+test("pestañas: excepción al tope del doble, letra hasta 17 px y nunca más de 4.3vw, sin partir palabras", () => {
+  const d = REGLAS.filter((r) => r.sel === ".tabs a")
+    .map((r) => r.decl)
+    .join(";");
+  expect(d).toContain("font-size:min(.7812rem,17px,4.3vw)");
+  expect(d).toContain("overflow-wrap:normal");
 });
 
 test("initLetra pone la clase solo si está activo y el navegador lo entiende (plan B: desactivar)", () => {

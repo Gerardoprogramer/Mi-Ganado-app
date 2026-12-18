@@ -1,7 +1,17 @@
 import { getAll, getOne } from "./db/idb";
 import { podarMiniaturas } from "./photos/urls";
 import { avisarFallo } from "./ui/toast";
-import type { Animal, Evento, Foto, FotoProcesada, Potrero, Recordatorio } from "./model/types";
+import type {
+  Animal,
+  Categoria,
+  Evento,
+  Foto,
+  FotoProcesada,
+  Movimiento,
+  Potrero,
+  Recordatorio,
+} from "./model/types";
+import type { Periodo } from "./model/cuentas";
 
 /** Copia en memoria de la base. */
 export const S = {
@@ -10,6 +20,9 @@ export const S = {
   events: [] as Evento[],
   reminders: [] as Recordatorio[],
   potreros: [] as Potrero[],
+  /** Categorías propias (las fijas están en model/cuentas.ts). */
+  categorias: [] as Categoria[],
+  movimientos: [] as Movimiento[],
   /** Fecha ISO del último respaldo, o null. */
   lastBackup: null as string | null,
 };
@@ -32,6 +45,8 @@ export const ui = {
   scroll: 0,
   draft: null as Borrador | null,
   target: null as DestinoFoto | null,
+  /** Período de la pantalla Cuentas. */
+  periodo: { tipo: "mes" } as Periodo,
   /** Respaldo preparado y listo para compartir o descargar. */
   bk: null as File | null,
 };
@@ -42,6 +57,8 @@ export async function loadAll() {
   S.events = await getAll("events");
   S.reminders = await getAll("reminders");
   S.potreros = await getAll("potreros");
+  S.categorias = await getAll("categorias");
+  S.movimientos = await getAll("movimientos");
   const m = await getOne("meta", "lastBackup");
   S.lastBackup = m && m.k === "lastBackup" ? m.v : null;
   podarMiniaturas(new Set(S.photos.map((p) => p.id)));

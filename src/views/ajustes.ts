@@ -14,6 +14,11 @@ export const avisoIconoHTML = (e: Entorno) =>
   instaladaIOS(e)
     ? '<p class="aviso-fijo">Si borras el ícono de Mi Ganado, se borran tus datos. Haz un respaldo antes.</p>'
     : "";
+/** El respaldo lleva gastos e ingresos: se avisa en Respaldo y junto al botón de compartir. */
+export const AVISO_CUENTAS = "El respaldo incluye tus cuentas: guárdalo en un lugar privado.";
+const hayCuentas = () => S.movimientos.length > 0 || S.categorias.length > 0;
+export const avisoCuentasHTML = (hay = hayCuentas()) =>
+  hay ? '<p class="persist-txt aviso-cuentas">' + AVISO_CUENTAS + "</p>" : "";
 export function viewAjustes() {
   const e = entornoActual(),
     standalone = e.standalone;
@@ -27,23 +32,26 @@ export function viewAjustes() {
     (d === null
       ? "Todavía no has hecho ningún respaldo."
       : "Último respaldo: " + (d === 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días") + ".") +
-    " Crea un archivo con todos tus animales y fotos (" +
+    " Crea un archivo con todos tus animales, fotos y cuentas (" +
     esc(nombreRespaldo()) +
     ") para guardarlo en Archivos, iCloud o Drive.</p>" +
+    avisoCuentasHTML() +
     '<button class="btn primary block" data-act="bk-prepare">Preparar respaldo</button><div id="bkout">' +
     (ui.bk ? respaldoListoHTML(ui.bk) : "") +
     "</div></section>" +
     '<section class="card panel"><h2>Restaurar</h2><p>Carga un archivo de respaldo para recuperar tu información, por ejemplo si cambias de celular. Sirven el .ganado y los .zip o .json de antes.</p><button class="btn block" data-act="restore">Elegir archivo de respaldo</button></section>' +
     (standalone ? "" : instalarHTML()) +
     '<section class="card panel"><h2>Almacenamiento</h2><p id="stor">Calculando…</p><div id="sin-internet"></div><div id="persist"></div><div id="sueltos"></div></section>' +
-    '<section class="card panel"><h2>Borrar todo</h2><p>Elimina todos los animales, fotos y registros de este celular. Haz un respaldo antes.</p><button class="btn danger block" data-act="wipe">Borrar todos los datos</button></section>'
+    '<section class="card panel"><h2>Borrar todo</h2><p>Elimina todos los animales, fotos, registros y cuentas de este celular. Haz un respaldo antes.</p><button class="btn danger block" data-act="wipe">Borrar todos los datos</button></section>'
   );
 }
 /** Respaldo ya preparado: tamaño y botones para guardarlo. Sigue aquí si se salió de Respaldo mientras se preparaba. */
-export const respaldoListoHTML = (f: File) =>
+export const respaldoListoHTML = (f: File, cuentas = hayCuentas()) =>
   '<p class="ok bk-listo">✓ Respaldo listo (' +
   (f.size / 1048576).toFixed(1) +
-  ' MB)</p><button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>';
+  " MB)</p>" +
+  avisoCuentasHTML(cuentas) +
+  '<button class="btn primary block" data-act="bk-share">Guardar / compartir archivo</button><button class="btn block" data-act="bk-dl">Descargar</button><p class="nota-chica">En iPhone elige «Guardar en Archivos». En Android se guarda en Descargas.</p>';
 /** Pasos para instalar. En iPhone la app instalada guarda aparte, también los archivos para abrir sin señal. */
 export const instalarHTML = () =>
   '<section class="card panel"><h2>Instalar como app</h2><ol><li>Abre esta página en <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).</li><li>iPhone: botón Compartir → <b>Agregar a pantalla de inicio</b>. Android: menú ⋮ → <b>Instalar app</b>.</li><li>Abre la app instalada <b>una vez con internet</b>: así queda lista para usarla sin señal en la finca.</li><li>Usa siempre el ícono instalado: los datos de Safari y los de la app instalada son aparte, así que instala primero y registra después.</li></ol></section>';
@@ -67,6 +75,8 @@ export function sueltosHTML(h: Huerfanos, soloMiniatura: number) {
   if (fotos) partes.push(plural(fotos, "foto", "fotos"));
   if (h.events.length) partes.push(plural(h.events.length, "registro", "registros"));
   if (h.reminders.length) partes.push(plural(h.reminders.length, "recordatorio", "recordatorios"));
+  if (h.movimientos.length)
+    partes.push(plural(h.movimientos.length, "gasto o ingreso", "gastos e ingresos"));
   return (
     (soloMiniatura
       ? '<p class="nota-chica">' +
@@ -76,7 +86,13 @@ export function sueltosHTML(h: Huerfanos, soloMiniatura: number) {
         " solo en tamaño pequeño, porque la foto completa no se llegó a guardar.</p>"
       : "") +
     (n
-      ? '<p class="persist-txt">Hay datos sueltos de animales que ya no existen: ' +
+      ? '<p class="persist-txt">Hay datos sueltos de ' +
+        (h.movimientos.length === n
+          ? "categorías que ya no existen"
+          : h.movimientos.length
+            ? "animales o categorías que ya no existen"
+            : "animales que ya no existen") +
+        ": " +
         partes.join(", ") +
         '. No se ven en la app. Puedes dejarlos o limpiarlos.</p><button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>'
       : "")

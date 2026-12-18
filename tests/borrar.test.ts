@@ -43,6 +43,25 @@ beforeEach(async () => {
     });
   }
   await put("meta", { k: "lastBackup", v: "2026-01-01T00:00:00.000Z" });
+  await put("categorias", {
+    id: "c1",
+    creado: 1,
+    nombre: "Combustible",
+    tipo: "gasto",
+    archivada: false,
+  });
+  await put("movimientos", {
+    id: "m1",
+    creado: 1,
+    tipo: "gasto",
+    fecha: "2026-01-01",
+    monto: 5000,
+    categoriaId: "c1",
+    detalle: "",
+    animalId: "",
+    origen: "manual",
+    refId: "",
+  });
   await loadAll();
 });
 
@@ -52,6 +71,8 @@ const todo = async () => ({
   full: (await filas("full")).length,
   events: (await filas("events")).length,
   reminders: (await filas("reminders")).length,
+  categorias: (await filas("categorias")).length,
+  movimientos: (await filas("movimientos")).length,
   meta: (await filas("meta")).length,
 });
 
@@ -63,6 +84,8 @@ test("borrarAnimal borra el animal y todo lo suyo, y nada de los demás", async 
     full: 1,
     events: 1,
     reminders: 1,
+    categorias: 1,
+    movimientos: 1,
     meta: 1,
   });
 });
@@ -92,6 +115,8 @@ test("exploit: si un borrado falla a medias, borrarAnimal no deja nada a medio b
     full: 2,
     events: 2,
     reminders: 2,
+    categorias: 1,
+    movimientos: 1,
     meta: 1,
   });
 });
@@ -121,6 +146,8 @@ test("exploit: borra lo del animal aunque la copia en memoria esté desactualiza
     full: 1,
     events: 1,
     reminders: 1,
+    categorias: 1,
+    movimientos: 1,
     meta: 1,
   });
   expect((await filas("photos")).map((p) => p.animalId)).toEqual(["a2"]);
@@ -140,6 +167,8 @@ test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () =
     "events",
     "reminders",
     "potreros",
+    "categorias",
+    "movimientos",
     "meta",
   ]);
   expect(await todo()).toEqual({
@@ -148,6 +177,14 @@ test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () =
     full: 0,
     events: 0,
     reminders: 0,
+    categorias: 0,
+    movimientos: 0,
     meta: 0,
   });
+});
+
+test("borrar un animal no borra gastos ni ingresos: la plata se gastó igual", async () => {
+  await borrarAnimal("a1");
+  expect((await filas("movimientos")).map((m) => m.id)).toEqual(["m1"]);
+  expect((await filas("categorias")).map((c) => c.id)).toEqual(["c1"]);
 });

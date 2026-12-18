@@ -4,7 +4,7 @@
 // nada; si se queda esperando, la app cree que sigue restaurando y el aviso de versión no vuelve.
 import TEXTO from "./fixtures/respaldo-v1.json?raw";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
-import { montarApp } from "./a11y-entorno";
+import { montarApp, sinCuentas } from "./a11y-entorno";
 import { filas } from "./helpers";
 import { S } from "../src/state";
 import { restaurar } from "../src/backup/restore";
@@ -30,6 +30,7 @@ const archivo = () => {
 beforeAll(montarApp);
 beforeEach(async () => {
   await montarApp();
+  await sinCuentas();
   cerrarHojas();
 });
 afterEach(() => cerrarHojas());

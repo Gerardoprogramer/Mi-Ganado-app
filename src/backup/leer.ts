@@ -1,8 +1,18 @@
-// Lectura de un archivo de respaldo: ZIP (v3, el que crea la app, o v2 de antes) o JSON (v1, respaldos de antes).
+// Lectura de un archivo de respaldo: ZIP (v4, el que crea la app, o v2 y v3 de antes) o JSON (v1, respaldos de antes).
 // Los v1 y v2 traen el potrero como texto: se pasa a potreros igual que en la migración v4 de la base.
+// Los de antes del v4 no traen cuentas: llegan sin categorías ni movimientos.
 // Todo se revisa antes de tocar la base. Las fotos del ZIP se leen de a una al restaurar,
 // sin cargar el archivo entero en memoria.
-import type { Animal, Evento, FotoMeta, Potrero, Recordatorio, RespaldoV1 } from "../model/types";
+import type {
+  Animal,
+  Categoria,
+  Evento,
+  FotoMeta,
+  Movimiento,
+  Potrero,
+  Recordatorio,
+  RespaldoV1,
+} from "../model/types";
 import { desdeTexto } from "../model/potreros";
 import { abrirZip, ZipDeOtraApp, ZipIncompleto, ZipInvalido } from "./zip";
 import {
@@ -66,9 +76,12 @@ async function leyendo<T>(leer: () => Promise<T>): Promise<T> {
 
 /** Un respaldo ya revisado, de cualquier versión: los datos en memoria y las fotos que se leen de a una. */
 export interface Respaldo {
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   fecha: string;
   potreros: Potrero[];
+  /** Categorías propias. Vacío en los respaldos de antes de las cuentas (v1 a v3). */
+  categorias: Categoria[];
+  movimientos: Movimiento[];
   animals: Animal[];
   events: Evento[];
   reminders: Recordatorio[];
@@ -121,6 +134,8 @@ export function desdeV1(d: RespaldoV1): Respaldo {
     version: 1,
     fecha: d.fecha,
     ...desdeTexto(d.animals, d.events),
+    categorias: [],
+    movimientos: [],
     reminders: d.reminders,
     photos: d.photos.map(({ data: _, ...meta }) => meta),
     bytesFotos: d.photos.reduce((n, p) => n + Math.ceil(p.data.length * 0.75), 0),
@@ -131,7 +146,7 @@ export function desdeV1(d: RespaldoV1): Respaldo {
 const FOTO = /^fotos\/([A-Za-z0-9_-]{1,64})\.jpg$/;
 const DATOS = "datos.json";
 
-/** Respaldo v2 o v3: ZIP con datos.json y una foto por archivo en fotos/<id>.jpg. */
+/** Respaldo v2, v3 o v4: ZIP con datos.json y una foto por archivo en fotos/<id>.jpg. */
 async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
   let entradas;
   try {
@@ -178,6 +193,9 @@ async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
     ...(d.version === 2
       ? desdeTexto(d.animals, d.events)
       : { potreros: d.potreros, animals: d.animals, events: d.events }),
+    ...(d.version === 4
+      ? { categorias: d.categorias, movimientos: d.movimientos }
+      : { categorias: [], movimientos: [] }),
     reminders: d.reminders,
     photos: d.photos,
     bytesFotos: d.photos.reduce((n, p) => n + fotos.get(p.id)!.tam, 0),

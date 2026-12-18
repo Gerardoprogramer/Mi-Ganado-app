@@ -159,14 +159,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("las migraciones están numeradas: la versión actual es 4", () => {
-  expect(DB_VERSION).toBe(4);
+test("la v4 sigue en su lugar (las migraciones solo se agregan al final)", () => {
+  expect(DB_VERSION).toBeGreaterThanOrEqual(4);
 });
 
-test("v3 con datos raros y huérfanos pasa a v4 sin perder nada (fila por fila, ida y vuelta)", async () => {
+test("v3 con datos raros y huérfanos pasa a v4 (y a la actual) sin perder nada (fila por fila, ida y vuelta)", async () => {
   const antes = await baseV3();
   const despues = await abrirApp();
-  expect(db!.version).toBe(4);
+  expect(db!.version).toBe(DB_VERSION);
   await revisarMigracionV4(antes, despues);
 });
 
@@ -211,6 +211,7 @@ test("los datos sueltos siguen ahí y se siguen contando igual", async () => {
     photos: ["foto-sin-animal"],
     events: ["ev-huerfano"],
     reminders: ["rem-huerfano"],
+    movimientos: [],
   });
 });
 
@@ -308,7 +309,7 @@ test("después de un fallo, volver a abrir la app migra bien (no quedó nada a m
   await openDB().catch(() => {});
   vi.restoreAllMocks();
   await revisarMigracionV4(antes, await abrirApp());
-  expect(db!.version).toBe(4);
+  expect(db!.version).toBe(DB_VERSION);
 });
 
 /** Una base v3 con muchos registros: la migración tarda varias vueltas del motor. */
@@ -350,5 +351,5 @@ test("si otra ventana con la versión vieja bloquea la actualización, se pide c
   expect(aviso).toContain('role="alert"');
   vieja.close();
   setDB(await abriendo);
-  expect(db!.version).toBe(4);
+  expect(db!.version).toBe(DB_VERSION);
 });

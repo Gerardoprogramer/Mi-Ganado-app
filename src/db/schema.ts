@@ -87,7 +87,18 @@ const v4: Migracion = (d, tx) => {
   );
 };
 
-export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3, v4];
+/**
+ * v5: cuentas. Tablas `categorias` (solo las propias; las fijas viven en el código) y `movimientos`
+ * (gastos e ingresos, con índices por fecha y por animal). No cambia ninguna fila de antes.
+ */
+const v5: Migracion = (d) => {
+  d.createObjectStore("categorias", { keyPath: "id" });
+  const m = d.createObjectStore("movimientos", { keyPath: "id" });
+  m.createIndex("fecha", "fecha");
+  m.createIndex("animalId", "animalId");
+};
+
+export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3, v4, v5];
 export const DB_VERSION = MIGRACIONES.length;
 
 /** Corre, en orden, las migraciones que faltan desde `oldVersion` (0 en una instalación nueva). */

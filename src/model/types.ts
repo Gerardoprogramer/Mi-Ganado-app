@@ -70,6 +70,40 @@ export interface Potrero {
   tipo: "propio";
 }
 
+/** Gasto o ingreso. */
+export type TipoMovimiento = "gasto" | "ingreso";
+
+/**
+ * Tabla `categorias` (desde la versión 5): solo las propias del usuario. Las fijas viven en
+ * model/cuentas.ts con ids reservados ("fija-…"), que `uid()` nunca da.
+ */
+export interface Categoria {
+  id: string;
+  creado: number;
+  nombre: string;
+  tipo: TipoMovimiento;
+  /** Archivada: ya no sale para elegir, pero sus movimientos y totales siguen con su nombre. */
+  archivada: boolean;
+}
+
+/** Tabla `movimientos` (desde la versión 5): un gasto o un ingreso de la finca, en colones enteros. */
+export interface Movimiento {
+  id: string;
+  creado: number;
+  tipo: TipoMovimiento;
+  fecha: Fecha;
+  /** Colones enteros, de 1 a 100 000 000 000. */
+  monto: number;
+  categoriaId: string;
+  detalle: string;
+  /** Animal ligado (compra o venta, desde las ventas); "" por ahora. */
+  animalId: string;
+  /** De dónde salió: por ahora solo "manual" (las compras, ventas y alquileres llegan después). */
+  origen: "manual";
+  /** Venta o pago de alquiler que lo creó; "" por ahora. */
+  refId: string;
+}
+
 /** Animal como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2: el potrero era texto. */
 export type AnimalConTexto = Omit<Animal, "potreroId"> & { potrero: string };
 /** Registro como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2. */
@@ -103,6 +137,8 @@ export interface Tablas {
   meta: Meta;
   etapa: FilaEtapa;
   potreros: Potrero;
+  categorias: Categoria;
+  movimientos: Movimiento;
 }
 export type Tabla = keyof Tablas;
 
@@ -154,6 +190,13 @@ export interface DatosV3 {
   events: Evento[];
   reminders: Recordatorio[];
   photos: FotoMeta[];
+}
+
+/** `datos.json` del respaldo v4: como el v3, con las cuentas (categorías propias y movimientos). */
+export interface DatosV4 extends Omit<DatosV3, "version"> {
+  version: 4;
+  categorias: Categoria[];
+  movimientos: Movimiento[];
 }
 
 /** Fila de la tabla `etapa`: una foto del respaldo ya revisada y recodificada, esperando el paso final. */
