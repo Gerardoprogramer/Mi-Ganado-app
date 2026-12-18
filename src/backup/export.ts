@@ -7,8 +7,18 @@ import { toast } from "../ui/toast";
 import { crearZip, type EntradaNueva } from "./zip";
 import { BYTES_FOTO } from "./duracion";
 
-/** Nombre del archivo de respaldo: mi-ganado-respaldo-AAAA-MM-DD.zip (fecha local). */
-export const nombreRespaldo = (hoy = today()) => "mi-ganado-respaldo-" + hoy + ".zip";
+/**
+ * Nombre del archivo de respaldo: mi-ganado-respaldo-AAAA-MM-DD.ganado (fecha local). Por dentro es
+ * el mismo ZIP; con otra extensión, Archivos de iOS no lo descomprime al tocarlo y nadie lo «abre»
+ * por error. Restaurar mira los bytes, no la extensión: los .zip y .json de antes siguen sirviendo.
+ */
+export const nombreRespaldo = (hoy = today()) => "mi-ganado-respaldo-" + hoy + ".ganado";
+/**
+ * Tipo del archivo: genérico, porque .ganado no es un tipo conocido. Safari comparte cualquier tipo;
+ * Chrome solo comparte una lista de extensiones y tipos (ni .ganado ni .zip están): share() da
+ * NotAllowedError y el respaldo se descarga (entregarRespaldo).
+ */
+export const TIPO_RESPALDO = "application/octet-stream";
 
 /**
  * Respaldo v2: un ZIP sin compresión con datos.json (animales, registros, recordatorios y los datos
@@ -43,7 +53,7 @@ export async function buildBackup(
     ahora,
     alAvanzar && ((h, t) => alAvanzar(Math.max(0, h - 1), t - 1)),
   );
-  return new File([zip], nombreRespaldo(), { type: "application/zip" });
+  return new File([zip], nombreRespaldo(), { type: TIPO_RESPALDO });
 }
 /** Más o menos cuánto pesará el respaldo: lo que usa la app según el navegador, o las fotos por un peso típico. */
 export async function bytesUsados() {

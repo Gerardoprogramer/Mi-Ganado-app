@@ -41,8 +41,8 @@ test("respaldar da exactamente el ZIP v2 congelado (mismo formato byte a byte)",
   const archivo = await buildBackup(FECHA);
   expect(await bytes(archivo)).toEqual(bytesFixtureV2());
   expect(archivo.name).toBe(nombreRespaldo());
-  expect(archivo.name).toMatch(/^mi-ganado-respaldo-\d{4}-\d{2}-\d{2}\.zip$/);
-  expect(archivo.type).toBe("application/zip");
+  expect(archivo.name).toMatch(/^mi-ganado-respaldo-\d{4}-\d{2}-\d{2}\.ganado$/);
+  expect(archivo.type).toBe("application/octet-stream");
 });
 
 test("el ZIP v2 trae lo mismo que el JSON v1: mismos datos y mismas fotos byte a byte", async () => {

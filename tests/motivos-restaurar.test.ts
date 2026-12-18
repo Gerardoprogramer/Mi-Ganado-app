@@ -50,6 +50,8 @@ const motivo = async (f: Archivo) => {
 test("el respaldo de ejemplo abre con cualquier nombre o tipo de archivo (WhatsApp, Drive, Descargas)", async () => {
   const b = bytesZip();
   for (const [nombre, tipo] of [
+    ["mi-ganado-respaldo-2026-03-10.ganado", "application/octet-stream"],
+    ["mi-ganado-respaldo-2026-03-10(1).ganado", ""],
     ["mi-ganado-respaldo-2026-03-10.zip", "application/zip"],
     ["respaldo(1).zip", "application/zip"],
     ["mi-ganado-respaldo.zip.bin", "application/octet-stream"],
@@ -234,7 +236,7 @@ test("REEMPACADO: el respaldo que otra app volvió a armar (Archivos de iOS, un 
     const { e, m, texto } = await motivo(new Blob([z]));
     expect(e, caso).toBeInstanceOf(ArchivoReempacado);
     expect(m, caso).toBe("REEMPACADO");
-    expect(texto).toMatch(/^Otra app volvió a armar este \.zip.*Código: REEMPACADO\.$/);
+    expect(texto).toMatch(/^Otra app volvió a armar este archivo.*\.ganado.*Código: REEMPACADO\.$/);
   }
   // Cifrado o un nombre cualquiera no son «otra app armó el respaldo»: está mal.
   expect((await motivo(new Blob([parche((v, p) => v.setUint16(p + 8, 0x0801, true))]))).m).toBe(

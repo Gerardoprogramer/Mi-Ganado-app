@@ -8,7 +8,7 @@
 - Los datos viven en **IndexedDB** del navegador, incluidas las fotos (como `Blob` JPEG). Solo una preferencia de pantalla va en `localStorage`: `mi-ganado-teclado-numeros` (botón «123» puesto). No entra en el respaldo.
 - Funciona **sin internet** gracias a un service worker (Workbox) que guarda la app en caché.
 - Se publica en **https://ganado.gerardomartinez.dev** (Netlify, desde GitHub). IndexedDB depende del origen: cambiar el dominio deja la app vacía para los usuarios (sus datos quedan en el dominio viejo).
-- La única forma de sacar o mover los datos es el **respaldo**: un archivo `.zip` (`mi-ganado-respaldo-AAAA-MM-DD.zip`) que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular. Los respaldos `.json` de antes se siguen restaurando.
+- La única forma de sacar o mover los datos es el **respaldo**: un archivo `.ganado` (`mi-ganado-respaldo-AAAA-MM-DD.ganado`, por dentro un ZIP) que el usuario guarda en Archivos, iCloud o Drive, y que se puede restaurar en otro celular. Los respaldos `.zip` y `.json` de antes se siguen restaurando.
 
 Funciones principales:
 
@@ -169,7 +169,7 @@ Solo tiene filas mientras se restaura. Se vacía al abrir la app, antes y despu�
 
 ### Formato del archivo de respaldo
 
-**v2 (actual): ZIP sin compresión ("store")**, `mi-ganado-respaldo-AAAA-MM-DD.zip`:
+**v2 (actual): ZIP sin compresión ("store")**, `mi-ganado-respaldo-AAAA-MM-DD.ganado` (hasta diciembre de 2026 se llamaba `.zip`; el contenido es el mismo):
 
 ```
 datos.json        { "app": "mi-ganado", "version": 2, "fecha": "<ISO>", "animals": [...], "events": [...],
@@ -178,6 +178,9 @@ fotos/<id>.jpg    la foto completa de cada foto de datos.json (si falta, la mini
 ```
 
 - Lo escribe y lo lee `src/backup/zip.ts`, sin dependencias. Fecha y hora de las entradas en UTC.
+- Extensión `.ganado` y tipo `application/octet-stream` (`nombreRespaldo` y `TIPO_RESPALDO` en `backup/export.ts`): Archivos de iOS no lo descomprime al tocarlo (eso armaba ZIP que daban `REEMPACADO`).
+  - Compartir: Safari comparte cualquier tipo. Chrome solo comparte una lista de extensiones y tipos, donde no están ni `.ganado` ni `.zip`: `canShare` dice que sí, pero `share()` da `NotAllowedError` y el respaldo se descarga (`entregarRespaldo`).
+  - El campo de restaurar (`#inRestore` en `index.html`) lleva `accept=".ganado,.zip,.json,application/octet-stream"`. iOS no conoce `.ganado`; sin `application/octet-stream`, los tipos que sí conoce (zip, json) dejarían el `.ganado` en gris. No poner `application/zip` ni `application/json`. En Android el tipo genérico quita el filtro del selector.
 - El lector es estricto:
   - solo acepta los nombres `datos.json` y `fotos/<id>.jpg`, sin `..` y sin repetidos;
   - sin compresión, cifrado, campos extra ni comentario;

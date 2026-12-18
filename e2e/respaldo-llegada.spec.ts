@@ -68,13 +68,16 @@ test("un ZIP válido abre con cualquier nombre o tipo con que llegue", async ({
 }, info) => {
   soloAndroid(info.project.name);
   const { descarga } = await respaldoDeA(page);
-  const ruta = info.outputPath("respaldo.zip");
+  const ruta = info.outputPath("respaldo.ganado");
   await descarga.saveAs(ruta);
 
   const otro = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
   const b = await otro.newPage();
   const errores = await abrirApp(b);
   const casos: [string, string][] = [
+    ["mi-ganado-respaldo-2026-03-10.ganado", "application/octet-stream"],
+    ["mi-ganado-respaldo-2026-03-10(1).ganado", ""],
+    ["mi-ganado-respaldo-2026-03-10.ganado.zip", "application/zip"],
     ["mi-ganado-respaldo-2026-03-10.zip", "application/zip"],
     ["mi-ganado-respaldo-2026-03-10(1).zip", "application/zip"],
     ["respaldo(1).zip", "application/octet-stream"],

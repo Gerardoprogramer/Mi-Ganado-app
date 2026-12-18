@@ -262,9 +262,9 @@ test("un respaldo de WebKit se restaura en Chromium y al revés, con la misma es
       await llenar(page);
       const d = await descargarRespaldo(page);
       expect(d.suggestedFilename(), motor + ": nombre del archivo").toBe(
-        "mi-ganado-respaldo-2026-03-10.zip",
+        "mi-ganado-respaldo-2026-03-10.ganado",
       );
-      const nombre = MOTOR[motor] + (motor === A ? "-1" : "-2") + "-respaldo.zip";
+      const nombre = MOTOR[motor] + (motor === A ? "-1" : "-2") + "-respaldo.ganado";
       archivos[motor] = info.outputPath(nombre);
       await d.saveAs(archivos[motor]);
       await info.attach(nombre, { path: archivos[motor] });
