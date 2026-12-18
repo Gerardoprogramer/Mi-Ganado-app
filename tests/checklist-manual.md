@@ -29,6 +29,16 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] «Foto» en la ficha abre la cámara directo; «Agregar fotos de la galería» (en Fotos) abre la galería. Sin fotos, tocar la portada vacía abre la cámara.
 - [ ] El visor permite deslizar, poner portada, editar fecha/nota y borrar.
 - [ ] Registrar vacuna, peso (sale «Último peso») y cambio de potrero (cambia el potrero del animal).
+- [ ] Animal nuevo con potrero: el historial empieza con un «Cambio de potrero» de hoy. Editar sin tocar el potrero no agrega nada; cambiarlo por otro agrega uno de hoy; escribir el mismo con otras mayúsculas no agrega nada.
+
+## Potreros
+
+- [ ] Botón «Potreros» arriba en la lista; con letra grande baja a su propia fila sin cortar «Mi Ganado».
+- [ ] Cada potrero dice cuántos animales en finca tiene.
+- [ ] Renombrar: el nombre nuevo sale en la lista, el filtro, la ficha y el historial de todos sus animales.
+- [ ] Nombre repetido exacto: el error sale debajo del campo y VoiceOver lo lee.
+- [ ] «La Loma» y «la loma»: sale el aviso «Parecen el mismo potrero»; «Unir con otro potrero» los junta y el aviso se va.
+- [ ] Un potrero en uso no muestra «Borrar»; uno sin animales ni registros sí (con confirmación).
 - [ ] Registro con «Recordarme repetir en (días)» crea el recordatorio; «1 mes», «3 meses», «6 meses» y «1 año» llenan los días.
 - [ ] En un registro nuevo, «Usados antes» muestra los detalles de ese tipo ya usados; tocar uno lo pone en Detalle.
 - [ ] Eliminar animal borra fotos, registros y recordatorios.
@@ -43,7 +53,8 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] Preparar respaldo → Guardar/compartir (iPhone: «Guardar en Archivos») y Descargar. El archivo se llama `mi-ganado-respaldo-AAAA-MM-DD.ganado`, y la pantalla Respaldo dice ese nombre.
 - [ ] Restaurar con «Reemplazar todo» y con «Combinar».
 - [ ] «Reemplazar todo» con datos y sin respaldo de hoy pregunta «¿Guardar primero un respaldo?»; «Guardar respaldo primero» deja guardar el archivo y después reemplaza.
-- [ ] Restaurar un respaldo `.zip` de antes (`tests/fixtures/respaldo-v2.zip`) y un `.json` de antes (`tests/fixtures/respaldo-v1.json`).
+- [ ] Restaurar un respaldo `.zip` de antes (`tests/fixtures/respaldo-v2.zip`) y un `.json` de antes (`tests/fixtures/respaldo-v1.json`): los potreros salen en la pantalla Potreros.
+- [ ] Combinar dos veces el mismo respaldo viejo: los potreros no se repiten.
 - [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
 - [ ] Archivo que no es respaldo (una foto, un PDF): mensaje «Ese archivo no es un respaldo de Mi Ganado».
 - [ ] Al crear y al restaurar sale la hoja de progreso: «N de M (P %)», la barra y «No cierres la app ni bloquees el celular hasta que termine». La pantalla no se apaga mientras tanto (o, si el celular no lo permite, sale el aviso de plan B).
@@ -73,6 +84,7 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 4. Toca **Actualizar**: recarga una vez y quedas en la versión nueva, con los mismos datos.
 5. Con otra versión nueva publicada, empieza un respaldo (o una restauración, o abre «Nuevo registro» y escribe a medias): el aviso no debe salir hasta que termines o cierres la hoja.
 6. Nunca debe recargarse sola, aunque la dejes abierta mucho rato.
+7. Cuando la versión nueva cambia la base (por ejemplo la 4, potreros): con datos de la versión de antes, al actualizar cada animal sigue en su potrero, las fotos se ven y la pantalla Potreros lista los de antes. Si tarda más de 2 s sale «Actualizando Mi Ganado»; con otra pestaña de Safari abierta en la versión vieja sale «Cierra las otras ventanas de Mi Ganado» y sigue sola al cerrarla.
 
 ### Señal mala
 

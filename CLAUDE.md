@@ -14,6 +14,7 @@ Funciones principales:
 
 - Lista del hato con búsqueda (arete, nombre, potrero, raza, madre, notas; el arete exacto va primero, y «Buscar» abre la ficha si queda uno), botón «123» para el teclado de números y filtros por estado y potrero, todos a la vista.
 - Ficha de cada animal: datos, fotos a lo largo del tiempo (con edad del animal en cada foto), historial de registros y recordatorios.
+- Pantalla **Potreros** (`#potreros`, botón «Potreros» arriba en la lista): cada potrero con sus animales en finca; agregar, renombrar (cambia en todos los animales y registros), «Unir con otro potrero» y borrar si nadie lo usa. Avisa los que solo cambian en mayúsculas o tildes.
 - Registros (vacunas, pesos, cambios de potrero, partos, etc.), con «Usados antes» (detalles ya usados en ese tipo) y opción de crear un recordatorio para repetir (atajos 1 mes a 1 año).
 - «Foto» en la ficha abre la cámara directo; la galería tiene su botón en la sección Fotos.
 - Pestaña **Pendientes**: recordatorios agrupados en Vencidos / Hoy / Próximos 7 días / Más adelante.
@@ -35,15 +36,17 @@ src/
   nav.ts                go(hash), currentId()
   actions.ts            listeners delegados: click (data-act), input, change, submit del formulario de animal
   lib/                  dom ($, esc, closestFrom, leerForm), text (norm, uid), dates (fechas "YYYY-MM-DD", edad), plataforma (iOS, pestaña o instalada), pantalla (Wake Lock), ocupado (trabajos largos en curso y cambios de pantalla)
-  model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, pendientes…)
+  model/                types (formato de datos), constants (SEXO, TIPOS, RAZAS), queries (byId, photosOf, nombrePotrero, pendientes…), potreros (texto de antes a potreros, id del nombre, Combinar, potrero escrito en un formulario)
   db/                   schema (migraciones numeradas), idb (conexión y acceso tipado por tabla), repo (operaciones en una transacción), huerfanos (datos sueltos), errores (sin espacio), blobs (si el navegador guarda fotos)
   photos/               process (redimensionar con canvas), urls (object URLs de miniaturas), intake (cámara/galería), exif (fecha de la toma)
   backup/               zip (escritor y lector estricto), validar, leer (ZIP v2 o JSON v1), export (armar respaldo), restore (por etapas y las hojas de restaurar)
   ui/                   toast (mensajes breves, región #avisos que lee VoiceOver y hoja de error con «Entendido», y escuchar() para listeners async: si un error se escapa, sale esa hoja), ventana (hojas y visor como ventana modal: foco, Escape, resto inerte), sheet (hojas inferiores y confirmBox), progreso (hoja de progreso de respaldos), lightbox (visor de fotos), version (aviso «Hay una versión nueva»), icons (SVG), letra (tamaño de letra del sistema), teclado (hojas sobre el teclado de iOS)
-  views/                list, animal, form, pendientes, ajustes (pestaña Respaldo), tabs, common (remRow, fechaTag)
-  sheets/               event (registro), reminder (recordatorio)
+  views/                list, animal, form, pendientes, potreros, ajustes (pestaña Respaldo), tabs, aviso (pantallas de la base), common (remRow, fechaTag)
+  sheets/               event (registro), reminder (recordatorio), potrero (agregar; renombrar, unir, borrar)
   styles/               base.css (variables, modo oscuro con color-scheme, letra en rem), app.css (componentes)
-tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json y respaldo-v2.zip; checklist-manual.md;
+tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json, respaldo-v2.zip y respaldo-v3.zip; checklist-manual.md;
+                        migracion-ayudas.ts (esquema v3 congelado y la regla de «no perder nada») y migracion-v4.test.ts;
+                        respaldos-prueba.test.ts (los respaldos grandes de respaldos-prueba/, solo local con RESPALDOS_PRUEBA=1);
                         a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja);
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
@@ -59,7 +62,7 @@ manifest.ts             manifiesto de la app instalable (lo usa vite.config.ts)
 netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 ```
 
-- Rutas: `""` (hato), `#pendientes`, `#ajustes` (pestaña «Respaldo»), `#nuevo`, `#animal-<id>`, `#editar-<id>`.
+- Rutas: `""` (hato), `#pendientes`, `#ajustes` (pestaña «Respaldo»), `#potreros`, `#nuevo`, `#animal-<id>`, `#editar-<id>`.
 - Patrón general: cada cambio escribe en IndexedDB, actualiza `S` (a menudo con `loadAll()`) y llama a `requestRender(true)` (`true` = conservar el scroll). Los módulos no importan el router: `router.ts` registra `render` con `onRender`.
 - Fotos: completa 1400 px (JPEG 0.78) en la tabla `full`; miniatura 360 px (JPEG 0.7) en `photos`. Cada imagen se suelta al terminar (`close()`, `revokeObjectURL`, canvas a 0×0: Safari tiene tope de memoria para canvas). Si de varias fotos alguna no se puede abrir (por ejemplo HEIC en Chrome de Android), se guardan las demás y se dice cuántas fallaron.
 - Manifiesto: `manifest.ts`, que `vite.config.ts` escribe como `manifest.json` (`id: "/"`, nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos 192 y 512 `any` y uno `maskable` aparte con el dibujo dentro del círculo seguro). No cambiar el `id`: Android vería otra app.
@@ -72,7 +75,7 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 
 ## Modelo de datos
 
-Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 3**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
+Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Base IndexedDB `mi-ganado`, **versión 4**. Todas las fechas de negocio son texto `YYYY-MM-DD` (fecha local). `creado` es un timestamp en milisegundos (`Date.now()`). Los `id` vienen de `uid()` (base36 de tiempo + aleatorio).
 
 ### `animals` (keyPath `id`)
 
@@ -89,7 +92,7 @@ Los tipos están en `src/model/types.ts` y el esquema en `src/db/schema.ts`. Bas
 | `nacimiento` | string | `YYYY-MM-DD` o `""`. Si se da "edad aprox. en meses", se calcula restando meses a hoy. |
 | `madre` | string | Arete de la madre, texto libre (no es enlace a otro animal). |
 | `padre` | string | Padre / toro, texto libre. |
-| `potrero` | string | Potrero actual. Al crear, editar o borrar un registro "Cambio de potrero" pasa a ser el del cambio más reciente (`sincronizarPotrero` en `src/db/repo.ts`). Si no queda ninguno, no se toca. |
+| `potreroId` | string | Id del potrero actual (tabla `potreros`) o `""`. Al crear, editar o borrar un registro "Cambio de potrero" pasa a ser el del cambio más reciente (`sincronizarPotrero` en `src/db/repo.ts`). Si no queda ninguno, no se toca. Hasta la v3 era `potrero`, el nombre como texto. |
 | `estado` | `"finca"` \| `"vendido"` \| `"muerto"` | |
 | `estadoFecha` | string | Fecha de salida; `""` si está en finca. |
 | `estadoNota` | string | Comprador, precio, causa…; `""` si está en finca. |
@@ -125,7 +128,7 @@ Se exige al menos `arete`, `nombre` o `areteOficial`. Si el arete ya existe en o
 | `fecha` | string | `YYYY-MM-DD` |
 | `detalle` | string | |
 | `peso` | string | Kg, solo si `tipo === "Peso"`; si no, `""`. Se guarda como texto. |
-| `potrero` | string | Solo si `tipo === "Cambio de potrero"`; si no, `""`. |
+| `potreroId` | string | Id del potrero, solo si `tipo === "Cambio de potrero"`; si no, `""`. Hasta la v3 era `potrero` (texto). |
 | `creado` | number | ms |
 
 ### `reminders` (keyPath `id`, índice `animalId`) — recordatorios
@@ -141,6 +144,19 @@ Se exige al menos `arete`, `nombre` o `areteOficial`. Si el arete ya existe en o
 | `creado` | number | ms |
 
 En Pendientes solo salen recordatorios no hechos de animales **en finca**.
+
+### `potreros` (keyPath `id`) — desde la versión 4
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | string | `uid()` si se creó en la app. Los que vienen del texto de antes (migración v4, respaldos v1 y v2): `pt-` + hash del nombre (`idDeNombre` en `model/potreros.ts`), el mismo en cualquier celular; lleva `-`, que `uid()` no usa. |
+| `creado` | number | ms. Del texto de antes: el `creado` más viejo de las filas que lo usaban (0 si ninguna). |
+| `nombre` | string | Sin espacios en los bordes, nunca vacío. Otro potrero no puede tener el mismo nombre exacto (sí con otras mayúsculas: los une el usuario). |
+| `tipo` | `"propio"` | Los alquilados llegan con las cuentas. |
+
+- Al escribir un potrero en el formulario o en un registro (`resolverPotrero`): primero el de nombre exacto, si no uno que solo cambie en mayúsculas o tildes (el más viejo), si no se crea uno, en la misma transacción.
+- «Cambio de potrero» automático: al crear un animal con potrero, o al cambiarlo en el formulario por otro, se guarda un registro "Cambio de potrero" con fecha de hoy (`potreroAlGuardar` en `db/repo.ts`). No se crea si el potrero no cambió ni si se dejó vacío.
+- Unir (`unirPotreros`) pasa animales y registros al otro y borra el primero; borrar (`borrarPotrero`) solo si nadie lo usa. Los dos buscan en la base dentro de una sola transacción.
 
 ### `etapa` (keyPath `id`) — restauración en curso
 
@@ -162,20 +178,24 @@ Solo tiene filas mientras se restaura. Se vacía al abrir la app, antes y despu�
 ### Versiones y migraciones
 
 - `MIGRACIONES` en `src/db/schema.ts`: la posición `i` lleva de la versión `i` a la `i+1`; `DB_VERSION` es cuántas hay. Nunca cambiar una publicada; agregar al final. Una migración no borra datos del usuario.
-- v1: tablas originales. v2: sin cambio de tablas; las fotos sin `full` reciben su miniatura como `full`. v3: tabla `etapa`.
+- v1: tablas originales. v2: sin cambio de tablas; las fotos sin `full` reciben su miniatura como `full`. v3: tabla `etapa`. v4: tabla `potreros`; cada nombre distinto de `animals.potrero` y `events.potrero` (sin espacios en los bordes; los vacíos no; también los de datos sueltos) es un potrero propio, y cada fila cambia `potrero` por `potreroId` en el mismo lugar. No une nombres que solo cambian en mayúsculas.
 - `tests/migracion.test.ts` congela el esquema v1, lo llena con el fixture y huérfanos, y comprueba que migra sin perder nada y que una instalación nueva llega al mismo esquema.
-- Si otra pestaña o ventana con una versión vieja tiene la base abierta, la actualización espera (aviso «Actualizando Mi Ganado»). Una conexión abierta recibe `versionchange`, se cierra y muestra «Hay una versión nueva».
+- `tests/migracion-v4.test.ts` congela el esquema v3 y prueba la v4 con datos raros (vacíos, solo espacios, repetidos con espacios, mayúsculas, HTML, emojis, el tope de 200, huérfanos) con la regla de `migracion-ayudas.ts`: mismas filas, mismos campos en el mismo orden, fotos por tipo, tamaño y CRC, e ida y vuelta del nombre. También que un fallo a mitad (lanzado, `DataError` del motor o `ConstraintError` asíncrono) deja la base en v3 intacta. `e2e/migracion.spec.ts` lo hace en un navegador de verdad, y `tests/respaldos-prueba.test.ts` con los respaldos grandes (3000 fotos: 164 ms en fake-indexeddb).
+- Si otra pestaña o ventana con una versión vieja tiene la base abierta, la actualización espera con el aviso «Cierra las otras ventanas de Mi Ganado». Si una actualización con datos tarda más de 2 s (`MS_AVISO_ACTUALIZANDO` en `db/idb.ts`), la pantalla dice «Actualizando Mi Ganado» y no se puede tocar nada hasta que termine. Una conexión abierta recibe `versionchange`, se cierra y muestra «Hay una versión nueva».
 - Datos sueltos (huérfanos: fotos, registros o recordatorios de un animal que no existe, o `full` sin foto): se cuentan en Respaldo y solo se borran con el botón «Limpiar datos sueltos».
 
 ### Formato del archivo de respaldo
 
-**v2 (actual): ZIP sin compresión ("store")**, `mi-ganado-respaldo-AAAA-MM-DD.ganado` (hasta diciembre de 2026 se llamaba `.zip`; el contenido es el mismo):
+**v3 (actual): ZIP sin compresión ("store")**, `mi-ganado-respaldo-AAAA-MM-DD.ganado` (hasta diciembre de 2026 se llamaba `.zip`; el contenido es el mismo):
 
 ```
-datos.json        { "app": "mi-ganado", "version": 2, "fecha": "<ISO>", "animals": [...], "events": [...],
-                    "reminders": [...], "photos": [{ "id", "animalId", "fecha", "nota", "creado" }] }
+datos.json        { "app": "mi-ganado", "version": 3, "fecha": "<ISO>", "potreros": [...], "animals": [...],
+                    "events": [...], "reminders": [...], "photos": [{ "id", "animalId", "fecha", "nota", "creado" }] }
 fotos/<id>.jpg    la foto completa de cada foto de datos.json (si falta, la miniatura)
 ```
+
+- v3 trae la tabla `potreros`, y animales y registros con `potreroId`. Cada `potreroId` es `""` o un potrero del mismo archivo (si no, `DANADO`). Dos potreros con el mismo nombre se aceptan (rechazarlos dejaría el archivo sin poder restaurar).
+- **v2** (respaldos de antes, mismo ZIP con `"version": 2` y el potrero como texto) se sigue restaurando: el texto pasa a potreros igual que en la migración v4, con los mismos ids. Una app que conoce hasta v2 rechaza un v3 con `VERSION` (el validador v2 descartaba en silencio lo que no conocía: por eso cada dato nuevo sube la versión).
 
 - Lo escribe y lo lee `src/backup/zip.ts`, sin dependencias. Fecha y hora de las entradas en UTC.
 - Extensión `.ganado` y tipo `application/octet-stream` (`nombreRespaldo` y `TIPO_RESPALDO` en `backup/export.ts`): Archivos de iOS no lo descomprime al tocarlo (eso armaba ZIP que daban `REEMPACADO`).
@@ -202,7 +222,7 @@ En los dos formatos:
 
 - Va solo la foto completa. La miniatura se regenera al restaurar.
 - No incluyen `meta`.
-- Restaurar ofrece **Reemplazar todo** (vacía las tablas antes) o **Combinar** (`put` por `id`: si el `id` ya existe, lo sobrescribe).
+- Restaurar ofrece **Reemplazar todo** (vacía las tablas antes, también `potreros`) o **Combinar** (`put` por `id`: si el `id` ya existe, lo sobrescribe). Al combinar, un potrero del archivo con otro id pero el mismo nombre exacto que uno que queda usa ese (`combinarPotreros`): no se repite.
 - Antes de reemplazar, si hay datos y el último respaldo no es de hoy, pregunta «¿Guardar primero un respaldo?».
 - Crear y restaurar muestran una hoja de progreso (`ui/progreso.ts`) con:
   - «N de M (P %)» y una barra;
@@ -231,7 +251,7 @@ En los dos formatos:
 3. **Funciona sin internet.** Toda función nueva debe operar offline. No llamar APIs externas ni cargar recursos de otros dominios. Los archivos nuevos entran solos al precache si coinciden con `globPatterns` en `vite.config.ts` (js, css, html, png); otro tipo de archivo hay que agregarlo ahí.
 4. **Prioridad al iPhone.** Probar primero en Safari de iOS y en modo "pantalla de inicio" (standalone). Respetar `env(safe-area-inset-*)`, botones de al menos ~44 px, `font-size` ≥ 16 px en campos (evita el zoom de iOS), `<input type="date">` nativo. Recordar que en iOS los datos de Safari y de la app instalada están **separados**.
 5. **El usuario es un ganadero sin conocimientos técnicos.** Pantallas simples, botones grandes, uso con una mano, confirmación antes de borrar, mensajes claros cuando algo falla. Nunca perder datos sin aviso.
-6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir `DB_VERSION` en `src/db/schema.ts` y agregar la migración en `upgrade()` sin borrar lo que ya hay. Los respaldos viejos (JSON `version: 1`) deben poder restaurarse siempre. `tests/backup.test.ts` restaura `tests/fixtures/respaldo-v1.json` y compara byte a byte el respaldo nuevo contra `tests/fixtures/respaldo-v2.zip`: si esa prueba falla, cambió el formato.
+6. **Cuidar los datos existentes.** Cualquier cambio de estructura en IndexedDB requiere subir `DB_VERSION` en `src/db/schema.ts` y agregar la migración en `upgrade()` sin borrar lo que ya hay. Los respaldos viejos (JSON `version: 1`) deben poder restaurarse siempre. `tests/backup.test.ts` restaura `tests/fixtures/respaldo-v1.json` (y `respaldo-v2.zip`) y compara byte a byte el respaldo nuevo contra `tests/fixtures/respaldo-v3.zip`: si esa prueba falla, cambió el formato.
 7. **Seguridad básica.** Todo texto del usuario que se meta en HTML pasa por `esc()`.
 
 ## Cómo correr y probar
@@ -283,7 +303,7 @@ Pruebas en iPhone:
 ## Detalles a tener en cuenta
 
 - `body` lleva `overflow-wrap:anywhere`: una palabra más larga que la pantalla (un código de lote, un enlace pegado) se corta en vez de ensanchar la página y correr las hojas.
-- `animal.potrero` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
+- `animal.potreroId` sigue al "Cambio de potrero" más reciente (fecha y, si empatan, `creado`). Si el usuario lo cambia a mano en el formulario y después edita un cambio de potrero, gana el historial.
 - El respaldo ZIP no copia las fotos a memoria: las lee de a una para el CRC y el archivo final las referencia. Con 3000 fotos (665 MB) se arma en unos 8 s en Chrome de escritorio.
 - El visor de fotos carga todas las fotos completas del animal al abrirse.
 - `db/blobs.ts` prueba si el navegador guarda un `Blob` en IndexedDB: donde no se puede, la escritura puede quedar colgada sin error. Corre la primera vez que se va a guardar una foto o restaurar un respaldo con fotos (no al abrir), en una base aparte (`mi-ganado-prueba-fotos`, se borra) y con tope de 5 s. Si dice que no, se repite una vez (un celular lento); el resultado vale para la sesión. Si las dos dicen que no, avisa antes de empezar («Este celular no puede guardar fotos…») y no cambia nada. En Vitest se da por buena (`tests/setup.ts`, `usarPrueba`).
