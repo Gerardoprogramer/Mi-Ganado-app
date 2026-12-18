@@ -1,7 +1,7 @@
 import { fmt, edad } from "../lib/dates";
 import { esc } from "../lib/dom";
 import { SEXO } from "../model/constants";
-import { byId, photosOf, coverOf, nombreA } from "../model/queries";
+import { byId, photosOf, coverOf, nombreA, nombrePotrero } from "../model/queries";
 import { thumbURL } from "../photos/urls";
 import { S } from "../state";
 import { IC, ph_svg } from "../ui/icons";
@@ -29,7 +29,7 @@ export function viewAnimal(id: string | null) {
     ["Nacimiento", a.nacimiento ? fmt(a.nacimiento) + " (" + edad(a.nacimiento) + ")" : ""],
     ["Madre", a.madre],
     ["Padre", a.padre],
-    ["Potrero", a.potrero],
+    ["Potrero", nombrePotrero(a.potreroId)],
     ["Último peso", peso ? peso.peso + " kg (" + fmt(peso.fecha) + ")" : ""],
     [
       "Estado",
@@ -146,7 +146,9 @@ export function viewAnimal(id: string | null) {
               "</span>" +
               (e.detalle ? '<span class="tx">' + esc(e.detalle) + "</span>" : "") +
               (e.peso ? '<span class="tag">' + esc(e.peso) + " kg</span>" : "") +
-              (e.potrero ? '<span class="tag">→ ' + esc(e.potrero) + "</span>" : "") +
+              (nombrePotrero(e.potreroId)
+                ? '<span class="tag">→ ' + esc(nombrePotrero(e.potreroId)) + "</span>"
+                : "") +
               "</span></button>",
           )
           .join("") +

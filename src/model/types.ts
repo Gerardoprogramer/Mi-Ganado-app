@@ -19,7 +19,8 @@ export interface Animal {
   nacimiento: Fecha;
   madre: string;
   padre: string;
-  potrero: string;
+  /** Id del potrero actual (tabla `potreros`), o "" si no tiene. */
+  potreroId: string;
   estado: Estado;
   estadoFecha: Fecha;
   estadoNota: string;
@@ -51,10 +52,28 @@ export interface Evento {
   detalle: string;
   /** Kg como texto; "" si el tipo no es "Peso". */
   peso: string;
-  /** "" si el tipo no es "Cambio de potrero". */
-  potrero: string;
+  /** Id del potrero (tabla `potreros`); "" si el tipo no es "Cambio de potrero". */
+  potreroId: string;
   creado: number;
 }
+
+/**
+ * Tabla `potreros` (desde la versión 4 de la base). Animales y registros lo apuntan por `id`, así que
+ * renombrarlo es un solo cambio. Los que vienen del texto de antes tienen un id calculado del nombre
+ * (ver model/potreros.ts).
+ */
+export interface Potrero {
+  id: string;
+  creado: number;
+  nombre: string;
+  /** Por ahora todos son propios; los alquilados llegan con las cuentas. */
+  tipo: "propio";
+}
+
+/** Animal como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2: el potrero era texto. */
+export type AnimalConTexto = Omit<Animal, "potreroId"> & { potrero: string };
+/** Registro como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2. */
+export type EventoConTexto = Omit<Evento, "potreroId"> & { potrero: string };
 
 /** Tabla `reminders`. */
 export interface Recordatorio {
@@ -83,6 +102,7 @@ export interface Tablas {
   reminders: Recordatorio;
   meta: Meta;
   etapa: FilaEtapa;
+  potreros: Potrero;
 }
 export type Tabla = keyof Tablas;
 
@@ -104,8 +124,8 @@ export interface RespaldoV1 {
   app: "mi-ganado";
   version: 1;
   fecha: string;
-  animals: Animal[];
-  events: Evento[];
+  animals: AnimalConTexto[];
+  events: EventoConTexto[];
   reminders: Recordatorio[];
   photos: FotoRespaldo[];
 }
@@ -118,6 +138,18 @@ export interface DatosV2 {
   app: "mi-ganado";
   version: 2;
   fecha: string;
+  animals: AnimalConTexto[];
+  events: EventoConTexto[];
+  reminders: Recordatorio[];
+  photos: FotoMeta[];
+}
+
+/** `datos.json` del respaldo v3: como el v2, con la tabla de potreros y los potreros por id. */
+export interface DatosV3 {
+  app: "mi-ganado";
+  version: 3;
+  fecha: string;
+  potreros: Potrero[];
   animals: Animal[];
   events: Evento[];
   reminders: Recordatorio[];

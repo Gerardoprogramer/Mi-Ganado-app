@@ -14,7 +14,7 @@ import {
   mensajeArchivo,
   motivoArchivo,
 } from "../src/backup/restore";
-import { VersionNueva } from "../src/backup/validar";
+import { VERSION_MAX, VersionNueva } from "../src/backup/validar";
 import { abrirZip, crearZip } from "../src/backup/zip";
 
 const bytesZip = () => {
@@ -143,7 +143,7 @@ test("VERSION: un respaldo de una versión más nueva de la app (ZIP o JSON)", a
       {
         nombre: "datos.json",
         datos: new TextEncoder().encode(
-          JSON.stringify({ ...datos, version: 3, photos: [], animals: [] }),
+          JSON.stringify({ ...datos, version: VERSION_MAX + 1, photos: [], animals: [] }),
         ),
       },
     ],

@@ -4,7 +4,7 @@ import type { Animal, Estado, Sexo } from "./model/types";
 import { claveArete, uid } from "./lib/text";
 import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
-import { borrarAnimal, borrarTodo, guardarAnimal } from "./db/repo";
+import { borrarAnimal, borrarTodo, guardarAnimal, potreroAlGuardar } from "./db/repo";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
 import { S, ui, recargarDatos, requestRender } from "./state";
 import { byId } from "./model/queries";
@@ -15,6 +15,7 @@ import { hojaProgreso } from "./ui/progreso";
 import { empezarTrabajo } from "./lib/ocupado";
 import { eventSheet } from "./sheets/event";
 import { remSheet } from "./sheets/reminder";
+import { nuevoPotreroSheet, potreroSheet } from "./sheets/potrero";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo, escuchar } from "./ui/toast";
@@ -73,6 +74,12 @@ export function initActions() {
           aid,
           S.events.find((x) => x.id === id),
         );
+        break;
+      case "pot-nuevo":
+        nuevoPotreroSheet();
+        break;
+      case "pot-abrir":
+        potreroSheet(t.dataset.id!);
         break;
       case "rem-new":
         remSheet(aid);
@@ -292,7 +299,7 @@ export function initActions() {
       nacimiento: nac || "",
       madre: d.madre.trim(),
       padre: d.padre.trim(),
-      potrero: d.potrero.trim(),
+      potreroId: old?.potreroId ?? "",
       estado: d.estado as Estado,
       estadoFecha: d.estado === "finca" ? "" : d.estadoFecha,
       estadoNota: d.estado === "finca" ? "" : d.estadoNota.trim(),
@@ -306,7 +313,10 @@ export function initActions() {
     try {
       let g: Animal;
       try {
-        g = await guardarAnimal(a, !old && ui.draft ? ui.draft.photos : []);
+        // El potrero escrito: uno que ya existe o uno nuevo. Si cambió, va con su «Cambio de potrero» de hoy.
+        const pot = potreroAlGuardar(a, old, d.potrero, S.potreros, S.events);
+        a.potreroId = pot.potreroId;
+        g = await guardarAnimal(a, !old && ui.draft ? ui.draft.photos : [], pot);
       } catch (x) {
         avisarFallo(x, "No se pudo guardar. No se cambió nada: vuelve a intentar.");
         return;

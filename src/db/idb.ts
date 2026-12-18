@@ -36,12 +36,22 @@ export class NoSeAbrio extends Error {
   }
 }
 
+/** Si la actualización de la base tarda más que esto, se avisa «Actualizando Mi Ganado». */
+export const MS_AVISO_ACTUALIZANDO = 2000;
 /**
  * Abre la base y corre las migraciones que falten.
  * Si otra ventana con una versión vieja la tiene abierta, la actualización espera (no falla) y se llama
  * a `alBloquear` para pedirle al usuario que cierre las otras ventanas; sigue sola cuando se cierran.
+ * Si una actualización de una base con datos tarda más de `msTardar`, se llama a `alTardar` (una vez)
+ * para tapar la pantalla con «Actualizando Mi Ganado» hasta que termine.
  */
-export function openDB(alBloquear?: () => void) {
+export function openDB(
+  alBloquear?: () => void,
+  alTardar?: () => void,
+  msTardar = MS_AVISO_ACTUALIZANDO,
+) {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const pararReloj = () => clearTimeout(reloj);
   return new Promise<IDBDatabase>((res, rej) => {
     if (!window.indexedDB) return rej(new NoSeAbrio("sin-soporte"));
     let r: IDBOpenDBRequest;
@@ -50,9 +60,13 @@ export function openDB(alBloquear?: () => void) {
     } catch (e) {
       return rej(new NoSeAbrio("sin-soporte", e));
     }
-    r.onupgradeneeded = (e) => upgrade(r.result, r.transaction!, e.oldVersion);
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion > 0 && alTardar) reloj = setTimeout(alTardar, msTardar);
+      upgrade(r.result, r.transaction!, e.oldVersion);
+    };
     r.onblocked = () => alBloquear?.();
     r.onsuccess = () => {
+      pararReloj();
       const d = r.result;
       // Otra ventana trae una versión nueva: cerrar para no bloquearla, y avisar.
       d.onversionchange = () => {
@@ -66,6 +80,7 @@ export function openDB(alBloquear?: () => void) {
       res(d);
     };
     r.onerror = () => {
+      pararReloj();
       const n = r.error?.name;
       rej(
         new NoSeAbrio(

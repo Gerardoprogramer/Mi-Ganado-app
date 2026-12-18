@@ -27,7 +27,7 @@ const animal = (id: string): Animal => ({
   nacimiento: "",
   madre: "",
   padre: "",
-  potrero: "",
+  potreroId: "",
   estado: "finca",
   estadoFecha: "",
   estadoNota: "",
@@ -35,8 +35,9 @@ const animal = (id: string): Animal => ({
 });
 /** Un respaldo de N fotos que no necesita archivo. */
 const respaldo = (): Respaldo => ({
-  version: 2,
+  version: 3,
   fecha: "",
+  potreros: [],
   animals: [animal("a1")],
   events: [],
   reminders: [],

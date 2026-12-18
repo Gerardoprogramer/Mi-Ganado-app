@@ -1,12 +1,14 @@
 import type { FalloBase } from "../db/idb";
 
 /** Pantalla completa cuando no se puede usar la base, o mientras otra ventana bloquea la actualización. */
-export function avisoBaseHTML(f: FalloBase | "bloqueada") {
+export function avisoBaseHTML(f: FalloBase | "bloqueada" | "actualizando") {
   const volver = (t: string) =>
     '<button class="btn primary" data-act="recargar">' + t + "</button>";
   switch (f) {
     case "bloqueada":
-      return '<div class="empty"><h2>Actualizando Mi Ganado</h2><p>Cierra las otras pestañas o ventanas de Mi Ganado que tengas abiertas. La actualización sigue sola cuando se cierren. Tus datos están a salvo.</p></div>';
+      return '<div class="empty" role="alert"><h2>Cierra las otras ventanas de Mi Ganado</h2><p>Mi Ganado se está actualizando, pero hay otra pestaña o ventana de Mi Ganado abierta con la versión de antes. Ciérrala y la actualización sigue sola. Tus datos están a salvo.</p></div>';
+    case "actualizando":
+      return '<div class="empty" role="status"><h2>Actualizando Mi Ganado</h2><p>Esto tarda unos segundos. No cierres la app. Tus datos están a salvo.</p></div>';
     case "nueva-version":
       return (
         '<div class="empty"><h2>Hay una versión nueva de Mi Ganado</h2><p>Se abrió en otra pestaña o ventana. Cierra esta y vuelve a abrir la app. Tus datos están a salvo.</p>' +

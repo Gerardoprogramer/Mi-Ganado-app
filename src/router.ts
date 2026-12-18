@@ -10,6 +10,7 @@ import { viewPend } from "./views/pendientes";
 import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
+import { viewPotreros } from "./views/potreros";
 import { avisarCambio } from "./lib/ocupado";
 import { olvidarIndiceFotos } from "./model/queries";
 import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
@@ -27,7 +28,7 @@ let formularioDe: string | null = null;
 /** Título de la pestaña o de la app en el selector de apps: el de la pantalla, y el nombre de la app. */
 export const tituloDocumento = (h1: string | null | undefined) =>
   !h1 || h1 === "Mi Ganado" ? "Mi Ganado" : h1 + " · Mi Ganado";
-// Rutas: "" hato, #pendientes, #ajustes (Respaldo), #nuevo, #animal-<id>, #editar-<id>.
+// Rutas: "" hato, #pendientes, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>.
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
   const h = location.hash.slice(1);
@@ -56,6 +57,8 @@ export function render(keep?: boolean) {
     app.innerHTML = viewAjustes();
     tab = "ajustes";
     void ajustesExtra();
+  } else if (h === "potreros") {
+    app.innerHTML = viewPotreros();
   } else if (h === "nuevo") {
     app.innerHTML = viewForm(null);
   } else if (h.startsWith("editar-")) {

@@ -30,7 +30,7 @@ beforeEach(async () => {
       fecha: "2026-01-01",
       detalle: "",
       peso: "",
-      potrero: "",
+      potreroId: "",
       creado: 1,
     });
     await put("reminders", {
@@ -108,7 +108,7 @@ test("exploit: borra lo del animal aunque la copia en memoria esté desactualiza
     fecha: "2026-01-02",
     detalle: "",
     peso: "",
-    potrero: "",
+    potreroId: "",
     creado: 2,
   });
   S.photos = [];
@@ -139,6 +139,7 @@ test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () =
     "full",
     "events",
     "reminders",
+    "potreros",
     "meta",
   ]);
   expect(await todo()).toEqual({

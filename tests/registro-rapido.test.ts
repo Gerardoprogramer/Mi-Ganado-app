@@ -13,7 +13,7 @@ const ev = (id: string, tipo: string, fecha: string, detalle: string, creado = 1
   fecha,
   detalle,
   peso: "",
-  potrero: "",
+  potreroId: "",
   creado,
 });
 

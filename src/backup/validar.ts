@@ -4,10 +4,14 @@
 // rechaza el archivo entero. Así nada raro llega a IndexedDB ni al HTML.
 import type {
   Animal,
+  AnimalConTexto,
   DatosV2,
+  DatosV3,
   Evento,
+  EventoConTexto,
   FotoMeta,
   FotoRespaldo,
+  Potrero,
   Recordatorio,
   RespaldoV1,
 } from "../model/types";
@@ -24,7 +28,7 @@ export class VersionNueva extends RespaldoInvalido {
   override name = "VersionNueva";
 }
 /** Formato más nuevo que conoce esta copia de la app. */
-export const VERSION_MAX = 2;
+export const VERSION_MAX = 3;
 const revisarVersion = (v: unknown, esperada: number) => {
   if (typeof v === "number" && Number.isInteger(v) && v > VERSION_MAX)
     throw new VersionNueva("version: " + v + " (esta app conoce hasta " + VERSION_MAX + ")");
@@ -99,6 +103,7 @@ export const LIMITES = {
     notas: LARGO,
   },
   evento: { detalle: LARGO, peso: 20, potrero: CORTO },
+  potrero: { nombre: CORTO },
   recordatorio: { texto: MEDIO },
   foto: { nota: MEDIO },
 } as const;
@@ -109,8 +114,13 @@ export const LIMITES = {
 export const FECHA_MIN = "1900-01-01",
   FECHA_MAX = "9999-12-31";
 
-function animal(v: unknown, r: string): Animal {
+/**
+ * Campos de un animal, en el orden en que la app los guarda. `potrero` es el campo del potrero ya
+ * revisado: ["potrero", texto] en los respaldos v1 y v2, ["potreroId", id] desde el v3.
+ */
+function filaAnimal(v: unknown, r: string, potrero: (o: Obj) => [string, string]) {
   const o = objeto(v, r);
+  const [kp, vp] = potrero(o);
   return {
     id: id(o.id, r + ".id"),
     creado: numero(o.creado, r + ".creado"),
@@ -123,15 +133,16 @@ function animal(v: unknown, r: string): Animal {
     nacimiento: fecha(o.nacimiento, r + ".nacimiento", true),
     madre: texto(o.madre, r + ".madre", LIMITES.animal.madre),
     padre: texto(o.padre, r + ".padre", LIMITES.animal.padre),
-    potrero: texto(o.potrero, r + ".potrero", LIMITES.animal.potrero),
+    [kp]: vp,
     estado: opcion(o.estado, r + ".estado", ["finca", "vendido", "muerto"] as const),
     estadoFecha: fecha(o.estadoFecha, r + ".estadoFecha", true),
     estadoNota: texto(o.estadoNota, r + ".estadoNota", LIMITES.animal.estadoNota),
     notas: texto(o.notas, r + ".notas", LIMITES.animal.notas),
   };
 }
-function evento(v: unknown, r: string): Evento {
+function filaEvento(v: unknown, r: string, potrero: (o: Obj) => [string, string]) {
   const o = objeto(v, r);
+  const [kp, vp] = potrero(o);
   return {
     id: id(o.id, r + ".id"),
     animalId: id(o.animalId, r + ".animalId"),
@@ -139,8 +150,37 @@ function evento(v: unknown, r: string): Evento {
     fecha: fecha(o.fecha, r + ".fecha"),
     detalle: texto(o.detalle, r + ".detalle", LIMITES.evento.detalle),
     peso: texto(o.peso, r + ".peso", LIMITES.evento.peso),
-    potrero: texto(o.potrero, r + ".potrero", LIMITES.evento.potrero),
+    [kp]: vp,
     creado: numero(o.creado, r + ".creado"),
+  };
+}
+/** Potrero como texto (respaldos v1 y v2). */
+const potreroTexto =
+  (r: string, max: number) =>
+  (o: Obj): [string, string] => ["potrero", texto(o.potrero, r + ".potrero", max)];
+/** Potrero por id (respaldo v3): "" o el id de un potrero del mismo archivo. */
+const potreroId =
+  (r: string, ids: Set<string>) =>
+  (o: Obj): [string, string] => {
+    if (o.potreroId === "") return ["potreroId", ""];
+    const v = id(o.potreroId, r + ".potreroId");
+    if (!ids.has(v)) fallo(r + ".potreroId", "el potrero no está en el respaldo");
+    return ["potreroId", v];
+  };
+const animalTexto = (v: unknown, r: string) =>
+  filaAnimal(v, r, potreroTexto(r, LIMITES.animal.potrero)) as unknown as AnimalConTexto;
+const eventoTexto = (v: unknown, r: string) =>
+  filaEvento(v, r, potreroTexto(r, LIMITES.evento.potrero)) as unknown as EventoConTexto;
+function potrero(v: unknown, r: string): Potrero {
+  const o = objeto(v, r);
+  const nombre = texto(o.nombre, r + ".nombre", LIMITES.potrero.nombre);
+  // La app siempre lo guarda sin espacios en los bordes y nunca vacío.
+  if (!nombre || nombre !== nombre.trim()) fallo(r + ".nombre", "nombre vacío o con espacios");
+  return {
+    id: id(o.id, r + ".id"),
+    creado: numero(o.creado, r + ".creado"),
+    nombre,
+    tipo: opcion(o.tipo, r + ".tipo", ["propio"] as const),
   };
 }
 function recordatorio(v: unknown, r: string): Recordatorio {
@@ -209,9 +249,9 @@ export function validarRespaldo(v: unknown): RespaldoV1 {
     app: "mi-ganado",
     version: 1,
     fecha: o.fecha === undefined ? "" : texto(o.fecha, "fecha", 40),
-    animals: filas(o.animals, "animals", animal),
+    animals: filas(o.animals, "animals", animalTexto),
     // events y reminders podían faltar en respaldos viejos: igual que antes, cuentan como vacíos.
-    events: o.events === undefined ? [] : filas(o.events, "events", evento),
+    events: o.events === undefined ? [] : filas(o.events, "events", eventoTexto),
     reminders: o.reminders === undefined ? [] : filas(o.reminders, "reminders", recordatorio),
     photos: filas(o.photos, "photos", foto),
   };
@@ -226,9 +266,46 @@ export function validarDatosV2(v: unknown): DatosV2 {
     app: "mi-ganado",
     version: 2,
     fecha: texto(o.fecha, "fecha", 40),
-    animals: filas(o.animals, "animals", animal),
-    events: filas(o.events, "events", evento),
+    animals: filas(o.animals, "animals", animalTexto),
+    events: filas(o.events, "events", eventoTexto),
     reminders: filas(o.reminders, "reminders", recordatorio),
     photos: filas(o.photos, "photos", fotoMeta),
   };
+}
+
+/**
+ * Revisa el datos.json de un respaldo v3: como el v2, más la tabla de potreros. Cada potreroId de
+ * animales y registros es "" o un potrero del mismo archivo (si no, el archivo está dañado).
+ * Dos potreros con el mismo nombre se aceptan: la app no los crea, pero rechazar el archivo por eso
+ * dejaría sin poder restaurar.
+ */
+export function validarDatosV3(v: unknown): DatosV3 {
+  const o = objeto(v, "datos");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  revisarVersion(o.version, 3);
+  const potreros = filas(o.potreros, "potreros", potrero),
+    ids = new Set(potreros.map((p) => p.id));
+  return {
+    app: "mi-ganado",
+    version: 3,
+    fecha: texto(o.fecha, "fecha", 40),
+    potreros,
+    animals: filas(
+      o.animals,
+      "animals",
+      (x, r) => filaAnimal(x, r, potreroId(r, ids)) as unknown as Animal,
+    ),
+    events: filas(
+      o.events,
+      "events",
+      (x, r) => filaEvento(x, r, potreroId(r, ids)) as unknown as Evento,
+    ),
+    reminders: filas(o.reminders, "reminders", recordatorio),
+    photos: filas(o.photos, "photos", fotoMeta),
+  };
+}
+
+/** datos.json de un ZIP: v2 (respaldos de antes) o v3. */
+export function validarDatos(v: unknown): DatosV2 | DatosV3 {
+  return (v as { version?: unknown } | null)?.version === 2 ? validarDatosV2(v) : validarDatosV3(v);
 }

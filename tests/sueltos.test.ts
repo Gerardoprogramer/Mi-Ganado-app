@@ -44,7 +44,7 @@ test("exploit: una foto sin foto completa entra al respaldo con su miniatura (an
     nacimiento: "",
     madre: "",
     padre: "",
-    potrero: "",
+    potreroId: "",
     estado: "finca",
     estadoFecha: "",
     estadoNota: "",

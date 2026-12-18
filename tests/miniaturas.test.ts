@@ -28,7 +28,7 @@ const animal = (id: string): Animal => ({
   nacimiento: "",
   madre: "",
   padre: "",
-  potrero: "",
+  potreroId: "",
   estado: "finca",
   estadoFecha: "",
   estadoNota: "",

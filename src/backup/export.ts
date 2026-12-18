@@ -1,4 +1,4 @@
-import type { DatosV2, FotoMeta } from "../model/types";
+import type { DatosV3, FotoMeta } from "../model/types";
 import { getOne, put } from "../db/idb";
 import { today } from "../lib/dates";
 import { $ } from "../lib/dom";
@@ -21,7 +21,7 @@ export const nombreRespaldo = (hoy = today()) => "mi-ganado-respaldo-" + hoy + "
 export const TIPO_RESPALDO = "application/octet-stream";
 
 /**
- * Respaldo v2: un ZIP sin compresión con datos.json (animales, registros, recordatorios y los datos
+ * Respaldo v3: un ZIP sin compresión con datos.json (potreros, animales, registros, recordatorios y los datos
  * de cada foto) y la foto completa de cada una en fotos/<id>.jpg. Las fotos no se copian a memoria:
  * se leen de a una solo para calcular su CRC y el archivo final las referencia.
  * Si a una foto le falta la completa, va la miniatura: mejor chica que perdida.
@@ -39,10 +39,11 @@ export async function buildBackup(
     photos.push({ id: p.id, animalId: p.animalId, fecha: p.fecha, nota: p.nota, creado: p.creado });
     fotos.push({ nombre: "fotos/" + p.id + ".jpg", datos: b });
   }
-  const datos: DatosV2 = {
+  const datos: DatosV3 = {
     app: "mi-ganado",
-    version: 2,
+    version: 3,
     fecha: ahora.toISOString(),
+    potreros: S.potreros,
     animals: S.animals,
     events: S.events,
     reminders: S.reminders,

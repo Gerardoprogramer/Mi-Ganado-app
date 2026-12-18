@@ -5,18 +5,19 @@ import { sincronizarPotrero } from "../src/db/repo";
 import { baseNueva } from "./helpers";
 import type { Animal, Evento } from "../src/model/types";
 
-const animal = (potrero: string) => ({ id: "a1", arete: "1", potrero, estado: "finca" }) as Animal;
-const cambio = (id: string, fecha: string, potrero: string, creado = 1): Evento => ({
+const animal = (potreroId: string) =>
+  ({ id: "a1", arete: "1", potreroId, estado: "finca" }) as unknown as Animal;
+const cambio = (id: string, fecha: string, potreroId: string, creado = 1): Evento => ({
   id,
   animalId: "a1",
   tipo: "Cambio de potrero",
   fecha,
   detalle: "",
   peso: "",
-  potrero,
+  potreroId,
   creado,
 });
-const potreroGuardado = async () => (await getOne("animals", "a1"))!.potrero;
+const potreroGuardado = async () => (await getOne("animals", "a1"))!.potreroId;
 
 beforeEach(baseNueva);
 
@@ -28,7 +29,7 @@ test("editar el cambio más reciente actualiza el potrero del animal", async () 
   await loadAll();
   await sincronizarPotrero("a1");
   expect(await potreroGuardado()).toBe("Quebrada");
-  expect(S.animals[0].potrero).toBe("Quebrada");
+  expect(S.animals[0].potreroId).toBe("Quebrada");
 });
 
 test("borrar el cambio más reciente vuelve al anterior", async () => {

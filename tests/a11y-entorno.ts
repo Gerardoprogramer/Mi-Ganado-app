@@ -8,7 +8,8 @@ import FIXTURE from "./fixtures/respaldo-v1.json";
 import { S, ui } from "../src/state";
 import { baseNueva } from "./helpers";
 import { put, clear } from "../src/db/idb";
-import type { Animal, Evento, Foto, Recordatorio } from "../src/model/types";
+import { desdeTexto } from "../src/model/potreros";
+import type { AnimalConTexto, EventoConTexto, Foto, Recordatorio } from "../src/model/types";
 
 let listo = false;
 /** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
@@ -45,21 +46,25 @@ export async function montarApp() {
 /** Pone en la base y en S los datos del respaldo de ejemplo (las fotos con una miniatura cualquiera). */
 export async function cargarEjemplo() {
   const f = FIXTURE as unknown as {
-    animals: Animal[];
-    events: Evento[];
+    animals: AnimalConTexto[];
+    events: EventoConTexto[];
     reminders: Recordatorio[];
     photos: (Omit<Foto, "thumb"> & { data: string })[];
   };
-  S.animals = structuredClone(f.animals);
-  S.events = structuredClone(f.events);
+  // El fixture es un respaldo v1 (potrero como texto): pasa a potreros como al restaurarlo.
+  const d = desdeTexto(structuredClone(f.animals), structuredClone(f.events));
+  S.potreros = d.potreros;
+  S.animals = d.animals;
+  S.events = d.events;
   S.reminders = structuredClone(f.reminders);
   S.photos = f.photos.map(({ data: _, ...p }) => ({
     ...p,
     thumb: new Blob(["x"], { type: "image/jpeg" }),
   }));
   S.lastBackup = null;
-  for (const t of ["animals", "events", "reminders", "photos", "full", "meta"] as const)
+  for (const t of ["animals", "events", "reminders", "photos", "full", "potreros", "meta"] as const)
     await clear(t);
+  for (const p of S.potreros) await put("potreros", p);
   for (const a of S.animals) await put("animals", a);
   for (const e of S.events) await put("events", e);
   for (const r of S.reminders) await put("reminders", r);

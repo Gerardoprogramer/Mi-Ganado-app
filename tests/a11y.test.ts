@@ -12,6 +12,7 @@ test.each([
   ["el formulario para editar un animal", "editar-a1"],
   ["Pendientes", "pendientes"],
   ["Respaldo", "ajustes"],
+  ["Potreros", "potreros"],
   ["un animal que no existe", "animal-zzz"],
 ])("%s no tiene fallas", async (_, hash) => {
   await ir(hash);
@@ -32,6 +33,17 @@ test.each([
   expect(await fallasAxe()).toEqual([]);
 });
 
+test.each([
+  ["Agregar potrero", "[data-act=pot-nuevo]"],
+  ["un potrero (renombrar, unir, borrar)", "[data-act=pot-abrir]"],
+])("la hoja «%s» no tiene fallas", async (_, sel) => {
+  await ir("potreros");
+  tocar(sel);
+  await tanda();
+  expect(document.querySelector(".overlay")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+});
+
 test("el visor de fotos no tiene fallas", async () => {
   await ir("animal-a1");
   tocar(".hero");
@@ -46,6 +58,7 @@ test.each([
   ["la ficha", "animal-a1"],
   ["Pendientes", "pendientes"],
   ["Respaldo", "ajustes"],
+  ["Potreros", "potreros"],
 ])(
   "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro",
   async (_, hash) => {

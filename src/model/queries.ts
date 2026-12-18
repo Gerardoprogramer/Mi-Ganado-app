@@ -34,6 +34,9 @@ export const coverOf = (a: Animal) => {
   const ph = photosOf(a.id);
   return ph.find((p) => p.id === a.portadaId) || ph[ph.length - 1] || null;
 };
+/** Nombre del potrero con ese id, o "" si no tiene (o si el potrero ya no existe). */
+export const nombrePotrero = (id: string) =>
+  (id && S.potreros.find((p) => p.id === id)?.nombre) || "";
 export const nombreA = (a: Animal) =>
   a.arete ? "Arete " + a.arete : a.nombre || "Sin identificar";
 /** Recordatorios sin hacer de animales en finca, por fecha. */

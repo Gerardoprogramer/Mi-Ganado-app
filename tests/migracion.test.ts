@@ -1,6 +1,7 @@
-// H3 y H9: base versión 2 con migraciones numeradas.
-// - Una base v1 real (esquema v1 congelado aquí, con los datos del fixture y con huérfanos) pasa a v2
-//   sin perder nada: las fotos sin foto completa se conservan con su miniatura.
+// H3 y H9: base con migraciones numeradas.
+// - Una base v1 real (esquema v1 congelado aquí, con los datos del fixture y con huérfanos) pasa a la
+//   versión actual sin perder nada: las fotos sin foto completa se conservan con su miniatura, y el
+//   texto del potrero pasa a la tabla de potreros (v4; el detalle está en migracion-v4.test.ts).
 // - Una instalación nueva llega exactamente al mismo esquema.
 // - Una conexión vieja recibe versionchange y se cierra, en vez de bloquear la actualización.
 // - Si otra ventana bloquea la actualización, se avisa y se espera; no se muestra un error falso.
@@ -20,6 +21,7 @@ import { DB_NAME, DB_VERSION } from "../src/db/schema";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "../src/db/huerfanos";
 import { leerRespaldo, fotoDeRespaldo } from "../src/backup/restore";
 import { filas } from "./helpers";
+import { desdeTexto } from "../src/model/potreros";
 
 const data = leerRespaldo(TEXTO);
 const bytes = async (b: Blob) => [...new Uint8Array(await b.arrayBuffer())];
@@ -153,8 +155,8 @@ afterEach(() => {
   alCerrarPorVersion(() => {});
 });
 
-test("las migraciones están numeradas: la versión actual es 3", () => {
-  expect(DB_VERSION).toBe(3);
+test("las migraciones están numeradas: la versión actual es 4", () => {
+  expect(DB_VERSION).toBe(4);
 });
 
 test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder nada", async () => {
@@ -163,12 +165,15 @@ test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder
   expect(db!.version).toBe(DB_VERSION);
   expect(await filas("etapa")).toEqual([]); // v3: tabla etapa, vacía
 
-  // Todo lo del fixture sigue igual, fila por fila.
-  expect(await filas("animals")).toEqual(data.animals);
+  // Todo lo del fixture sigue igual, fila por fila, con el potrero por id (v4).
+  const v4 = desdeTexto(data.animals, data.events);
+  expect(await filas("animals")).toEqual(v4.animals);
+  expect(await filas("potreros")).toEqual(v4.potreros);
+  expect(v4.potreros.map((p) => p.nombre)).toEqual(["Potrero norte", "Potrero sur"]);
   const porId = <T extends { id: string }>(xs: T[]) =>
     [...xs].sort((a, b) => a.id.localeCompare(b.id));
   expect(porId((await filas("events")).filter((e) => e.id !== "ev-huerfano"))).toEqual(
-    porId(data.events),
+    porId(v4.events),
   );
   expect((await filas("reminders")).map((r) => r.id).sort()).toEqual(
     [...data.reminders.map((r) => r.id), "rem-huerfano"].sort(),

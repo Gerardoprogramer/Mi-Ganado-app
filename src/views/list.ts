@@ -2,7 +2,8 @@ import { today, diasDesde, edad } from "../lib/dates";
 import { $, esc } from "../lib/dom";
 import { norm } from "../lib/text";
 import { SEXO } from "../model/constants";
-import { coverOf, nombreA, olvidarIndiceFotos } from "../model/queries";
+import { coverOf, nombreA, nombrePotrero, olvidarIndiceFotos } from "../model/queries";
+import { ordenarPotreros } from "../model/potreros";
 import { thumbURL } from "../photos/urls";
 import { S, ui } from "../state";
 import type { Animal } from "../model/types";
@@ -66,11 +67,17 @@ export function cambiarTecladoNumeros(q: HTMLInputElement, boton: HTMLElement) {
 }
 export function viewList() {
   const num = tecladoNumeros();
-  const potreros = [...new Set(S.animals.map((a) => a.potrero).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "es", { numeric: true }),
-  );
+  // En el filtro, los potreros que tiene algún animal (de cualquier estado), como antes.
+  const usados = new Set(S.animals.map((a) => a.potreroId));
+  const potreros = ordenarPotreros(S.potreros.filter((p) => usados.has(p.id)));
+  // El potrero del filtro se unió con otro o se borró: vuelve a «Todos los potreros».
+  if (ui.potrero && !potreros.some((p) => p.id === ui.potrero)) ui.potrero = "";
   return (
-    '<header class="top"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div></header>' +
+    '<header class="top con-enlace"><div class="grow"><h1>Mi Ganado</h1><div class="sub" id="contador"></div></div>' +
+    (S.potreros.length || S.animals.length
+      ? '<a class="btn top-btn" href="#potreros">Potreros</a>'
+      : "") +
+    "</header>" +
     avisoPestanaHTML(entornoActual(), S.animals.length > 0) +
     nag() +
     '<div class="searchbar"><label for="q" class="solo-lector">Buscar animal</label><input id="q" type="search" inputmode="' +
@@ -111,11 +118,11 @@ export function viewList() {
           .map(
             (p) =>
               "<option " +
-              (ui.potrero === p ? "selected" : "") +
+              (ui.potrero === p.id ? "selected" : "") +
               ' value="' +
-              esc(p) +
+              esc(p.id) +
               '">' +
-              esc(p) +
+              esc(p.nombre) +
               "</option>",
           )
           .join("") +
@@ -131,13 +138,23 @@ export function viewList() {
 export function filtrados() {
   const q = norm(ui.q.trim());
   let L = S.animals.filter((a) => ui.estado === "todos" || a.estado === ui.estado);
-  if (ui.potrero) L = L.filter((a) => a.potrero === ui.potrero);
-  if (q)
+  if (ui.potrero) L = L.filter((a) => a.potreroId === ui.potrero);
+  if (q) {
+    const nombres = new Map(S.potreros.map((p) => [p.id, p.nombre]));
     L = L.filter((a) =>
       norm(
-        [a.arete, a.areteOficial, a.nombre, a.potrero, a.raza, a.madre, a.notas].join(" "),
+        [
+          a.arete,
+          a.areteOficial,
+          a.nombre,
+          nombres.get(a.potreroId) ?? "",
+          a.raza,
+          a.madre,
+          a.notas,
+        ].join(" "),
       ).includes(q),
     );
+  }
   const exacto = (a: Animal) =>
     q !== "" && (norm(a.arete.trim()) === q || norm(a.areteOficial.trim()) === q) ? 0 : 1;
   return L.sort(
@@ -181,7 +198,9 @@ export function animalCard(a: Animal) {
   const c = coverOf(a),
     pn = S.reminders.filter((r) => r.animalId === a.id && !r.hecho).length,
     late = S.reminders.some((r) => r.animalId === a.id && !r.hecho && r.fecha <= today());
-  const m = [SEXO[a.sexo], edad(a.nacimiento), a.potrero].filter(Boolean).join(" · ");
+  const m = [SEXO[a.sexo], edad(a.nacimiento), nombrePotrero(a.potreroId)]
+    .filter(Boolean)
+    .join(" · ");
   return (
     '<a class="card animal" href="#animal-' +
     esc(a.id) +
