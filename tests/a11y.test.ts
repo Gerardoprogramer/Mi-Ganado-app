@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 // axe-core sobre cada pantalla y cada hoja de la app, con datos de ejemplo: cero fallas WCAG A/AA.
-import { beforeEach, expect, test } from "vitest";
-import { montarApp, ir, tocar, tanda, fallasAxe, conVentasEjemplo } from "./a11y-entorno";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  montarApp,
+  ir,
+  tocar,
+  tanda,
+  fallasAxe,
+  conVentasEjemplo,
+  conAlquilerEjemplo,
+} from "./a11y-entorno";
+import { LOMA, NORTE } from "./alquiler-ejemplo";
 
 beforeEach(montarApp);
 
@@ -35,15 +44,71 @@ test.each([
   expect(await fallasAxe()).toEqual([]);
 });
 
-test.each([
-  ["Agregar potrero", "[data-act=pot-nuevo]"],
-  ["un potrero (renombrar, unir, borrar)", "[data-act=pot-abrir]"],
-])("la hoja «%s» no tiene fallas", async (_, sel) => {
+test("la hoja «Agregar potrero» no tiene fallas", async () => {
   await ir("potreros");
-  tocar(sel);
+  tocar("[data-act=pot-nuevo]");
   await tanda();
   expect(document.querySelector(".overlay")).not.toBeNull();
   expect(await fallasAxe()).toEqual([]);
+});
+
+const esperar = async () => {
+  for (let i = 0; i < 8; i++) await tanda();
+};
+
+test("la pantalla de un potrero propio, y con el error de nombre, no tiene fallas", async () => {
+  await ir("potrero-" + NORTE);
+  expect(await fallasAxe()).toEqual([]);
+  (document.querySelector("#p-nom") as HTMLInputElement).value = "";
+  (document.querySelector("#fp") as HTMLFormElement).requestSubmit();
+  await esperar();
+  expect(document.querySelector("#p-nom-error")!.hasAttribute("hidden")).toBe(false);
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test("la pantalla de un potrero alquilado con errores (tarifa, tipo) no tiene fallas", async () => {
+  await ir("potrero-" + NORTE);
+  tocar('input[name="tipo"][value="alquilado"]');
+  document
+    .querySelector('input[name="tipo"][value="alquilado"]')!
+    .dispatchEvent(new Event("change", { bubbles: true }));
+  (document.querySelector("#fp") as HTMLFormElement).requestSubmit();
+  await esperar();
+  expect(document.querySelector("#alq")!.hasAttribute("hidden")).toBe(false);
+  expect(document.querySelector("#p-tarifa-error")!.hasAttribute("hidden")).toBe(false);
+  expect(await fallasAxe()).toEqual([]);
+});
+
+describe("con alquileres", () => {
+  beforeEach(async () => {
+    // Hoy, 5 ene 2027: el pago del 31 dic de «Potrero norte» ya venció.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 5, 12) });
+    await conAlquilerEjemplo();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test.each([
+    ["un potrero alquilado con pagos", "potrero-" + NORTE],
+    ["un potrero archivado", "potrero-" + LOMA],
+    ["Potreros (con archivados)", "potreros"],
+    ["Pendientes con pagos de alquiler", "pendientes"],
+    ["Cuentas con gastos de alquiler", "cuentas"],
+  ])("%s no tiene fallas", async (_, hash) => {
+    await ir(hash);
+    expect(await fallasAxe()).toEqual([]);
+  });
+
+  test.each([
+    ["Pagar alquiler", "pendientes", "[data-act=alq-pagar]"],
+    ["un pago (desde el potrero)", "potrero-" + NORTE, "[data-act=pago-edit]"],
+    ["un pago (desde Cuentas)", "cuentas", '[data-act=mov-edit][data-id^="alq_"]'],
+  ])("la hoja «%s» no tiene fallas", async (_, hash, sel) => {
+    await ir(hash);
+    tocar(sel);
+    await esperar();
+    expect(document.querySelector(".overlay")).not.toBeNull();
+    expect(await fallasAxe()).toEqual([]);
+  });
 });
 
 test.each([
@@ -110,6 +175,7 @@ test.each([
   ["Pendientes", "pendientes"],
   ["Respaldo", "ajustes"],
   ["Potreros", "potreros"],
+  ["un potrero", "potrero-" + NORTE],
   ["Cuentas", "cuentas"],
   ["Categorías", "categorias"],
 ])(

@@ -3,8 +3,9 @@
 // No se borran solos: se cuentan en la pantalla Respaldo y solo se limpian si el usuario lo pide.
 import { db } from "./idb";
 import { esFija } from "../model/cuentas";
-import { idCompra, ingresoDeVenta } from "../model/ventas";
-import type { Movimiento, Venta } from "../model/types";
+import { idCompra, ingresoDeVenta, recuperado } from "../model/ventas";
+import { CAT_ALQUILER, gastoDeAlquiler } from "../model/alquiler";
+import type { Movimiento, PagoAlquiler, Venta } from "../model/types";
 
 export interface Huerfanos {
   /** Fotos completas sin su fila en `photos` (no se sabe de qué animal son). */
@@ -20,6 +21,12 @@ export interface Huerfanos {
   movimientos: IDBValidKey[];
   /** Ventas sin su ingreso: «Limpiar» no las borra, les vuelve a hacer el ingreso. */
   ventasSinIngreso: Venta[];
+  /** Pagos de alquiler sin su gasto: «Limpiar» les vuelve a hacer el gasto. */
+  pagosSinGasto: PagoAlquiler[];
+  /** Gastos de alquiler sin su pago: «Limpiar» los deja como gastos anotados a mano. */
+  gastosSinPago: Movimiento[];
+  /** Pagos de alquiler de un potrero que ya no existe: «Limpiar» los borra (su gasto queda, a mano). */
+  pagos: PagoAlquiler[];
 }
 export const totalHuerfanos = (h: Huerfanos) =>
   h.full.length +
@@ -27,7 +34,10 @@ export const totalHuerfanos = (h: Huerfanos) =>
   h.events.length +
   h.reminders.length +
   h.movimientos.length +
-  h.ventasSinIngreso.length;
+  h.ventasSinIngreso.length +
+  h.pagosSinGasto.length +
+  h.gastosSinPago.length +
+  h.pagos.length;
 
 const CON_ANIMAL = ["photos", "events", "reminders"] as const;
 export const TABLAS_HUERFANOS = [
@@ -39,6 +49,8 @@ export const TABLAS_HUERFANOS = [
   "categorias",
   "movimientos",
   "ventas",
+  "potreros",
+  "pagosAlquiler",
 ] as const;
 
 /**
@@ -51,7 +63,9 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
   let fullKeys: IDBValidKey[] = [],
     categorias = new Set<IDBValidKey>(),
     movimientos: Movimiento[] = [],
-    ventas: Venta[] = [];
+    ventas: Venta[] = [],
+    potreros = new Set<IDBValidKey>(),
+    pagos: PagoAlquiler[] = [];
   const filas: Record<
     (typeof CON_ANIMAL)[number],
     { todas: IDBValidKey[]; conAnimal: [IDBValidKey, IDBValidKey][] }
@@ -60,10 +74,13 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
     events: { todas: [], conAnimal: [] },
     reminders: { todas: [], conAnimal: [] },
   };
-  let pendientes = 5 + CON_ANIMAL.length * 2;
+  let pendientes = 7 + CON_ANIMAL.length * 2;
   const fin = () => {
     if (--pendientes) return;
     for (const k of filas.photos.todas) fotos.add(k);
+    const sinPotrero = pagos.filter((x) => !potreros.has(x.potreroId));
+    const pagoDe = (m: Movimiento) =>
+      pagos.find((x) => x.id === m.refId && x.movimientoId === m.id && potreros.has(x.potreroId));
     const h: Huerfanos = {
       full: fullKeys.filter((k) => !fotos.has(k)),
       photos: [],
@@ -82,6 +99,13 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
       ventasSinIngreso: ventas.filter(
         (v) => !movimientos.some((m) => m.id === v.movimientoId && m.origen === "venta"),
       ),
+      pagosSinGasto: pagos.filter(
+        (x) =>
+          potreros.has(x.potreroId) &&
+          !movimientos.some((m) => m.id === x.movimientoId && m.origen === "alquiler"),
+      ),
+      gastosSinPago: movimientos.filter((m) => m.origen === "alquiler" && !pagoDe(m)),
+      pagos: sinPotrero,
     };
     for (const n of CON_ANIMAL) {
       const vivas = new Set(
@@ -115,6 +139,16 @@ function buscar(tx: IDBTransaction, listo: (h: Huerfanos) => void) {
   const kv = tx.objectStore("ventas").getAll();
   kv.onsuccess = () => {
     ventas = kv.result as Venta[];
+    fin();
+  };
+  const kp = tx.objectStore("potreros").getAllKeys();
+  kp.onsuccess = () => {
+    potreros = new Set(kp.result);
+    fin();
+  };
+  const kpa = tx.objectStore("pagosAlquiler").getAll();
+  kpa.onsuccess = () => {
+    pagos = kpa.result as PagoAlquiler[];
     fin();
   };
   for (const n of CON_ANIMAL) {
@@ -158,8 +192,11 @@ function correr<T>(modo: IDBTransactionMode, fn: (tx: IDBTransaction, h: Huerfan
 export const contarHuerfanos = () => correr("readonly", (_tx, h) => h);
 
 /**
- * Borra los huérfanos (y la foto completa de cada foto huérfana) en una sola transacción, y a cada
- * venta sin ingreso le vuelve a hacer el suyo. Devuelve cuántos datos sueltos arregló.
+ * Borra los huérfanos (y la foto completa de cada foto huérfana) en una sola transacción. A cada venta
+ * sin ingreso y a cada pago sin gasto les vuelve a hacer el suyo; un gasto de alquiler sin pago (o
+ * de un pago que se borra por no tener potrero) queda como gasto anotado a mano, con id `rec-…` (como
+ * en el respaldo): así un pago nuevo de ese período no lo pisa. Devuelve cuántos
+ * datos sueltos arregló.
  */
 export const limpiarHuerfanos = () =>
   correr("readwrite", (tx, h) => {
@@ -172,5 +209,13 @@ export const limpiarHuerfanos = () =>
     for (const k of h.reminders) tx.objectStore("reminders").delete(k);
     for (const k of h.movimientos) tx.objectStore("movimientos").delete(k);
     for (const v of h.ventasSinIngreso) tx.objectStore("movimientos").put(ingresoDeVenta(v));
+    for (const x of h.pagosSinGasto) tx.objectStore("movimientos").put(gastoDeAlquiler(x));
+    for (const x of h.pagos) tx.objectStore("pagosAlquiler").delete(x.id);
+    for (const m of h.gastosSinPago) {
+      tx.objectStore("movimientos").delete(m.id);
+      tx.objectStore("movimientos").put(
+        recuperado(m, CAT_ALQUILER, "Alquiler de potrero (recuperado)"),
+      );
+    }
     return totalHuerfanos(h);
   });

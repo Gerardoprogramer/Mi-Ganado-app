@@ -8,6 +8,7 @@ import type {
   Foto,
   FotoProcesada,
   Movimiento,
+  PagoAlquiler,
   Potrero,
   Recordatorio,
   Venta,
@@ -26,6 +27,7 @@ export const S = {
   categorias: [] as Categoria[],
   movimientos: [] as Movimiento[],
   ventas: [] as Venta[],
+  pagosAlquiler: [] as PagoAlquiler[],
   /** Fecha ISO del último respaldo, o null. */
   lastBackup: null as string | null,
 };
@@ -52,6 +54,8 @@ export const ui = {
   periodo: { tipo: "mes" } as Periodo,
   /** Venta que se está armando en #venta, hasta guardarla o salir. */
   venta: null as BorradorVenta | null,
+  /** Potreros de Pendientes con todos sus vencidos a la vista («y N más»). */
+  alqTodos: new Set<string>(),
   /** Respaldo preparado y listo para compartir o descargar. */
   bk: null as File | null,
 };
@@ -65,6 +69,7 @@ export async function loadAll() {
   S.categorias = await getAll("categorias");
   S.movimientos = await getAll("movimientos");
   S.ventas = await getAll("ventas");
+  S.pagosAlquiler = await getAll("pagosAlquiler");
   const m = await getOne("meta", "lastBackup");
   S.lastBackup = m && m.k === "lastBackup" ? m.v : null;
   podarMiniaturas(new Set(S.photos.map((p) => p.id)));

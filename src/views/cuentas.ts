@@ -13,7 +13,8 @@ import {
   totales,
   type Periodo,
 } from "../model/cuentas";
-import { byId, nombreA, nombreCategoria } from "../model/queries";
+import { byId, nombreA, nombreCategoria, nombrePotrero } from "../model/queries";
+import { avisoDaria, cabezasTexto, dariaDe, diasPagados } from "../sheets/pago";
 import type { Movimiento, TipoMovimiento } from "../model/types";
 import { RANGO_FECHA } from "./form";
 import { S, ui } from "../state";
@@ -111,8 +112,18 @@ export function resumenHTML(ingresos: number, gastos: number) {
 }
 
 const PALABRA: Record<TipoMovimiento, string> = { gasto: "Gasto", ingreso: "Ingreso" };
-/** Qué dice debajo de un movimiento: el detalle o, en ventas y compras, de qué animales es. */
+/** Qué dice debajo de un movimiento: el detalle o, en ventas y compras, de qué animales es; en alquileres, de qué potrero y días (el detalle va en su propia línea). */
 function detalleMovimiento(m: Movimiento) {
+  if (m.origen === "alquiler") {
+    const pg = S.pagosAlquiler.find((x) => x.id === m.refId);
+    return pg
+      ? [
+          nombrePotrero(pg.potreroId) || "Potrero que ya no está",
+          cabezasTexto(pg),
+          "días " + diasPagados(pg.periodoDesde, pg.periodoHasta),
+        ].join(" · ")
+      : m.detalle;
+  }
   if (m.origen === "venta") {
     const v = S.ventas.find((x) => x.id === m.refId);
     return v
@@ -127,10 +138,13 @@ function detalleMovimiento(m: Movimiento) {
 }
 /**
  * Fila de un movimiento: categoría, fecha y detalle; el monto a la derecha. Tocarla lo edita; la de
- * una venta abre la venta y la de una compra, la ficha del animal.
+ * una venta abre la venta, la de una compra la ficha del animal y la de un alquiler su pago. Si el
+ * historial cambió después de pagar un alquiler, lo dice (sin ajustar nada).
  */
 export const movimientoHTML = (m: Movimiento) => {
   const det = detalleMovimiento(m);
+  const pg = m.origen === "alquiler" ? S.pagosAlquiler.find((x) => x.id === m.refId) : undefined;
+  const daria = pg ? dariaDe(pg) : null;
   return (
     '<button type="button" class="row mov" data-act="mov-edit" data-id="' +
     esc(m.id) +
@@ -142,6 +156,8 @@ export const movimientoHTML = (m: Movimiento) => {
     esc(fmt(m.fecha)) +
     "</span>" +
     (det ? '<span class="tx">' + esc(cortar(det, 80)) + "</span>" : "") +
+    (pg && m.detalle ? '<span class="tx">' + esc(cortar(m.detalle, 80)) + "</span>" : "") +
+    (pg && daria !== null ? avisoDaria(daria, pg.monto, "span") : "") +
     '</span><span class="monto ' +
     m.tipo +
     '">' +

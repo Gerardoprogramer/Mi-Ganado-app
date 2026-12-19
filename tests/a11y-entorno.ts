@@ -17,6 +17,12 @@ import {
   INGRESOS_VENTA,
   VENTAS_EJEMPLO,
 } from "./ventas-ejemplo";
+import {
+  EVENTOS_ALQUILER,
+  GASTOS_ALQUILER,
+  PAGOS_EJEMPLO,
+  potrerosConAlquiler,
+} from "./alquiler-ejemplo";
 
 let listo = false;
 /** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
@@ -60,7 +66,7 @@ export async function cargarEjemplo() {
   };
   // El fixture es un respaldo v1 (potrero como texto): pasa a potreros como al restaurarlo.
   const d = desdeTexto(structuredClone(f.animals), structuredClone(f.events));
-  S.potreros = d.potreros;
+  S.potreros = d.potreros.map((p) => ({ ...p, archivado: false }));
   S.animals = d.animals.map((a) => ({ ...a, origen: "" }));
   S.events = d.events;
   S.reminders = structuredClone(f.reminders);
@@ -71,6 +77,8 @@ export async function cargarEjemplo() {
   S.categorias = structuredClone(CATEGORIAS_EJEMPLO);
   S.movimientos = structuredClone(MOVIMIENTOS_EJEMPLO);
   S.ventas = [];
+  S.pagosAlquiler = [];
+  ui.alqTodos.clear();
   S.lastBackup = null;
   for (const t of [
     "animals",
@@ -82,6 +90,7 @@ export async function cargarEjemplo() {
     "categorias",
     "movimientos",
     "ventas",
+    "pagosAlquiler",
     "meta",
   ] as const)
     await clear(t);
@@ -117,6 +126,22 @@ export async function conVentasEjemplo() {
   for (const a of S.animals) await put("animals", a);
   for (const m of S.movimientos) await put("movimientos", m);
   for (const v of S.ventas) await put("ventas", v);
+}
+
+/**
+ * Suma los alquileres de ejemplo (tests/alquiler-ejemplo.ts): «Potrero norte» alquilado por días con
+ * un pago, «Finca <i>La Loma</i>» archivado por cabezas con otro, y Pinta que entra y sale a «Sin
+ * potrero». En la base y en S.
+ */
+export async function conAlquilerEjemplo() {
+  S.potreros = potrerosConAlquiler(S.potreros);
+  S.events = [...S.events, ...structuredClone(EVENTOS_ALQUILER)];
+  S.pagosAlquiler = structuredClone(PAGOS_EJEMPLO);
+  S.movimientos = [...S.movimientos, ...structuredClone(GASTOS_ALQUILER)];
+  for (const p of S.potreros) await put("potreros", p);
+  for (const e of S.events) await put("events", e);
+  for (const pg of S.pagosAlquiler) await put("pagosAlquiler", pg);
+  for (const m of S.movimientos) await put("movimientos", m);
 }
 
 /** Cierra hojas y visor que hayan quedado abiertos y va a `hash`. */

@@ -15,6 +15,9 @@ const nada = {
   reminders: [],
   movimientos: [],
   ventasSinIngreso: [],
+  pagosSinGasto: [],
+  gastosSinPago: [],
+  pagos: [],
 };
 
 beforeEach(baseNueva);
@@ -32,6 +35,9 @@ test("con datos sueltos dice cuántos y de qué tipo, y ofrece limpiarlos (no lo
       reminders: ["r"],
       movimientos: [],
       ventasSinIngreso: [],
+      pagosSinGasto: [],
+      gastosSinPago: [],
+      pagos: [],
     },
     0,
   );
@@ -89,4 +95,48 @@ test("exploit: una foto sin foto completa entra al respaldo con su miniatura (an
   expect([...new Uint8Array(await (await r.leerFoto("p1")).arrayBuffer())]).toEqual([
     0xff, 0xd8, 0xff, 1,
   ]);
+});
+
+test("alquiler: pago sin gasto, gasto sin pago y pago de un potrero borrado se cuentan; Limpiar los arregla sin perder plata", async () => {
+  const { contarHuerfanos, limpiarHuerfanos } = await import("../src/db/huerfanos");
+  const { filas } = await import("./helpers");
+  const { gastoDeAlquiler } = await import("../src/model/alquiler");
+  const { PAGOS_EJEMPLO, POTRERO_LOMA, LOMA, NORTE } = await import("./alquiler-ejemplo");
+  const loma = PAGOS_EJEMPLO.find((x) => x.potreroId === LOMA)!,
+    norte = PAGOS_EJEMPLO.find((x) => x.potreroId === NORTE)!;
+  await put("potreros", POTRERO_LOMA);
+  await put("pagosAlquiler", loma); // sin su gasto
+  await put("pagosAlquiler", norte); // de un potrero que no existe, con su gasto
+  await put("movimientos", gastoDeAlquiler(norte));
+  const suelto = gastoDeAlquiler({
+    ...loma,
+    id: "alq_loma1_20260129",
+    movimientoId: "alq_loma1_20260129",
+  });
+  await put("movimientos", suelto); // gasto sin pago
+  const h = await contarHuerfanos();
+  expect(h.pagosSinGasto.map((x) => x.id)).toEqual([loma.id]);
+  expect(h.pagos.map((x) => x.id)).toEqual([norte.id]);
+  expect(h.gastosSinPago.map((m) => m.id).sort()).toEqual([suelto.id, norte.id].sort());
+  const html = sueltosHTML(h, 0);
+  expect(html).toContain("1 pago de alquiler sin su gasto");
+  expect(html).toContain("2 gastos de alquiler sin su pago");
+  expect(html).toContain("1 pago de un potrero que ya no existe");
+  // Contarlos no cambia nada.
+  expect(await filas("pagosAlquiler")).toHaveLength(2);
+  expect(await limpiarHuerfanos()).toBe(4);
+  expect(await filas("pagosAlquiler")).toEqual([loma]);
+  const ms = await filas("movimientos");
+  expect(ms).toContainEqual(gastoDeAlquiler(loma));
+  for (const id of [suelto.id, norte.id]) {
+    expect(ms.find((m) => m.id === id)).toBeUndefined();
+    expect(ms.find((m) => m.id === "rec-" + id)).toMatchObject({
+      origen: "manual",
+      refId: "",
+      categoriaId: "fija-alquiler",
+      detalle: "Alquiler de potrero (recuperado)",
+    });
+  }
+  const despues = await contarHuerfanos();
+  expect([despues.pagosSinGasto, despues.gastosSinPago, despues.pagos]).toEqual([[], [], []]);
 });

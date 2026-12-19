@@ -32,7 +32,8 @@ async function datosV3() {
     app: "mi-ganado",
     version: 3,
     fecha: r.fecha,
-    potreros: r.potreros,
+    // Sin archivado: así venían (al leerlo se agrega archivado false, como la migración v7).
+    potreros: r.potreros.map(({ archivado: _, ...p }) => p),
     // Así venían en el archivo: sin origen (al leerlo se agrega origen "", como la migración v6).
     animals: r.animals.map(({ origen: _, ...a }) => a),
     events: r.events,
@@ -109,7 +110,13 @@ test("los respaldos v1 y v2 dan los mismos potreros (ids del nombre) que la migr
 });
 
 test("Reemplazar deja exactamente los potreros del archivo", async () => {
-  await put("potreros", { id: "viejo", creado: 1, nombre: "Viejo", tipo: "propio" });
+  await put("potreros", {
+    id: "viejo",
+    creado: 1,
+    nombre: "Viejo",
+    tipo: "propio",
+    archivado: false,
+  });
   await aplicarRespaldo(leerRespaldo(TEXTO), "rep", miniatura);
   expect((await filas("potreros")).map((p) => p.nombre).sort()).toEqual([
     "Potrero norte",
@@ -127,8 +134,20 @@ test("Combinar un respaldo viejo (v2) en un celular ya migrado no repite potrero
 });
 
 test("Combinar: un potrero del archivo con otro id pero el mismo nombre usa el del celular", async () => {
-  await put("potreros", { id: "mio", creado: 1, nombre: "Potrero norte", tipo: "propio" });
-  await put("potreros", { id: "otro", creado: 1, nombre: "Quebrada", tipo: "propio" });
+  await put("potreros", {
+    id: "mio",
+    creado: 1,
+    nombre: "Potrero norte",
+    tipo: "propio",
+    archivado: false,
+  });
+  await put("potreros", {
+    id: "otro",
+    creado: 1,
+    nombre: "Quebrada",
+    tipo: "propio",
+    archivado: false,
+  });
   await aplicarRespaldo(await leerArchivoRespaldo(new Blob([bytes(ZIP3)])), "mez", miniatura);
   const ps = await filas("potreros");
   expect(ps.map((p) => p.nombre).sort()).toEqual(["Potrero norte", "Potrero sur", "Quebrada"]);

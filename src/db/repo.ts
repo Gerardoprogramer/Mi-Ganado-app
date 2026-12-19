@@ -10,10 +10,19 @@ import type {
   Evento,
   FotoProcesada,
   Movimiento,
+  PagoAlquiler,
   Potrero,
   Recordatorio,
   Venta,
 } from "../model/types";
+import {
+  ALQUILER_MIN,
+  CAT_ALQUILER,
+  esAlquilado,
+  gastoDeAlquiler,
+  problemaDePago,
+  TARIFA_MAX,
+} from "../model/alquiler";
 import { categoriaDe, MONTO_MAX, nombreCategoriaUsado, PREFIJO_FIJA } from "../model/cuentas";
 import {
   idCompra,
@@ -98,7 +107,8 @@ export const CAMBIO_POTRERO = "Cambio de potrero";
  * Potrero del animal al guardar el formulario. `texto` es lo que se escribió en «Potrero actual».
  * Si el potrero cambió (nuevo animal con potrero, o uno distinto al que tenía), se registra un
  * «Cambio de potrero» con fecha de hoy: así el historial dice desde cuándo está ahí (lo necesitan
- * los alquileres). Si no cambió, o se dejó vacío, no se registra nada.
+ * los alquileres). Si se dejó vacío y antes tenía uno, el cambio es a «Sin potrero» (potreroId ""): así
+ * el animal deja de contar en ese potrero. Si no cambió, o era nuevo sin potrero, no se registra nada.
  * Con el cambio nuevo manda el historial, como siempre: si ya había un cambio con fecha futura, ese sigue siendo el potrero.
  */
 export function potreroAlGuardar(
@@ -111,8 +121,7 @@ export function potreroAlGuardar(
   ahora = Date.now(),
 ): { potreroId: string } & Required<Pick<ExtrasAnimal, "potrero" | "evento">> {
   const r = resolverPotrero(texto, potreros, ahora);
-  if (!r.id || r.id === (antes?.potreroId ?? ""))
-    return { potreroId: r.id, potrero: r.nuevo, evento: null };
+  if (r.id === (antes?.potreroId ?? "")) return { potreroId: r.id, potrero: r.nuevo, evento: null };
   const evento: Evento = {
     id: uid(),
     animalId: a.id,
@@ -190,6 +199,7 @@ const TODAS = [
   "categorias",
   "movimientos",
   "ventas",
+  "pagosAlquiler",
   "meta",
 ] as const;
 export function borrarTodo() {
@@ -201,9 +211,9 @@ export function borrarTodo() {
 export const esCambioPotrero = (...tipos: (string | undefined)[]) => tipos.includes(CAMBIO_POTRERO);
 /**
  * Pone en el animal el potrero del "Cambio de potrero" más reciente de su historial
- * (por fecha y, si empatan, por hora de creación). Usa `S.events`, así que hay que llamarla
- * con S ya actualizado. Si no queda ningún cambio, deja el potrero como está:
- * el valor anterior a los cambios no se guarda en ningún lado.
+ * (por fecha y, si empatan, por hora de creación; un cambio sin potrero es «Sin potrero»). Usa
+ * `S.events`, así que hay que llamarla con S ya actualizado. Si no queda ningún cambio, deja el
+ * potrero como está: el valor anterior a los cambios no se guarda en ningún lado.
  */
 export async function sincronizarPotrero(animalId: string) {
   const a = byId(animalId),
@@ -213,10 +223,13 @@ export async function sincronizarPotrero(animalId: string) {
     await put("animals", a);
   }
 }
-/** Id del potrero del "Cambio de potrero" más reciente de `events` para el animal (por fecha y hora de creación), o null si no hay. */
+/**
+ * Id del potrero del "Cambio de potrero" más reciente de `events` para el animal (por fecha y hora de
+ * creación; "" si ese cambio es a «Sin potrero»), o null si no hay ninguno.
+ */
 export function potreroSegunHistorial(animalId: string, events: Evento[]) {
   const ultimo = events
-    .filter((e) => e.animalId === animalId && e.tipo === CAMBIO_POTRERO && e.potreroId)
+    .filter((e) => e.animalId === animalId && e.tipo === CAMBIO_POTRERO)
     .sort((x, y) => y.fecha.localeCompare(x.fecha) || y.creado - x.creado)[0];
   return ultimo ? ultimo.potreroId : null;
 }
@@ -324,12 +337,55 @@ export class PotreroRepetido extends Error {
 export class PotreroEnUso extends Error {
   override name = "PotreroEnUso";
 }
-/** Guarda un potrero nuevo o con otro nombre. El nombre va sin espacios en los bordes y no puede repetir uno exacto. */
+/** El potrero tiene pagos de alquiler: no se borra, no se une con otro ni vuelve a ser propio (sí se archiva). */
+export class PotreroConPagos extends Error {
+  override name = "PotreroConPagos";
+}
+/** Tiene animales en finca: no se archiva. */
+export class PotreroConAnimales extends Error {
+  override name = "PotreroConAnimales";
+}
+const fechaAlquilerBuena = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= ALQUILER_MIN;
+/** Revisa los datos de un alquiler como el respaldo; si no, lanza. */
+export function revisarAlquiler(p: Potrero) {
+  if (!esAlquilado(p)) return;
+  const bien =
+    Number.isSafeInteger(p.tarifa) &&
+    p.tarifa >= 1 &&
+    p.tarifa <= TARIFA_MAX &&
+    Number.isSafeInteger(p.diaPago) &&
+    p.diaPago >= 1 &&
+    p.diaPago <= 31 &&
+    (p.modo === "presentes" || p.modo === "prorrateo") &&
+    fechaAlquilerBuena(p.desde) &&
+    (p.hasta === "" || (fechaAlquilerBuena(p.hasta) && p.hasta >= p.desde)) &&
+    (p.alDiaHasta === "" || fechaAlquilerBuena(p.alDiaHasta));
+  if (!bien) throw new Error("alquiler inválido");
+}
+/**
+ * Guarda un potrero nuevo o cambiado: nombre (sin espacios en los bordes, sin repetir uno exacto),
+ * propio o alquilado con sus datos, archivado. Un potrero con pagos no vuelve a ser propio
+ * (PotreroConPagos) y uno con animales en finca no se archiva (PotreroConAnimales).
+ */
 export function guardarPotrero(p: Potrero) {
   const nombre = p.nombre.trim();
   if (!nombre) return Promise.reject(new Error("potrero sin nombre"));
   if (S.potreros.some((x) => x.id !== p.id && x.nombre === nombre))
     return Promise.reject(new PotreroRepetido(nombre));
+  try {
+    revisarAlquiler(p);
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  if (!esAlquilado(p) && S.pagosAlquiler.some((x) => x.potreroId === p.id))
+    return Promise.reject(new PotreroConPagos(p.id));
+  const antes = S.potreros.find((x) => x.id === p.id);
+  if (
+    p.archivado &&
+    !antes?.archivado &&
+    S.animals.some((a) => a.potreroId === p.id && a.estado === "finca")
+  )
+    return Promise.reject(new PotreroConAnimales(p.id));
   return put("potreros", { ...p, nombre });
 }
 /**
@@ -358,10 +414,10 @@ function recorrerUsos(
   };
   pasar("animals", () => pasar("events", () => listo(n.animals, n.events)));
 }
-/** Corre `fn` en una transacción sobre animales, registros y potreros; si lanza, se cancela entera. */
+/** Corre `fn` en una transacción sobre animales, registros, potreros y pagos; si lanza, se cancela entera. */
 function enTxPotreros(fn: (tx: IDBTransaction, fallo: (e: unknown) => void) => void) {
   return new Promise<void>((res, rej) => {
-    const tx = db!.transaction(["animals", "events", "potreros"], "readwrite");
+    const tx = db!.transaction(["animals", "events", "potreros", "pagosAlquiler"], "readwrite");
     let motivo: unknown = null;
     tx.oncomplete = () => res();
     tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
@@ -380,9 +436,20 @@ function enTxPotreros(fn: (tx: IDBTransaction, fallo: (e: unknown) => void) => v
     }
   });
 }
+/** Llama a `listo` dentro de `tx` si el potrero no tiene pagos de alquiler; si tiene, falla con PotreroConPagos. */
+function sinPagos(tx: IDBTransaction, id: string, fallo: (e: unknown) => void, listo: () => void) {
+  const c = tx.objectStore("pagosAlquiler").openCursor();
+  c.onsuccess = () => {
+    const cur = c.result;
+    if (!cur) return listo();
+    if ((cur.value as PagoAlquiler).potreroId === id) return fallo(new PotreroConPagos(id));
+    cur.continue();
+  };
+}
 /**
  * Une dos potreros: los animales y registros de `origen` pasan a `destino` y `origen` desaparece.
  * Todo en una sola transacción, buscando en la base (no en S): no queda nadie apuntando al que se borró.
+ * Si `origen` tiene pagos de alquiler, falla con PotreroConPagos y no cambia nada.
  */
 export function unirPotreros(origen: string, destino: string) {
   if (origen === destino) return Promise.reject(new Error("es el mismo potrero"));
@@ -390,21 +457,103 @@ export function unirPotreros(origen: string, destino: string) {
     const g = tx.objectStore("potreros").get(destino);
     g.onsuccess = () => {
       if (!g.result) return fallo(new Error("el potrero de destino no existe"));
-      recorrerUsos(tx, origen, destino, () => {
-        tx.objectStore("potreros").delete(origen);
-      });
+      sinPagos(tx, origen, fallo, () =>
+        recorrerUsos(tx, origen, destino, () => {
+          tx.objectStore("potreros").delete(origen);
+        }),
+      );
     };
   });
 }
-/** Borra un potrero que nadie usa. Si algún animal o registro lo apunta, falla con PotreroEnUso y no cambia nada. */
+/**
+ * Borra un potrero que nadie usa. Si algún animal o registro lo apunta, falla con PotreroEnUso; si
+ * tiene pagos de alquiler, con PotreroConPagos. En los dos casos no cambia nada.
+ */
 export function borrarPotrero(id: string) {
   return enTxPotreros((tx, fallo) => {
-    recorrerUsos(tx, id, null, (animales, registros) => {
-      if (animales || registros) return fallo(new PotreroEnUso(animales + " / " + registros));
-      tx.objectStore("potreros").delete(id);
-    });
+    sinPagos(tx, id, fallo, () =>
+      recorrerUsos(tx, id, null, (animales, registros) => {
+        if (animales || registros) return fallo(new PotreroEnUso(animales + " / " + registros));
+        tx.objectStore("potreros").delete(id);
+      }),
+    );
   });
 }
+
+// Alquiler: pagar, cambiar y borrar un pago son una sola transacción cada una (pago y gasto).
+
+/** Ese período ya está pagado. */
+export class PagoRepetido extends Error {
+  override name = "PagoRepetido";
+}
+/** Revisa un pago como lo exige el respaldo; si no, lanza. */
+function revisarPago(pg: PagoAlquiler) {
+  const mal = problemaDePago(pg);
+  if (mal) throw new Error("pago inválido: " + mal);
+  if (!Number.isSafeInteger(pg.monto) || pg.monto < 1 || pg.monto > MONTO_MAX)
+    throw new Error("monto inválido: " + pg.monto);
+  if (!esAlquilado(S.potreros.find((p) => p.id === pg.potreroId)))
+    throw new Error("el potrero no es alquilado");
+}
+/**
+ * Marca pagado un período: el pago (con la foto del cálculo) y su gasto «Alquiler de potrero», en una
+ * sola transacción. Si ese período ya tiene pago (otra ventana, un doble toque), falla con PagoRepetido
+ * y no cambia nada.
+ */
+export function pagarAlquiler(pg: PagoAlquiler) {
+  return new Promise<void>((res, rej) => {
+    try {
+      revisarPago(pg);
+    } catch (e) {
+      rej(e);
+      return;
+    }
+    const tx = db!.transaction(["pagosAlquiler", "movimientos"], "readwrite");
+    let motivo: unknown = null;
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const g = tx.objectStore("pagosAlquiler").get(pg.id);
+    g.onsuccess = () => {
+      try {
+        if (g.result) {
+          motivo = new PagoRepetido(pg.id);
+          tx.abort();
+          return;
+        }
+        tx.objectStore("pagosAlquiler").put(pg);
+        tx.objectStore("movimientos").put(gastoDeAlquiler(pg));
+      } catch (e) {
+        motivo = e;
+        try {
+          tx.abort();
+        } catch {
+          /* ya terminó */
+        }
+      }
+    };
+  });
+}
+/** Cambia lo pagado de un período (monto, fecha y detalle del gasto): pago y gasto juntos. */
+export function cambiarPagoAlquiler(pg: PagoAlquiler, m: Movimiento) {
+  try {
+    revisarPago(pg);
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  const g = gastoDeAlquiler(pg, m.detalle);
+  if (m.id !== g.id || m.categoriaId !== CAT_ALQUILER)
+    return Promise.reject(new Error("no es el gasto del pago"));
+  return enTransaccion(["pagosAlquiler", "movimientos"], (w) => {
+    w.put("pagosAlquiler", pg);
+    w.put("movimientos", g);
+  });
+}
+/** Borra un pago de alquiler y su gasto: el período vuelve a estar pendiente. */
+export const borrarPagoAlquiler = (pg: PagoAlquiler) =>
+  enTransaccion(["pagosAlquiler", "movimientos"], (w) => {
+    w.del("pagosAlquiler", pg.id);
+    w.del("movimientos", pg.movimientoId);
+  });
 
 // Cuentas: movimientos (gastos e ingresos) y categorías propias.
 

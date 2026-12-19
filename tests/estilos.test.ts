@@ -98,6 +98,8 @@ test("todo lo que se toca mide 44 px o más (uso con guantes o manos sucias)", (
     ".quick button",
     ".lb-top button",
     ".cumplidos summary",
+    ".detalle-pago summary",
+    "button.row.mas-alq",
     ".fld input",
   ])
     expect(

@@ -118,26 +118,29 @@ for (const sinCSP of [false, true]) {
           await buscar.fill("");
         });
 
-        await test.step("pantalla Potreros y la hoja de un potrero", async () => {
+        await test.step("pantalla Potreros y la de un potrero", async () => {
           await irALista(page);
           await page.getByRole("link", { name: "Potreros" }).click();
           await revisar(page, "Potreros", dialogos);
           await seVeTalCual(page, "Potreros", "Potrero actual", c("potrero"));
           await seVeTalCual(page, "Potreros", "Nuevo potrero", c("potreroNuevo"));
           await page
-            .locator('[data-act="pot-abrir"]')
+            .locator('[data-v^="potrero-"]')
             .filter({ hasText: c("potreroNuevo") })
             .click();
-          await revisar(page, "hoja de un potrero", dialogos);
+          await revisar(page, "pantalla de un potrero", dialogos);
           await expect(
-            hoja(page).getByLabel("Nombre"),
-            "[hoja de un potrero] el nombre no vuelve tal cual en el campo",
+            titulo(page),
+            "[pantalla de un potrero] el título no muestra el nombre tal cual",
+          ).toHaveText(c("potreroNuevo"));
+          await expect(
+            page.locator("#fp").getByLabel("Nombre"),
+            "[pantalla de un potrero] el nombre no vuelve tal cual en el campo",
           ).toHaveValue(c("potreroNuevo"));
           await expect(
-            hoja(page).getByLabel("Unir con otro potrero").locator("option"),
-            "[hoja de un potrero] el otro potrero no sale tal cual para unir",
+            page.getByLabel("Unir con otro potrero").locator("option"),
+            "[pantalla de un potrero] el otro potrero no sale tal cual para unir",
           ).toHaveText([c("potrero")]);
-          await tocarEnHoja(page, "Cancelar");
         });
 
         await test.step("Cuentas: categoría nueva y detalle de un gasto", async () => {
@@ -172,6 +175,61 @@ for (const sinCSP of [false, true]) {
             "[hoja de una categoría] el nombre no vuelve tal cual en el campo",
           ).toHaveValue(c("cat"));
           await tocarEnHoja(page, "Cancelar");
+        });
+
+        await test.step("alquiler: potrero alquilado → Pendientes → Pagar → el pago en Cuentas", async () => {
+          await irALista(page);
+          await page.getByRole("link", { name: "Potreros" }).click();
+          await page
+            .locator('[data-v^="potrero-"]')
+            .filter({ hasText: c("potreroNuevo") })
+            .click();
+          const fp = page.locator("#fp");
+          await fp.getByRole("radio", { name: "Alquilado", exact: true }).check();
+          await fp.getByLabel("Tarifa por cabeza al mes (₡)").fill("10000");
+          await fp.getByLabel("Día de pago").selectOption("31");
+          await fp.getByRole("radio", { name: /^Por días/ }).check();
+          await fp.getByLabel("Alquilado desde").fill("2026-02-01");
+          await revisar(page, "pantalla de un potrero alquilado", dialogos);
+          await fp.getByRole("button", { name: "Guardar" }).click();
+          await expect(page).toHaveURL(/#potreros$/);
+          await revisar(page, "Potreros con uno alquilado", dialogos);
+          await pestana(page, "Pendientes");
+          await revisar(page, "Pendientes con alquiler", dialogos);
+          await seVeTalCual(page, "Pendientes", "Potrero alquilado", c("potreroNuevo"));
+          // El del 28 feb ya venció (y el animal entró hoy: ₡0): se paga lo que se escriba.
+          await page.locator('[data-act="alq-pagar"]').first().click();
+          await revisar(page, "hoja de pagar", dialogos);
+          await expect(
+            hoja(page).getByRole("heading"),
+            "[hoja de pagar] el potrero no sale tal cual",
+          ).toHaveText("Pagar alquiler de " + c("potreroNuevo"));
+          await hoja(page).getByLabel("Monto pagado (₡)").fill("1000");
+          await tocarEnHoja(page, "Marcar pagado");
+          await expect(page.locator(".overlay")).toHaveCount(0);
+          await pestana(page, "Cuentas");
+          await page.locator('[data-act="mov-edit"][data-id^="alq_"]').click();
+          await revisar(page, "hoja de un pago de alquiler", dialogos);
+          await hoja(page).getByLabel("Detalle (opcional)").fill(c("detallePago"));
+          await tocarEnHoja(page, "Guardar");
+          await expect(page.locator(".overlay")).toHaveCount(0);
+          await revisar(page, "Cuentas con el alquiler", dialogos);
+          await seVeTalCual(page, "Cuentas", "Potrero del pago", c("potreroNuevo"));
+          await seVeTalCual(page, "Cuentas", "Detalle del pago", c("detallePago"));
+          await page.locator('[data-act="mov-edit"][data-id^="alq_"]').click();
+          await expect(
+            hoja(page).getByLabel("Detalle (opcional)"),
+            "[hoja de un pago] el detalle no vuelve tal cual en el campo",
+          ).toHaveValue(c("detallePago"));
+          await tocarEnHoja(page, "Cancelar");
+          // La pantalla del potrero, con su pago.
+          await irALista(page);
+          await page.getByRole("link", { name: "Potreros" }).click();
+          await page
+            .locator('[data-v^="potrero-"]')
+            .filter({ hasText: c("potreroNuevo") })
+            .click();
+          await revisar(page, "pantalla de un potrero con pagos", dialogos);
         });
 
         await test.step("Pendientes", async () => {

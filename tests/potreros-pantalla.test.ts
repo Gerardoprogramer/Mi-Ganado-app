@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// Pantalla Potreros: renombrar (cambia en todos los animales y registros, que lo apuntan por id),
-// nombre repetido o vacío, unir dos potreros, borrar solo si nadie lo usa, el aviso de parecidos,
-// y el «Nuevo potrero» de un registro, que usa el que existe o crea uno.
+// Pantalla Potreros y la de cada potrero (#potrero-<id>): renombrar (cambia en todos los animales y
+// registros, que lo apuntan por id), nombre repetido o vacío, unir dos potreros, borrar solo si nadie
+// lo usa, archivar, el aviso de parecidos, y el «Nuevo potrero» de un registro, que usa el que existe
+// o crea uno.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
@@ -23,15 +24,18 @@ const idDe = (nombre: string) => S.potreros.find((p) => p.nombre === nombre)!.id
 const esperar = async () => {
   for (let i = 0; i < 8; i++) await tanda();
 };
-/** Abre la hoja del potrero con ese nombre en la pantalla Potreros. */
+/** Abre la pantalla del potrero con ese nombre, tocándolo en la pantalla Potreros. */
 async function abrir(nombre: string) {
   await ir("potreros");
-  tocar('[data-act="pot-abrir"][data-id="' + idDe(nombre) + '"]');
-  await tanda();
+  tocar('[data-act="go"][data-v="potrero-' + idDe(nombre) + '"]');
+  await esperar();
+  expect(location.hash).toBe("#potrero-" + idDe(nombre));
 }
+/** Escribe el nombre y guarda: en la pantalla del potrero, o en la hoja «Agregar potrero» si está abierta. */
 const enviar = async (nombre: string) => {
-  $<HTMLInputElement>(".sheet #p-nom")!.value = nombre;
-  $<HTMLFormElement>(".sheet form")!.requestSubmit();
+  const dentro = $(".sheet") ? ".sheet " : "#fp ";
+  $<HTMLInputElement>(dentro + "#p-nom")!.value = nombre;
+  $<HTMLFormElement>(dentro === "#fp " ? "#fp" : ".sheet form")!.requestSubmit();
   await esperar();
 };
 /** Toca el botón de la hoja de confirmar que está arriba. */
@@ -45,9 +49,12 @@ test("la lista muestra cada potrero con sus animales en finca, y se llega desde 
   await ir("");
   expect($<HTMLAnchorElement>('a[href="#potreros"]')!.textContent).toBe("Potreros");
   await ir("potreros");
-  const filasP = [...document.querySelectorAll('[data-act="pot-abrir"]')].map((b) => b.textContent);
+  const filasP = [...document.querySelectorAll('[data-v^="potrero-"]')].map((b) => b.textContent);
   // El de «Potrero sur» (arete 55) está vendido: cuenta solo los que están en finca.
-  expect(filasP).toEqual(["Potrero norte1 animal en finca", "Potrero sur0 animales en finca"]);
+  expect(filasP).toEqual([
+    "Potrero norte1 animal en fincaPropio",
+    "Potrero sur0 animales en fincaPropio",
+  ]);
 });
 
 test("renombrar cambia el nombre en todos lados sin tocar animales ni registros", async () => {
@@ -56,6 +63,7 @@ test("renombrar cambia el nombre en todos lados sin tocar animales ni registros"
   await abrir("Potrero norte");
   await enviar("  La Loma ");
   expect((await filas("potreros")).find((p) => p.id === idDe("La Loma"))!.nombre).toBe("La Loma");
+  expect(location.hash).toBe("#potreros");
   expect(await filas("animals")).toEqual(antesA);
   expect(await filas("events")).toEqual(antesE);
   await ir("animal-a1");
@@ -66,18 +74,22 @@ test("renombrar cambia el nombre en todos lados sin tocar animales ni registros"
 test("un nombre exacto que ya existe no se guarda: lo dice en el campo, con aria-invalid", async () => {
   await abrir("Potrero norte");
   await enviar("Potrero sur");
-  const err = $(".sheet #p-error")!;
+  const err = $("#p-nom-error")!;
   expect(err.hidden).toBe(false);
   expect(err.textContent).toBe(NOMBRE_REPETIDO);
-  expect($(".sheet #p-nom")!.getAttribute("aria-invalid")).toBe("true");
-  expect($(".sheet #p-nom")!.getAttribute("aria-describedby")).toBe("p-error");
+  expect($("#p-nom")!.getAttribute("aria-invalid")).toBe("true");
+  expect($("#p-nom")!.getAttribute("aria-describedby")).toBe("p-nom-error");
+  expect(document.activeElement).toBe($("#p-nom"));
   expect((await filas("potreros")).map((p) => p.nombre).sort()).toEqual([
     "Potrero norte",
     "Potrero sur",
   ]);
   // Al escribir, el error se quita.
-  $<HTMLInputElement>(".sheet #p-nom")!.dispatchEvent(new Event("input", { bubbles: true }));
+  $<HTMLInputElement>("#p-nom")!.dispatchEvent(new Event("input", { bubbles: true }));
   expect(err.hidden).toBe(true);
+  // Vacío tampoco.
+  await enviar("   ");
+  expect(err.textContent).toBe("Escribe el nombre del potrero.");
 });
 
 test("el mismo nombre con otras mayúsculas sí se puede (lo decide el usuario)", async () => {
@@ -105,8 +117,8 @@ test("unir: animales y registros pasan al otro potrero, el primero desaparece, y
     sur = idDe("Potrero sur");
   ui.potrero = norte;
   await abrir("Potrero norte");
-  $<HTMLSelectElement>(".sheet #p-unir")!.value = sur;
-  tocar('.sheet [data-x="unir"]');
+  $<HTMLSelectElement>("#p-unir")!.value = sur;
+  tocar('[data-act="pot-unir"]');
   await tanda();
   expect(document.body.textContent).toContain("¿Unir «Potrero norte» con «Potrero sur»?");
   await confirmar();
@@ -120,22 +132,61 @@ test("unir: animales y registros pasan al otro potrero, el primero desaparece, y
 
 test("un potrero en uso no se puede borrar: lo dice y ofrece unir", async () => {
   await abrir("Potrero norte");
-  expect($('.sheet [data-x="del"]')).toBeNull();
-  expect($(".sheet .zona-borrar")!.textContent).toContain(
-    "No se puede borrar: lo usan 1 animal y 1 registro",
+  expect($('[data-act="pot-borrar"]')).toBeNull();
+  expect($(".acciones-potrero")!.textContent).toContain(
+    "No se puede borrar: lo usan 1 animal y 1 registro. Puedes unirlo con otro.",
   );
   await expect(borrarPotrero(idDe("Potrero norte"))).rejects.toBeInstanceOf(PotreroEnUso);
   expect((await filas("potreros")).length).toBe(2);
 });
 
 test("un potrero que nadie usa se borra (con confirmación)", async () => {
-  await put("potreros", { id: "libre", creado: 1, nombre: "Libre", tipo: "propio" });
-  S.potreros.push({ id: "libre", creado: 1, nombre: "Libre", tipo: "propio" });
+  await put("potreros", {
+    id: "libre",
+    creado: 1,
+    nombre: "Libre",
+    tipo: "propio",
+    archivado: false,
+  });
+  S.potreros.push({ id: "libre", creado: 1, nombre: "Libre", tipo: "propio", archivado: false });
   await abrir("Libre");
-  tocar('.sheet [data-x="del"]');
+  tocar('[data-act="pot-borrar"]');
   await tanda();
   await confirmar();
   expect((await filas("potreros")).map((p) => p.id)).not.toContain("libre");
+  expect(location.hash).toBe("#potreros");
+});
+
+test("archivar: solo sin animales en finca; sale aparte en la lista y no se ofrece en el formulario", async () => {
+  await abrir("Potrero norte");
+  expect($('[data-act="pot-archivar"]')).toBeNull();
+  expect($(".acciones-potrero")!.textContent).toContain(
+    "Para archivarlo, primero pasa a otro potrero sus 1 animal en finca.",
+  );
+  await abrir("Potrero sur");
+  tocar('[data-act="pot-archivar"]');
+  await esperar();
+  expect((await filas("potreros")).find((p) => p.id === idDe("Potrero sur"))!.archivado).toBe(true);
+  expect($('[data-act="pot-desarchivar"]')).not.toBeNull();
+  await ir("potreros");
+  expect($(".sub")!.textContent).toBe("1 potrero · 1 archivado");
+  expect(document.body.textContent).toContain("Propio · archivado");
+  await ir("editar-a1");
+  expect(
+    [...document.querySelectorAll("datalist option")].map((o) => o.getAttribute("value")),
+  ).not.toContain("Potrero sur");
+  // Volver a usarlo.
+  await abrir("Potrero sur");
+  tocar('[data-act="pot-desarchivar"]');
+  await esperar();
+  expect((await filas("potreros")).find((p) => p.id === idDe("Potrero sur"))!.archivado).toBe(
+    false,
+  );
+});
+
+test("un potrero que no existe muestra «Potrero no encontrado»", async () => {
+  await ir("potrero-no-existe");
+  expect($("h1")!.textContent).toBe("Potrero no encontrado");
 });
 
 test("unir es una sola operación: si falla a mitad, no cambia nada", async () => {
@@ -157,8 +208,20 @@ test("unir es una sola operación: si falla a mitad, no cambia nada", async () =
 });
 
 test("aviso de potreros que parecen el mismo (solo cambian mayúsculas o tildes)", async () => {
-  await put("potreros", { id: "x", creado: 1, nombre: "potrero norte", tipo: "propio" });
-  S.potreros.push({ id: "x", creado: 1, nombre: "potrero norte", tipo: "propio" });
+  await put("potreros", {
+    id: "x",
+    creado: 1,
+    nombre: "potrero norte",
+    tipo: "propio",
+    archivado: false,
+  });
+  S.potreros.push({
+    id: "x",
+    creado: 1,
+    nombre: "potrero norte",
+    tipo: "propio",
+    archivado: false,
+  });
   await ir("potreros");
   expect($(".banner")!.textContent).toMatch(
     /^Parecen el mismo potrero: «(Potrero norte» y «potrero norte|potrero norte» y «Potrero norte)»\. Toca uno/,

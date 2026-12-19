@@ -2,7 +2,14 @@
 // en cada "Cambio de potrero". Aquí está lo que pasa ese texto a potreros, sin tocar la base: lo usan
 // la migración v4, la lectura de respaldos v1 y v2, Combinar al restaurar y los formularios.
 import { norm, uid } from "../lib/text";
-import type { Animal, AnimalConTexto, Evento, EventoConTexto, Potrero } from "./types";
+import type {
+  Animal,
+  AnimalConTexto,
+  Evento,
+  EventoConTexto,
+  Potrero,
+  PotreroSinArchivo,
+} from "./types";
 
 /** cyrb53: hash de 53 bits, sin dependencias. Solo para dar un id estable a un nombre. */
 function cyrb53(s: string) {
@@ -35,7 +42,7 @@ const nombreDeTexto = (v: unknown) =>
  * `creado` del potrero: el más viejo de las filas que lo usan (0 si ninguna lo trae).
  */
 export class PotrerosDeTexto {
-  private porNombre = new Map<string, Potrero>();
+  private porNombre = new Map<string, PotreroSinArchivo>();
   private ids = new Set<string>();
   /** `idDe`: cómo se calcula el id de un nombre (las pruebas fuerzan un choque de hash). */
   constructor(private idDe = idDeNombre) {}
@@ -57,7 +64,7 @@ export class PotrerosDeTexto {
     return p.id;
   }
   /** Los potreros, en el orden en que aparecieron. */
-  potreros(): Potrero[] {
+  potreros(): PotreroSinArchivo[] {
     return [...this.porNombre.values()].map((p) => ({
       ...p,
       creado: Number.isFinite(p.creado) ? p.creado : 0,
@@ -92,7 +99,8 @@ export function desdeTexto(animals: AnimalConTexto[], events: EventoConTexto[]) 
  * - Otro id pero el mismo nombre exacto que uno que ya queda: se usa ese y no se crea otro igual
  *   (dos celulares que crearon «Norte» por separado).
  * - Lo demás se agrega.
- * Devuelve los potreros que hay que guardar y los animales y registros del archivo con los ids ya cambiados.
+ * Devuelve los potreros que hay que guardar, los animales y registros del archivo con los ids ya
+ * cambiados, y `cambio` (id del archivo → id del celular) para los pagos de alquiler (combinarPagos).
  */
 export function combinarPotreros(
   existentes: Potrero[],
@@ -118,6 +126,7 @@ export function combinarPotreros(
   const nuevoId = (id: string) => cambio.get(id) ?? id;
   return {
     potreros: guardar,
+    cambio,
     animals: r.animals.map((a) =>
       cambio.has(a.potreroId) ? { ...a, potreroId: nuevoId(a.potreroId) } : a,
     ),
@@ -131,6 +140,7 @@ export function combinarPotreros(
  * El potrero que el usuario escribió en un formulario. Sin espacios en los bordes; vacío es «sin potrero».
  * Primero el de nombre exacto; si no hay, uno que solo cambie en mayúsculas o tildes (para no crear
  * «la loma» al lado de «La Loma»); si no, uno nuevo, que `nuevo` trae para guardarlo junto con lo demás.
+ * Si el que se encontró está archivado, vuelve a usarse: `nuevo` lo trae sin archivar.
  */
 export function resolverPotrero(
   texto: string,
@@ -139,14 +149,18 @@ export function resolverPotrero(
 ): { id: string; nuevo: Potrero | null } {
   const nombre = texto.trim();
   if (!nombre) return { id: "", nuevo: null };
+  const usar = (p: Potrero) => ({
+    id: p.id,
+    nuevo: p.archivado ? { ...p, archivado: false } : null,
+  });
   const exacto = potreros.find((p) => p.nombre === nombre);
-  if (exacto) return { id: exacto.id, nuevo: null };
+  if (exacto) return usar(exacto);
   const k = norm(nombre);
   const parecido = potreros
     .filter((p) => norm(p.nombre) === k)
     .sort((a, b) => a.creado - b.creado || a.id.localeCompare(b.id))[0];
-  if (parecido) return { id: parecido.id, nuevo: null };
-  const nuevo: Potrero = { id: uid(), creado: ahora, nombre, tipo: "propio" };
+  if (parecido) return usar(parecido);
+  const nuevo: Potrero = { id: uid(), creado: ahora, nombre, tipo: "propio", archivado: false };
   return { id: nuevo.id, nuevo };
 }
 

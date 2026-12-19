@@ -2,6 +2,7 @@ import { S } from "../state";
 import { today } from "../lib/dates";
 import type { Animal, Foto } from "./types";
 import { categoriaDe } from "./cuentas";
+import { alquileresPorPagar, contexto, vencidosAlquiler } from "./alquiler";
 
 export const byId = (id: string | null) => S.animals.find((a) => a.id === id);
 // Fotos agrupadas por animal y ordenadas. Se arman una vez por render (el router y la lista llaman a
@@ -48,4 +49,15 @@ export const pendientes = () =>
   S.reminders
     .filter((r) => !r.hecho && byId(r.animalId) && byId(r.animalId)!.estado === "finca")
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
+/** Recordatorios para hoy o vencidos. */
 export const urgentes = () => pendientes().filter((r) => r.fecha <= today()).length;
+/** Pagos de alquiler vencidos (vencen hoy o antes) de potreros sin archivar. */
+export const alquileresVencidos = (hoy = today()) =>
+  vencidosAlquiler(
+    alquileresPorPagar(
+      S.potreros,
+      S.pagosAlquiler,
+      contexto(S.animals, S.events, S.movimientos),
+      hoy,
+    ),
+  );

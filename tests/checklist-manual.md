@@ -39,6 +39,22 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] Nombre repetido exacto: el error sale debajo del campo y VoiceOver lo lee.
 - [ ] «La Loma» y «la loma»: sale el aviso «Parecen el mismo potrero»; «Unir con otro potrero» los junta y el aviso se va.
 - [ ] Un potrero en uso no muestra «Borrar»; uno sin animales ni registros sí (con confirmación).
+- [ ] Tocar un potrero abre su pantalla; con el teclado abierto los seis campos del alquiler se pueden llenar y «Guardar» se alcanza.
+- [ ] Archivar: no deja si tiene animales en finca; archivado sale aparte en Potreros y no se ofrece en el formulario; escribir su nombre en la ficha lo vuelve a usar.
+
+## Alquiler de potreros
+
+- [ ] Por días (prorrateo), verificable con calculadora: «La Loma» alquilado, ₡10 000 por cabeza al mes, día de pago 31, desde el 31 ene 2026. Animal A con «Cambio de potrero» a La Loma el 15 ene; animal B el 10 feb. Pendientes, pago del 28 feb: período del 31 ene al 27 feb, 28 días. A: 28 días → ₡10 000. B: del 10 al 27 feb = 18 días → 10 000 × 18 ÷ 28 = 6428,57 → ₡6 429. Total ₡16 429, 2 cabezas.
+- [ ] Por cabezas (presentes), verificable con calculadora: «El Bajo» alquilado, ₡12 000, día de pago 5, desde el 6 feb 2026. Animal C entra el 20 feb; animal D entra el 20 feb y muere el 5 mar. Pago del 5 mar: 1 cabeza (D murió el día del pago, no cuenta) → ₡12 000. El del 5 abr sale «estimado» con las cabezas de hoy, sin «Pagar».
+- [ ] Febrero con día de pago 29, 30 o 31 vence el 28 (o el 29 en año bisiesto).
+- [ ] «Pagar» abre la hoja con el monto ya puesto; cambiarlo y «Marcar pagado»: el gasto «Alquiler de potrero» sale en Cuentas con el potrero y las cabezas.
+- [ ] Tocar ese gasto en Cuentas: cambiar el monto cambia el pago; «Borrar este pago» pide confirmación y el período vuelve a Pendientes.
+- [ ] Corregir la fecha de entrada de un animal después de pagar: Cuentas dice «Con el historial de hoy daría ₡X (pagaste ₡Y)» y no cambia nada.
+- [ ] Un «desde» de hace varios meses: al guardar ofrece «Pagos al día hasta» ya puesto; el segundo «Guardar» guarda.
+- [ ] Con pagos, el potrero no muestra «Borrar» ni «Unir» y dice «Tiene pagos registrados: archívalo en vez de borrarlo.»; volver a «Propio» da el error debajo y VoiceOver lo lee.
+- [ ] VoiceOver: el botón «Pagar» se lee «Pagar alquiler de La Loma, vence el 28 feb 2026»; los montos, «16429 colones»; la pestaña, «…, 1 pago de alquiler».
+- [ ] Letra al máximo: la fila de pago, la hoja de pagar y la pantalla del potrero sin texto cortado; los botones miden 44 px.
+- [ ] Antes del merge, en la vista previa de Netlify: restaurar un respaldo real (de la app publicada) con «Reemplazar»; todo sigue ahí, los potreros quedan propios y sin archivar, y un respaldo nuevo se restaura bien en otro navegador.
 - [ ] Registro con «Recordarme repetir en (días)» crea el recordatorio; «1 mes», «3 meses», «6 meses» y «1 año» llenan los días.
 - [ ] En un registro nuevo, «Usados antes» muestra los detalles de ese tipo ya usados; tocar uno lo pone en Detalle.
 - [ ] Eliminar animal borra fotos, registros y recordatorios.
@@ -73,7 +89,8 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 
 ## Pendientes
 
-- [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña.
+- [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).
+- [ ] Con muchos pagos vencidos de un potrero: salen los 3 más viejos y «y N pagos vencidos más».
 - [ ] Marcar hecho y desmarcar.
 
 ## Respaldo

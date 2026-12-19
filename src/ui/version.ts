@@ -15,7 +15,12 @@ export interface Pantalla {
 }
 
 export function puedeAvisar(p: Pantalla) {
-  return !p.trabajo && p.hojas === 0 && !p.visor && !/^(nuevo$|editar-|venta$|venta-)/.test(p.ruta);
+  return (
+    !p.trabajo &&
+    p.hojas === 0 &&
+    !p.visor &&
+    !/^(nuevo$|editar-|venta$|venta-|potrero-)/.test(p.ruta)
+  );
 }
 export function pantallaActual(): Pantalla {
   return {

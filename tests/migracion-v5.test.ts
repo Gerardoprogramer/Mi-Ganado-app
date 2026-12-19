@@ -15,13 +15,18 @@ import {
   escribir,
   leerTodo,
   revisarSinCambios,
+  sinArchivadoV7,
   sinOrigenV6,
   TABLAS_V4,
 } from "./migracion-ayudas";
 
 const r1 = desdeV1(leerRespaldo(TEXTO));
 // Los animales como eran en la v4 y la v5: sin origen (llegó con la v6).
-const v1 = { ...r1, animals: r1.animals.map(({ origen: _, ...a }) => a) };
+const v1 = {
+  ...r1,
+  potreros: r1.potreros.map(({ archivado: _, ...p }) => p),
+  animals: r1.animals.map(({ origen: _, ...a }) => a),
+};
 const data = leerRespaldo(TEXTO);
 const jpeg = (n: number) =>
   new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, n])], { type: "image/jpeg" });
@@ -96,7 +101,9 @@ async function baseV4() {
 }
 const abrirApp = async () => {
   setDB(await openDB());
-  return sinOrigenV6(await leerTodo(db!, [...TABLAS_V4, "categorias", "movimientos"]));
+  return sinArchivadoV7(
+    sinOrigenV6(await leerTodo(db!, [...TABLAS_V4, "categorias", "movimientos"])),
+  );
 };
 
 beforeEach(() => {
@@ -136,6 +143,9 @@ test("los datos sueltos siguen ahí y se siguen contando igual", async () => {
     reminders: ["rem-huerfano"],
     movimientos: [],
     ventasSinIngreso: [],
+    pagosSinGasto: [],
+    gastosSinPago: [],
+    pagos: [],
   });
 });
 

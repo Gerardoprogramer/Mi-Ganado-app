@@ -25,7 +25,9 @@ import { hojaProgreso } from "./ui/progreso";
 import { empezarTrabajo } from "./lib/ocupado";
 import { eventSheet } from "./sheets/event";
 import { remSheet } from "./sheets/reminder";
-import { nuevoPotreroSheet, potreroSheet } from "./sheets/potrero";
+import { nuevoPotreroSheet } from "./sheets/potrero";
+import { accionPotrero, esAccionPotrero, initPotreroEntradas } from "./acciones-potrero";
+import { pagoSheet } from "./sheets/pago";
 import { movimientoSheet } from "./sheets/movimiento";
 import { categoriaSheet, nuevaCategoriaSheet } from "./sheets/categoria";
 import { openLightbox } from "./ui/lightbox";
@@ -80,6 +82,8 @@ export function initActions() {
         // El ingreso de una venta se ve en la venta; el precio de compra, en la ficha del animal.
         if (m?.origen === "venta") go("ver-venta-" + m.refId);
         else if (m?.origen === "compra") go("animal-" + m.animalId);
+        // El gasto de un alquiler es su pago: se cambia o se borra junto con él.
+        else if (m?.origen === "alquiler") pagoSheet(m.refId);
         else if (m) movimientoSheet(m.tipo, m);
         break;
       }
@@ -120,9 +124,6 @@ export function initActions() {
         break;
       case "pot-nuevo":
         nuevoPotreroSheet();
-        break;
-      case "pot-abrir":
-        potreroSheet(t.dataset.id!);
         break;
       case "rem-new":
         remSheet(aid);
@@ -284,10 +285,12 @@ export function initActions() {
         }
         break;
       default:
-        await accionVenta(act, t);
+        if (esAccionPotrero(act)) await accionPotrero(act, t);
+        else await accionVenta(act, t);
     }
   });
   initVentaEntradas();
+  initPotreroEntradas();
   document.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;
     if (el.id === "q") {

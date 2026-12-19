@@ -5,7 +5,7 @@
 // texto de antes, y «Unir potreros» junta los que solo cambian en mayúsculas.
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { FOTO_1, HOY, irALista, sinUpgradeEnWebKit, tocarEnHoja } from "./ayudas";
+import { FOTO_1, HOY, irALista, sinUpgradeEnWebKit } from "./ayudas";
 
 test("un celular con la base v3 abre la versión nueva: migra sin perder nada", async ({ page }) => {
   const errores: string[] = [];
@@ -109,9 +109,12 @@ test("un celular con la base v3 abre la versión nueva: migra sin perder nada", 
         (f) => "potrero" in f,
       ).length,
       fotos: (await todo("full")).map((f) => (f.blob as Blob).size),
-      // De v3 sigue de largo hasta la actual (v6): las cuentas y las ventas llegan vacías.
+      // De v3 sigue de largo hasta la actual (v7): las cuentas, las ventas y los pagos llegan vacíos.
       cuentas: (await todo("categorias")).length + (await todo("movimientos")).length,
       ventas: (await todo("ventas")).length,
+      pagos: (await todo("pagosAlquiler")).length,
+      // v7: cada potrero (los que creó la v4) propio y sin archivar, archivado al final.
+      archivado: (await todo("potreros")).map((p) => [Object.keys(p).at(-1), p.archivado, p.tipo]),
       // v6: cada animal con origen "" al final (después de que la v4 cambió potrero por potreroId).
       origen: (await todo("animals")).map((a) => [
         Object.keys(a).at(-1),
@@ -123,12 +126,17 @@ test("un celular con la base v3 abre la versión nueva: migra sin perder nada", 
     return out;
   });
   expect(base).toEqual({
-    version: 6,
+    version: 7,
     potreros: ["norte", "Norte"].sort(),
     conTexto: 0,
     fotos: [jpeg.length],
     cuentas: 0,
     ventas: 0,
+    pagos: 0,
+    archivado: [
+      ["archivado", false, "propio"],
+      ["archivado", false, "propio"],
+    ],
     origen: base.origen.map(() => ["origen", "", "string"]),
   });
 
@@ -147,15 +155,17 @@ test("un celular con la base v3 abre la versión nueva: migra sin perder nada", 
     await page.getByRole("link", { name: "Potreros" }).click();
     await expect(page.locator(".banner")).toContainText("Parecen el mismo potrero");
     await page
-      .locator('[data-act="pot-abrir"]')
+      .locator('[data-v^="potrero-"]')
       .filter({ hasText: /^norte/ })
       .click();
-    await tocarEnHoja(page, "Unir");
+    await expect(page.locator("#app h1")).toHaveText("norte");
+    await expect(page.getByLabel("Unir con otro potrero").locator("option")).toHaveText(["Norte"]);
+    await page.locator("#app").getByRole("button", { name: "Unir", exact: true }).click();
     await expect(page.locator(".overlay .sheet").last()).toContainText(
       "¿Unir «norte» con «Norte»?",
     );
     await page.locator(".overlay .sheet").last().getByRole("button", { name: "Unir" }).click();
-    await expect(page.locator('[data-act="pot-abrir"]')).toHaveCount(1);
+    await expect(page.locator('[data-v^="potrero-"]')).toHaveCount(1);
     await expect(page.locator(".banner")).toHaveCount(0);
     await irALista(page);
     await expect(tarjeta("102")).toContainText("Norte");

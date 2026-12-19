@@ -17,6 +17,7 @@ const p = (id: string, nombre: string, creado = 1): Potrero => ({
   creado,
   nombre,
   tipo: "propio",
+  archivado: false,
 });
 const animalTexto = (id: string, potrero: string, creado = 1) =>
   ({ id, creado, arete: id, padre: "", potrero, estado: "finca" }) as unknown as AnimalConTexto;
@@ -70,7 +71,9 @@ test("creado del potrero: el de la fila más vieja que lo usa; 0 si ninguna trae
   t.id("B", undefined);
   t.id("B", -1);
   t.id("B", Number.NaN);
-  expect(t.potreros()).toEqual([p(idDeNombre("A"), "A", 20), p(idDeNombre("B"), "B", 0)]);
+  // Del texto de antes salen sin `archivado`: lo pone la migración v7 (o la lectura del respaldo).
+  const sin = ({ archivado: _, ...x }: Potrero) => x;
+  expect(t.potreros()).toEqual([sin(p(idDeNombre("A"), "A", 20)), sin(p(idDeNombre("B"), "B", 0))]);
 });
 
 test("si dos nombres dieran el mismo id, el segundo lleva un número y no se pisan", () => {
@@ -179,7 +182,13 @@ test("formulario: si hay varios parecidos manda el exacto, y si no, el más viej
 
 test("formulario: un nombre nuevo trae el potrero nuevo (propio, sin espacios en los bordes)", () => {
   const r = resolverPotrero("  Potrero nuevo ", [p("n", "Norte")], 1234);
-  expect(r.nuevo).toEqual({ id: r.id, creado: 1234, nombre: "Potrero nuevo", tipo: "propio" });
+  expect(r.nuevo).toEqual({
+    id: r.id,
+    creado: 1234,
+    nombre: "Potrero nuevo",
+    tipo: "propio",
+    archivado: false,
+  });
   expect(r.id).not.toMatch(/-/); // id de uid(): no choca con los del texto de antes
 });
 
