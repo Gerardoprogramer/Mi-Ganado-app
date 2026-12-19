@@ -272,7 +272,10 @@ test("datos sueltos nuevos: compra sin animal, ingreso de venta sin venta y vent
   await put("movimientos", { ...ingresoDeVenta(venta("vx", ["a2"])) });
   await put("ventas", v); // sin su ingreso
   const h = await contarHuerfanos();
-  expect(h.movimientos.map(String).sort((a, b) => a.localeCompare(b))).toEqual(["compra_borrado", "venta_vx"]);
+  expect(h.movimientos.map(String).sort((a, b) => a.localeCompare(b))).toEqual([
+    "compra_borrado",
+    "venta_vx",
+  ]);
   expect(h.ventasSinIngreso).toEqual([v]);
   expect(totalHuerfanos(h)).toBe(3);
   expect((await filas("movimientos")).length).toBe(2); // contar no borra

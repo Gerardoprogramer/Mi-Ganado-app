@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // axe-core sobre cada pantalla y cada hoja de la app, con datos de ejemplo: cero fallas WCAG A/AA.
 import { beforeEach, expect, test } from "vitest";
-import { montarApp, ir, tocar, tanda, fallasAxe } from "./a11y-entorno";
+import { montarApp, ir, tocar, tanda, fallasAxe, conVentasEjemplo } from "./a11y-entorno";
 
 beforeEach(montarApp);
 
@@ -137,4 +137,64 @@ test("las filas del historial y de recordatorios, y la portada, se pueden enfoca
     el.focus();
     expect(document.activeElement, sel).toBe(el);
   }
+});
+
+test.each([
+  ["Vender, paso 1 (elegir)", "venta", 1],
+  ["Vender desde la ficha, paso 2 (pesos y precios)", "venta-a1", 2],
+])("%s no tiene fallas", async (_, hash, paso) => {
+  await ir(hash);
+  const { ui } = await import("../src/state");
+  expect(ui.venta?.paso).toBe(paso);
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test("la venta con errores en el paso 1 y en el paso 2, y el paso 3 (revisar) no tienen fallas", async () => {
+  await ir("venta");
+  tocar('[data-act="venta-paso"][data-v="2"]');
+  await tanda();
+  expect(document.querySelector<HTMLElement>("#v-error")!.hidden).toBe(false);
+  expect(await fallasAxe()).toEqual([]);
+  const casilla = document.querySelector<HTMLInputElement>(".v-elegir")!;
+  casilla.click();
+  tocar('[data-act="venta-paso"][data-v="2"]');
+  await tanda();
+  const peso = document.querySelector<HTMLInputElement>(".v-peso")!;
+  peso.value = "1.200";
+  peso.dispatchEvent(new Event("input", { bubbles: true }));
+  tocar('[data-act="venta-paso"][data-v="3"]');
+  await tanda();
+  expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+  peso.value = "452,5";
+  peso.dispatchEvent(new Event("input", { bubbles: true }));
+  const precio = document.querySelector<HTMLInputElement>(".v-precio")!;
+  precio.value = "1215";
+  precio.dispatchEvent(new Event("input", { bubbles: true }));
+  tocar('[data-act="venta-paso"][data-v="3"]');
+  await tanda();
+  expect(document.querySelector("#v-comprador")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+  const { ui } = await import("../src/state");
+  ui.venta = null;
+});
+
+test.each([
+  ["una venta guardada (ganancia y «Sin precio de compra»)", "ver-venta-venta1"],
+  ["la ficha de un animal vendido en una venta, con compra", "animal-a1"],
+  ["el formulario de un animal vendido en una venta (estado fijo, precio de compra)", "editar-a1"],
+  ["Cuentas con la venta y la compra", "cuentas"],
+])("%s no tiene fallas", async (_, hash) => {
+  await conVentasEjemplo();
+  await ir(hash);
+  expect(await fallasAxe()).toEqual([]);
+});
+
+test("la confirmación de «Borrar venta» no tiene fallas", async () => {
+  await conVentasEjemplo();
+  await ir("ver-venta-venta1");
+  tocar('[data-act="venta-borrar"]');
+  await tanda();
+  expect(document.querySelector(".overlay")).not.toBeNull();
+  expect(await fallasAxe()).toEqual([]);
 });

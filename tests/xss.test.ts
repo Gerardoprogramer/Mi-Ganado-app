@@ -156,3 +156,66 @@ test("cuentas envenenadas (detalle, nombre e id de categoría, id del movimiento
   ui.periodo = { tipo: "rango", desde: FX, hasta: FX };
   sinInyeccion(viewCuentas("2026-01-15"));
 });
+
+// Compras y ventas: comprador, notas, arete y nombre copiados en la venta, ids de la venta y del
+// animal, y el precio de compra en la ficha y el formulario.
+test("ventas envenenadas (comprador, notas, arete, nombre, ids) en la venta, la ficha, el formulario y Cuentas", async () => {
+  const { viewVenta, viewVerVenta, listaElegirHTML, gananciaHTML } =
+    await import("../src/views/venta");
+  const { borradorVenta } = await import("../src/model/ventas");
+  const a = animal({ arete: X, nombre: X, estado: "vendido", origen: "comprado" });
+  const venta = {
+    id: X,
+    creado: 1,
+    fecha: "2026-01-01",
+    comprador: X,
+    notas: X,
+    total: 549788,
+    movimientoId: "venta_" + X,
+    lineas: [
+      { animalId: X, arete: X, nombre: X, pesoDecimas: 4525, precioKilo: 1215, monto: 549788 },
+    ],
+  };
+  const compra = {
+    ...movimiento,
+    id: "compra_" + X,
+    categoriaId: "fija-compra-animales",
+    animalId: X,
+    origen: "compra" as const,
+    detalle: "",
+  };
+  const ingreso = {
+    ...movimiento,
+    id: "venta_" + X,
+    tipo: "ingreso" as const,
+    categoriaId: "fija-venta-animales",
+    origen: "venta" as const,
+    refId: X,
+    detalle: X,
+  };
+  S.animals = [a, animal({ id: "b" + X, arete: X, nombre: X })];
+  S.events = [{ ...evento, animalId: "b" + X, tipo: "Peso", peso: "452,5", fecha: "2026-01-01" }];
+  S.ventas = [venta];
+  S.movimientos = [compra, ingreso];
+  S.categorias = [];
+  sinInyeccion(viewVerVenta(X));
+  sinInyeccion(viewAnimal(X));
+  sinInyeccion(viewForm(X));
+  sinInyeccion(movimientoHTML(compra));
+  sinInyeccion(movimientoHTML(ingreso));
+  expect(gananciaHTML(549788, X)).not.toContain("<img");
+  const b = borradorVenta("2026-01-01", ["b" + X]);
+  b.q = X;
+  b.general = X;
+  b.comprador = X;
+  b.notas = X;
+  b.fecha = FX;
+  b.lineas["b" + X] = { peso: X, precio: X, tocado: true };
+  for (const paso of [1, 2, 3] as const) sinInyeccion(viewVenta({ ...b, paso }, X));
+  sinInyeccion(listaElegirHTML({ ...b, q: "" }));
+  b.lineas["b" + X] = { peso: "452,5", precio: "1215", tocado: true };
+  sinInyeccion(viewVenta({ ...b, paso: 3 }, X));
+  S.ventas = [];
+  S.movimientos = [];
+  S.events = [];
+});
