@@ -56,6 +56,8 @@ export const ui = {
   venta: null as BorradorVenta | null,
   /** Potreros de Pendientes con todos sus vencidos a la vista («y N más»). */
   alqTodos: new Set<string>(),
+  /** A dónde vuelve «‹» desde una venta guardada (#ver-venta-<id>): Cuentas o Reportes. */
+  verVentaVolver: "cuentas" as "cuentas" | "reportes",
   /** Respaldo preparado y listo para compartir o descargar. */
   bk: null as File | null,
 };

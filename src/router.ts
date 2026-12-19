@@ -14,6 +14,7 @@ import { viewPotreros } from "./views/potreros";
 import { viewPotrero } from "./views/potrero";
 import { viewCuentas } from "./views/cuentas";
 import { viewCategorias } from "./views/categorias";
+import { viewReportes } from "./views/reportes";
 import { noSePuedeVenderHTML, viewVenta, viewVerVenta } from "./views/venta";
 import { borradorConDatos, borradorVenta } from "./model/ventas";
 import { byId } from "./model/queries";
@@ -53,7 +54,7 @@ function pantallaVenta(h: string) {
   }
   return viewVenta(ui.venta, ventaVolver);
 }
-// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #potrero-<id>, #nuevo, #animal-<id>, #editar-<id>,
+// Rutas: "" hato, #pendientes, #cuentas, #categorias, #reportes, #ajustes (Respaldo), #potreros, #potrero-<id>, #nuevo, #animal-<id>, #editar-<id>,
 // #venta y #venta-<animalId> (armar una venta), #ver-venta-<id> (una venta guardada).
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
@@ -84,6 +85,8 @@ export function render(keep?: boolean) {
     tab = "cuentas";
   } else if (h === "categorias") {
     app.innerHTML = viewCategorias();
+  } else if (h === "reportes") {
+    app.innerHTML = viewReportes();
   } else if (h === "ajustes") {
     app.innerHTML = viewAjustes();
     tab = "ajustes";
@@ -153,6 +156,8 @@ export function initRouter() {
       ventaVolver = lastHash;
       if (nuevo !== ventaDesde) ui.venta = null;
     }
+    if (nuevo.startsWith("ver-venta-") && !lastHash.startsWith("ver-venta-"))
+      ui.verVentaVolver = lastHash === "reportes" ? "reportes" : "cuentas";
     if (lastHash === "") ui.scroll = window.scrollY;
     vengoDe = lastHash;
     lastHash = location.hash.slice(1);

@@ -286,6 +286,8 @@ export interface Movimiento {
   /** …o una nueva, que se agrega desde la hoja. */
   categoriaNueva?: string;
   detalle?: string;
+  /** «YYYY-MM-DD»; si falta, queda hoy. */
+  fecha?: string;
 }
 /** Anota un gasto o un ingreso desde la pestaña Cuentas, con el dedo. */
 export async function anotar(page: Page, m: Movimiento) {
@@ -300,6 +302,7 @@ export async function anotar(page: Page, m: Movimiento) {
     await expect(h.getByRole("radio", { name: m.categoriaNueva, exact: true })).toBeChecked();
   } else await h.getByRole("radio", { name: m.categoria, exact: true }).check();
   if (m.detalle) await h.getByLabel("Detalle (opcional)").fill(m.detalle);
+  if (m.fecha) await h.getByLabel("Fecha", { exact: true }).fill(m.fecha);
   await h.getByRole("button", { name: "Guardar" }).click();
   await expect(page.locator(".overlay")).toHaveCount(0);
 }

@@ -20,7 +20,7 @@ import {
 } from "../model/ventas";
 import type { Animal, LineaVenta, Venta } from "../model/types";
 import { LIMITES } from "../backup/validar";
-import { S } from "../state";
+import { S, ui } from "../state";
 import { montoHTML } from "./cuentas";
 import { RANGO_FECHA } from "./form";
 
@@ -300,10 +300,15 @@ const lineaGuardadaHTML = (l: LineaVenta) => {
 /** Una venta guardada: sus animales con la ganancia o pérdida de cada uno, el total y «Borrar venta». */
 export function viewVerVenta(id: string | null) {
   const v = S.ventas.find((x) => x.id === id);
-  if (!v)
-    return '<header class="top"><button class="back" data-act="go" data-v="cuentas" aria-label="Volver">‹</button><h1>Venta no encontrada</h1></header>';
+  const volver =
+    '<button class="back" data-act="go" data-v="' +
+    ui.verVentaVolver +
+    '" aria-label="Volver">‹</button>';
+  if (!v) return '<header class="top">' + volver + "<h1>Venta no encontrada</h1></header>";
   return (
-    '<header class="top"><button class="back" data-act="go" data-v="cuentas" aria-label="Volver">‹</button><div class="grow"><h1>Venta del ' +
+    '<header class="top">' +
+    volver +
+    '<div class="grow"><h1>Venta del ' +
     esc(fmt(v.fecha)) +
     "</h1>" +
     (v.comprador ? '<div class="sub">' + esc(v.comprador) + "</div>" : "") +

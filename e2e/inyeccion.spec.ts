@@ -312,6 +312,13 @@ for (const sinCSP of [false, true]) {
           await pestana(page, "Cuentas");
           await revisar(page, "Cuentas con la venta", dialogos);
           await seVeTalCual(page, "Cuentas con la venta", "Comprador", c("comprador"));
+          // Reportes del mes: la venta (comprador), el alquiler (potrero) y la ganancia (arete).
+          await page.getByRole("link", { name: "Reportes del período" }).click();
+          await expect(page).toHaveURL(/#reportes$/);
+          await revisar(page, "Reportes", dialogos);
+          await seVeTalCual(page, "Reportes", "Comprador", c("comprador"));
+          await seVeTalCual(page, "Reportes", "Potrero alquilado", c("potreroNuevo"));
+          await seVeTalCual(page, "Reportes", "Arete", c("arete"));
         });
 
         expect(errores, "Errores de JavaScript en la página").toEqual([]);
