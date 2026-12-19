@@ -396,7 +396,7 @@ test("con cuentas en el celular, Reemplazar con un respaldo viejo avisa primero;
   await tocarBoton("Reemplazar todo lo que hay ahora");
   const s = await hojaCon("Este respaldo es de antes de las cuentas");
   expect(s.querySelector("h3")!.textContent).toBe(
-    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos. ¿Reemplazar de todos modos?",
+    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas. ¿Reemplazar de todos modos?",
   );
   await tocarBoton("Cancelar");
   await p;

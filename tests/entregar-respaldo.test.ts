@@ -155,6 +155,7 @@ test("el avance cuenta las fotos; una foto sin completa ni miniatura no entra (n
     estadoFecha: "",
     estadoNota: "",
     notas: "",
+    origen: "",
   } satisfies Animal);
   await put("photos", foto("p1", jpeg(1)));
   await put("photos", foto("p2", jpeg(2)));

@@ -33,7 +33,8 @@ async function datosV3() {
     version: 3,
     fecha: r.fecha,
     potreros: r.potreros,
-    animals: r.animals,
+    // Así venían en el archivo: sin origen (al leerlo se agrega origen "", como la migración v6).
+    animals: r.animals.map(({ origen: _, ...a }) => a),
     events: r.events,
     reminders: r.reminders,
     photos: [],

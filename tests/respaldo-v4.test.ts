@@ -14,7 +14,8 @@ import {
   leerArchivoRespaldo,
   leerRespaldo,
   motivoArchivo,
-  pierdeCuentas,
+  avisoAlReemplazar,
+  AVISO_ANTES_DE_VENTAS,
   preguntaRespaldoHTML,
 } from "../src/backup/restore";
 import { buildBackup } from "../src/backup/export";
@@ -41,7 +42,8 @@ async function datosV4() {
     version: 4,
     fecha: r.fecha,
     potreros: r.potreros,
-    animals: r.animals,
+    // Así venían en el archivo: sin origen (al leerlo se agrega origen "", como la migración v6).
+    animals: r.animals.map(({ origen: _, ...a }) => a),
     events: r.events,
     reminders: r.reminders,
     categorias: r.categorias,
@@ -69,10 +71,10 @@ test("el fixture v4 pasa la validación tal cual y trae las cuentas de ejemplo",
   expect(d.movimientos).toEqual(MOVIMIENTOS_EJEMPLO);
 });
 
-test("esta app conoce hasta el v4; un v5 da VERSION", async () => {
-  expect(VERSION_MAX).toBe(4);
+test("un v6 (de una app más nueva) da VERSION", async () => {
+  expect(VERSION_MAX).toBe(5);
   const d = await datosV4();
-  d.version = 5;
+  d.version = 6;
   const e = await leerArchivoRespaldo(new Blob([await zipDe(d)])).catch((x: unknown) => x);
   expect(motivoArchivo(e)).toBe("VERSION");
 });
@@ -213,15 +215,35 @@ test("Combinar conserva las cuentas del celular, junta categorías por nombre ex
 
 test("el aviso de «antes de las cuentas» sale solo si el archivo no las trae y el celular tiene alguna", () => {
   expect(AVISO_ANTES_DE_CUENTAS).toBe(
-    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos.",
+    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas.",
   );
-  const nada = { movimientos: [], categorias: [] };
+  const manual = { origen: "manual" as const },
+    compra = { origen: "compra" as const };
+  const nada = { movimientos: [], categorias: [], ventas: [] };
   for (const version of [1, 2, 3]) {
-    expect(pierdeCuentas({ version }, nada)).toBe(false);
-    expect(pierdeCuentas({ version }, { ...nada, movimientos: [1] })).toBe(true);
-    expect(pierdeCuentas({ version }, { ...nada, categorias: [1] })).toBe(true);
+    expect(avisoAlReemplazar({ version }, nada)).toBeNull();
+    expect(avisoAlReemplazar({ version }, { ...nada, movimientos: [manual] })).toBe(
+      AVISO_ANTES_DE_CUENTAS,
+    );
+    expect(avisoAlReemplazar({ version }, { ...nada, categorias: [1] })).toBe(
+      AVISO_ANTES_DE_CUENTAS,
+    );
+    expect(avisoAlReemplazar({ version }, { ...nada, ventas: [1] })).toBe(AVISO_ANTES_DE_CUENTAS);
   }
-  expect(pierdeCuentas({ version: 4 }, { movimientos: [1], categorias: [1] })).toBe(false);
+  // Un v4 trae las cuentas: solo se avisa si el celular tiene ventas o precios de compra.
+  expect(
+    avisoAlReemplazar({ version: 4 }, { ...nada, movimientos: [manual], categorias: [1] }),
+  ).toBeNull();
+  expect(AVISO_ANTES_DE_VENTAS).toBe(
+    "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas y precios de compra.",
+  );
+  expect(avisoAlReemplazar({ version: 4 }, { ...nada, ventas: [1] })).toBe(AVISO_ANTES_DE_VENTAS);
+  expect(avisoAlReemplazar({ version: 4 }, { ...nada, movimientos: [manual, compra] })).toBe(
+    AVISO_ANTES_DE_VENTAS,
+  );
+  expect(
+    avisoAlReemplazar({ version: 5 }, { movimientos: [compra], categorias: [1], ventas: [1] }),
+  ).toBeNull();
 });
 
 test("con solo cuentas (sin animales) también se ofrece guardar un respaldo antes de reemplazar, y se cuentan", () => {

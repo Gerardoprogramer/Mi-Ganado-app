@@ -24,6 +24,7 @@ const animal = (id: string, arete: string, extra: Partial<Animal> = {}): Animal 
   estadoFecha: "",
   estadoNota: "",
   notas: "",
+  origen: "",
   ...extra,
 });
 

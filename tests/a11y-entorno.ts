@@ -11,6 +11,12 @@ import { put, clear } from "../src/db/idb";
 import { desdeTexto } from "../src/model/potreros";
 import type { AnimalConTexto, EventoConTexto, Foto, Recordatorio } from "../src/model/types";
 import { CATEGORIAS_EJEMPLO, MOVIMIENTOS_EJEMPLO } from "./cuentas-ejemplo";
+import {
+  animalesConVentas,
+  COMPRAS_EJEMPLO,
+  INGRESOS_VENTA,
+  VENTAS_EJEMPLO,
+} from "./ventas-ejemplo";
 
 let listo = false;
 /** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
@@ -55,7 +61,7 @@ export async function cargarEjemplo() {
   // El fixture es un respaldo v1 (potrero como texto): pasa a potreros como al restaurarlo.
   const d = desdeTexto(structuredClone(f.animals), structuredClone(f.events));
   S.potreros = d.potreros;
-  S.animals = d.animals;
+  S.animals = d.animals.map((a) => ({ ...a, origen: "" }));
   S.events = d.events;
   S.reminders = structuredClone(f.reminders);
   S.photos = f.photos.map(({ data: _, ...p }) => ({
@@ -64,6 +70,7 @@ export async function cargarEjemplo() {
   }));
   S.categorias = structuredClone(CATEGORIAS_EJEMPLO);
   S.movimientos = structuredClone(MOVIMIENTOS_EJEMPLO);
+  S.ventas = [];
   S.lastBackup = null;
   for (const t of [
     "animals",
@@ -74,6 +81,7 @@ export async function cargarEjemplo() {
     "potreros",
     "categorias",
     "movimientos",
+    "ventas",
     "meta",
   ] as const)
     await clear(t);
@@ -90,7 +98,25 @@ export async function cargarEjemplo() {
     estado: "finca",
     potrero: "",
     periodo: { tipo: "rango", desde: "2026-11-01", hasta: "2026-12-31" },
+    venta: null,
   });
+}
+
+/**
+ * Suma las compras y ventas de ejemplo (tests/ventas-ejemplo.ts): a1 comprada y vendida con a4 (nueva)
+ * en la venta «venta1»; a3 nacida en finca. En la base y en S.
+ */
+export async function conVentasEjemplo() {
+  S.animals = animalesConVentas(S.animals);
+  S.movimientos = [
+    ...S.movimientos,
+    ...structuredClone(COMPRAS_EJEMPLO),
+    ...structuredClone(INGRESOS_VENTA),
+  ];
+  S.ventas = structuredClone(VENTAS_EJEMPLO);
+  for (const a of S.animals) await put("animals", a);
+  for (const m of S.movimientos) await put("movimientos", m);
+  for (const v of S.ventas) await put("ventas", v);
 }
 
 /** Cierra hojas y visor que hayan quedado abiertos y va a `hash`. */
@@ -148,6 +174,8 @@ export async function fallasAxe(raiz: Element | Document = document) {
 export async function sinCuentas() {
   S.categorias = [];
   S.movimientos = [];
+  S.ventas = [];
   await clear("categorias");
   await clear("movimientos");
+  await clear("ventas");
 }

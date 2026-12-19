@@ -1,10 +1,20 @@
 import { soltarBorrador } from "./photos/urls";
 import { $, closestFrom, leerForm } from "./lib/dom";
-import type { Animal, Estado, Sexo } from "./model/types";
+import type { Animal, Estado, Movimiento, Origen, Sexo } from "./model/types";
 import { claveArete, uid } from "./lib/text";
 import { today, addMonths } from "./lib/dates";
 import { put } from "./db/idb";
-import { borrarAnimal, borrarTodo, guardarAnimal, potreroAlGuardar } from "./db/repo";
+import {
+  AnimalEnVenta,
+  borrarAnimal,
+  borrarTodo,
+  guardarAnimal,
+  potreroAlGuardar,
+} from "./db/repo";
+import { compraDe, gastoDeCompra, ventaDe } from "./model/ventas";
+import { formatoMonto, leerMonto } from "./model/cuentas";
+import { fmt } from "./lib/dates";
+import { accionVenta, initVentaEntradas, marcarError } from "./acciones-venta";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
 import { S, ui, recargarDatos, requestRender } from "./state";
 import { byId } from "./model/queries";
@@ -20,11 +30,16 @@ import { movimientoSheet } from "./sheets/movimiento";
 import { categoriaSheet, nuevaCategoriaSheet } from "./sheets/categoria";
 import { openLightbox } from "./ui/lightbox";
 import { confirmBox } from "./ui/sheet";
-import { toast, avisarFallo, escuchar } from "./ui/toast";
+import { toast, avisarFallo, avisoError, escuchar } from "./ui/toast";
 import { ajustesExtra, respaldoListoHTML } from "./views/ajustes";
 import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
 import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
 
+/** Mensaje cuando se quiere borrar un animal que está en una venta. */
+const ventaImpideBorrar = (fecha: string) =>
+  "Este animal está en la venta" +
+  (fecha ? " del " + fmt(fecha) : "") +
+  ". Para eliminarlo, borra primero la venta. No se cambió nada.";
 /** Hay un guardado del formulario de animal en curso. */
 let guardando = false;
 /** Se está preparando un respaldo: un segundo toque antes de que salga la hoja de progreso no arma otro. */
@@ -62,7 +77,10 @@ export function initActions() {
         break;
       case "mov-edit": {
         const m = S.movimientos.find((x) => x.id === id);
-        if (m) movimientoSheet(m.tipo, m);
+        // El ingreso de una venta se ve en la venta; el precio de compra, en la ficha del animal.
+        if (m?.origen === "venta") go("ver-venta-" + m.refId);
+        else if (m?.origen === "compra") go("animal-" + m.animalId);
+        else if (m) movimientoSheet(m.tipo, m);
         break;
       }
       case "cat-nueva":
@@ -132,10 +150,17 @@ export function initActions() {
         requestRender(true);
         break;
       }
-      case "del-animal":
+      case "del-animal": {
+        const v = ventaDe(aid!, S.ventas);
+        if (v) {
+          avisoError(ventaImpideBorrar(v.fecha));
+          break;
+        }
+        const c = compraDe(aid!, S.movimientos);
         if (
           await confirmBox(
-            "¿Eliminar este animal con todas sus fotos y registros?",
+            "¿Eliminar este animal con todas sus fotos y registros?" +
+              (c ? " También se borra su precio de compra (" + formatoMonto(c.monto) + ")." : ""),
             "Eliminar",
             true,
           )
@@ -143,13 +168,15 @@ export function initActions() {
           try {
             await borrarAnimal(aid!);
           } catch (x) {
-            avisarFallo(x, "No se pudo eliminar el animal. No se cambió nada.");
+            if (x instanceof AnimalEnVenta) avisoError(ventaImpideBorrar(""));
+            else avisarFallo(x, "No se pudo eliminar el animal. No se cambió nada.");
             break;
           }
           if (await recargarDatos()) toast("Animal eliminado");
           go("");
         }
         break;
+      }
       case "bk-prepare": {
         if (preparando) break;
         preparando = true;
@@ -221,7 +248,7 @@ export function initActions() {
           !(await confirmBox(
             "¿Borrar " +
               (n === 1 ? "1 dato suelto" : n + " datos sueltos") +
-              " de animales que ya no existen? No se puede deshacer.",
+              " de animales, categorías o ventas que ya no existen? No se puede deshacer.",
             "Limpiar",
             true,
           ))
@@ -256,8 +283,11 @@ export function initActions() {
           go("");
         }
         break;
+      default:
+        await accionVenta(act, t);
     }
   });
+  initVentaEntradas();
   document.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;
     if (el.id === "q") {
@@ -265,6 +295,11 @@ export function initActions() {
       renderList();
     }
     limpiarFaltaIdentificacion(el);
+    if (el.id === "f-precio" && el.getAttribute("aria-invalid")) {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+      $("#f-precio-error").hidden = true;
+    }
   });
   // Enter / «Buscar» del teclado: con un solo animal en la lista abre su ficha; si no, esconde el teclado para ver la lista.
   document.addEventListener("keydown", (e) => {
@@ -286,6 +321,7 @@ export function initActions() {
       ui.periodo = { ...ui.periodo, [el.id === "c-desde" ? "desde" : "hasta"]: el.value };
       requestRender(true);
     }
+    if (el.id === "f-origen") $("#compra").hidden = el.value !== "comprado";
     if (el.id === "f-est") {
       $("#salida").hidden = el.value === "finca";
       if (el.value !== "finca" && !$<HTMLInputElement>("#f-ef").value)
@@ -316,6 +352,33 @@ export function initActions() {
       ))
     )
       return;
+    // Animal en una venta: el estado no se cambia aquí (se borra la venta para devolverlo a la finca).
+    const enVenta = old ? ventaDe(old.id, S.ventas) : undefined;
+    const origen: Origen = d.origen === "comprado" || d.origen === "nacido" ? d.origen : "";
+    const compraAntes = old ? compraDe(old.id, S.movimientos) : undefined;
+    let precio: number | null = null;
+    if (origen === "comprado" && (d.precioCompra ?? "").trim()) {
+      const l = leerMonto(d.precioCompra);
+      if (l.error !== undefined) {
+        const i = form.querySelector<HTMLInputElement>("#f-precio")!;
+        marcarError(i, "f-precio-error", l.error);
+        i.focus();
+        return;
+      }
+      precio = l.monto;
+    }
+    if (
+      origen !== "comprado" &&
+      compraAntes &&
+      !(await confirmBox(
+        "Se borra el precio de compra " +
+          formatoMonto(compraAntes.monto) +
+          ". ¿Guardar de todos modos?",
+        "Guardar",
+        true,
+      ))
+    )
+      return;
     let nac = d.nacimiento;
     if (!nac && d.meses !== "" && +d.meses >= 0) nac = addMonths(today(), -Math.round(+d.meses));
     // Copia nueva: el animal en memoria (S) no cambia hasta que la base confirma.
@@ -329,11 +392,21 @@ export function initActions() {
       madre: d.madre.trim(),
       padre: d.padre.trim(),
       potreroId: old?.potreroId ?? "",
-      estado: d.estado as Estado,
-      estadoFecha: d.estado === "finca" ? "" : d.estadoFecha,
-      estadoNota: d.estado === "finca" ? "" : d.estadoNota.trim(),
+      ...(enVenta && old
+        ? { estado: old.estado, estadoFecha: old.estadoFecha, estadoNota: old.estadoNota }
+        : {
+            estado: d.estado as Estado,
+            estadoFecha: d.estado === "finca" ? "" : d.estadoFecha,
+            estadoNota: d.estado === "finca" ? "" : d.estadoNota.trim(),
+          }),
       notas: d.notas.trim(),
+      origen,
     });
+    // El precio de compra es el gasto compra_<id>: con el precio se guarda (en su fecha), vacío se borra.
+    const compra: Movimiento | null =
+      precio === null
+        ? null
+        : gastoDeCompra(a.id, precio, d.fechaCompra || today(), compraAntes?.creado ?? Date.now());
     // Un solo guardado a la vez: un doble toque no crea dos animales.
     const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (guardando) return;
@@ -345,7 +418,11 @@ export function initActions() {
         // El potrero escrito: uno que ya existe o uno nuevo. Si cambió, va con su «Cambio de potrero» de hoy.
         const pot = potreroAlGuardar(a, old, d.potrero, S.potreros, S.events);
         a.potreroId = pot.potreroId;
-        g = await guardarAnimal(a, !old && ui.draft ? ui.draft.photos : [], pot);
+        g = await guardarAnimal(a, !old && ui.draft ? ui.draft.photos : [], {
+          ...pot,
+          compra,
+          borrarCompra: !compra && !!compraAntes,
+        });
       } catch (x) {
         avisarFallo(x, "No se pudo guardar. No se cambió nada: vuelve a intentar.");
         return;

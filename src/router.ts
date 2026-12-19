@@ -13,6 +13,11 @@ import { viewAnimal } from "./views/animal";
 import { viewPotreros } from "./views/potreros";
 import { viewCuentas } from "./views/cuentas";
 import { viewCategorias } from "./views/categorias";
+import { noSePuedeVenderHTML, viewVenta, viewVerVenta } from "./views/venta";
+import { borradorConDatos, borradorVenta } from "./model/ventas";
+import { byId } from "./model/queries";
+import { today } from "./lib/dates";
+import { confirmBox } from "./ui/sheet";
 import { avisarCambio } from "./lib/ocupado";
 import { olvidarIndiceFotos } from "./model/queries";
 import { claveFoco, enfocar, tituloPantalla } from "./ui/ventana";
@@ -30,7 +35,25 @@ let formularioDe: string | null = null;
 /** Título de la pestaña o de la app en el selector de apps: el de la pantalla, y el nombre de la app. */
 export const tituloDocumento = (h1: string | null | undefined) =>
   !h1 || h1 === "Mi Ganado" ? "Mi Ganado" : h1 + " · Mi Ganado";
-// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>.
+/** ¿Es la pantalla de armar una venta (#venta o #venta-<animalId>)? */
+export const esRutaVenta = (h: string) => h === "venta" || h.startsWith("venta-");
+/** Ruta en la que empezó la venta que se está armando, y a dónde vuelve «‹» desde el paso 1. */
+let ventaDesde: string | null = null,
+  ventaVolver = "cuentas";
+/** Pantalla de la venta: arma el borrador al entrar (con el animal de #venta-<id>, si se puede vender). */
+function pantallaVenta(h: string) {
+  if (ventaDesde !== h || !ui.venta) {
+    if (h.startsWith("venta-")) {
+      const a = byId(h.slice(6));
+      if (!a || a.estado !== "finca") return noSePuedeVenderHTML(a);
+      ui.venta = borradorVenta(today(), [a.id]);
+    } else ui.venta = borradorVenta(today());
+    ventaDesde = h;
+  }
+  return viewVenta(ui.venta, ventaVolver);
+}
+// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>,
+// #venta y #venta-<animalId> (armar una venta), #ver-venta-<id> (una venta guardada).
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
   const h = location.hash.slice(1);
@@ -66,6 +89,10 @@ export function render(keep?: boolean) {
     void ajustesExtra();
   } else if (h === "potreros") {
     app.innerHTML = viewPotreros();
+  } else if (esRutaVenta(h)) {
+    app.innerHTML = pantallaVenta(h);
+  } else if (h.startsWith("ver-venta-")) {
+    app.innerHTML = viewVerVenta(h.slice(10));
   } else if (h === "nuevo") {
     app.innerHTML = viewForm(null);
   } else if (h.startsWith("editar-")) {
@@ -105,6 +132,24 @@ let lastHash = "";
 export function initRouter() {
   onRender(render);
   window.addEventListener("hashchange", () => {
+    const nuevo = location.hash.slice(1);
+    if (esRutaVenta(lastHash) && !esRutaVenta(nuevo)) {
+      // Salir de una venta a medias: se pregunta antes. Mientras, la pantalla sigue en la venta.
+      if (borradorConDatos(ui.venta)) {
+        history.replaceState(null, "", "#" + lastHash);
+        void confirmBox("¿Salir sin guardar la venta?", "Salir", true).then((ok) => {
+          if (!ok) return;
+          ui.venta = null;
+          location.hash = nuevo;
+        });
+        return;
+      }
+      ui.venta = null;
+    }
+    if (esRutaVenta(nuevo) && !esRutaVenta(lastHash)) {
+      ventaVolver = lastHash;
+      if (nuevo !== ventaDesde) ui.venta = null;
+    }
     if (lastHash === "") ui.scroll = window.scrollY;
     vengoDe = lastHash;
     lastHash = location.hash.slice(1);

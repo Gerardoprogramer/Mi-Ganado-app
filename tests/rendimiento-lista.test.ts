@@ -52,6 +52,7 @@ function hatoGrande() {
     estadoFecha: "",
     estadoNota: "",
     notas: "",
+    origen: "",
   }));
   const fotos: Foto[] = animals.flatMap((a) =>
     Array.from({ length: 5 }, (_, k) => ({

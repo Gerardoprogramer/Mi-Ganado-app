@@ -196,3 +196,23 @@ body.escribiendo .tabs,body.escribiendo .fab,body.escribiendo .aviso-version{dis
 .cats .chip.otra{border-style:dashed}
 .aviso-cuentas{font-weight:600}
 .lista-categorias .archivada .tp{color:var(--mut)}
+/* Compra y venta de animales */
+.btn.vender{margin:10px 0 4px}
+.v-cuenta{margin:0 2px 8px;font-weight:600}
+.lista-elegir label.row{min-height:52px}
+.lista-elegir input[type=checkbox]{flex:none;width:26px;height:26px;margin:0;accent-color:var(--pri)}
+.vacio-elegir{padding:14px;margin:0;color:var(--mut)}
+.siguiente{margin-top:12px}
+fieldset.linea{min-width:0}
+.linea legend{float:left;width:100%;padding:0;margin-bottom:8px;font-weight:700;overflow-wrap:anywhere}
+.linea legend+*{clear:both}
+.panel .sugerencia{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.btn.chico{min-height:44px;padding:0 14px;font-size:.9375rem}
+.panel .linea-total{margin:0;color:var(--ink);font-weight:700}
+.total-lote{margin:14px 2px;font-weight:700;font-size:1.0625rem}
+.lista-revisar .row.total .tp{font-size:1rem}
+.ganancia-de.ganancia{color:var(--pri)}
+.ganancia-de.perdida{color:var(--bad)}
+.ganancia-de.sin-compra{color:var(--mut)}
+.nota-venta{margin:0 0 8px}
+.panel .notas-venta{margin:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}

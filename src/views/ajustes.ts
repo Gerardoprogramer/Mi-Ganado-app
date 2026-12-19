@@ -16,7 +16,7 @@ export const avisoIconoHTML = (e: Entorno) =>
     : "";
 /** El respaldo lleva gastos e ingresos: se avisa en Respaldo y junto al botón de compartir. */
 export const AVISO_CUENTAS = "El respaldo incluye tus cuentas: guárdalo en un lugar privado.";
-const hayCuentas = () => S.movimientos.length > 0 || S.categorias.length > 0;
+const hayCuentas = () => S.movimientos.length > 0 || S.categorias.length > 0 || S.ventas.length > 0;
 export const avisoCuentasHTML = (hay = hayCuentas()) =>
   hay ? '<p class="persist-txt aviso-cuentas">' + AVISO_CUENTAS + "</p>" : "";
 export function viewAjustes() {
@@ -77,6 +77,9 @@ export function sueltosHTML(h: Huerfanos, soloMiniatura: number) {
   if (h.reminders.length) partes.push(plural(h.reminders.length, "recordatorio", "recordatorios"));
   if (h.movimientos.length)
     partes.push(plural(h.movimientos.length, "gasto o ingreso", "gastos e ingresos"));
+  if (h.ventasSinIngreso.length)
+    partes.push(plural(h.ventasSinIngreso.length, "venta sin su ingreso", "ventas sin su ingreso"));
+  const cuentas = h.movimientos.length + h.ventasSinIngreso.length;
   return (
     (soloMiniatura
       ? '<p class="nota-chica">' +
@@ -87,14 +90,18 @@ export function sueltosHTML(h: Huerfanos, soloMiniatura: number) {
       : "") +
     (n
       ? '<p class="persist-txt">Hay datos sueltos de ' +
-        (h.movimientos.length === n
-          ? "categorías que ya no existen"
-          : h.movimientos.length
-            ? "animales o categorías que ya no existen"
+        (cuentas === n
+          ? "categorías, animales o ventas que ya no existen"
+          : cuentas
+            ? "animales, categorías o ventas que ya no existen"
             : "animales que ya no existen") +
         ": " +
         partes.join(", ") +
-        '. No se ven en la app. Puedes dejarlos o limpiarlos.</p><button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>'
+        ". No se ven en la app. Puedes dejarlos o limpiarlos." +
+        (h.ventasSinIngreso.length
+          ? " Limpiar no borra las ventas: les vuelve a hacer su ingreso."
+          : "") +
+        '</p><button class="btn block" data-act="limpiar-sueltos">Limpiar datos sueltos</button>'
       : "")
   );
 }
