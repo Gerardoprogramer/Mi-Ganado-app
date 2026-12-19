@@ -126,6 +126,10 @@ test("unir: animales y registros pasan al otro potrero, el primero desaparece, y
   expect((await filas("animals")).filter((a) => a.potreroId === norte)).toEqual([]);
   expect((await filas("events")).filter((e) => e.potreroId === norte)).toEqual([]);
   expect((await filas("animals")).find((a) => a.id === "a1")!.potreroId).toBe(sur);
+  // La acción termina con recargarDatos() y go("potreros"). En el CI, más lento, a veces no había
+  // terminado: la lista se dibujaba con el potrero unido todavía en S y no limpiaba el filtro.
+  for (let i = 0; i < 100 && location.hash !== "#potreros"; i++) await tanda();
+  expect(location.hash).toBe("#potreros");
   await ir("");
   expect(ui.potrero).toBe("");
 });
