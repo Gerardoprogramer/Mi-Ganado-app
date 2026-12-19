@@ -261,3 +261,10 @@ button.row.mas-alq{min-height:44px;color:var(--pri);font-weight:600}
 .btn.registrar-todos{margin:0 0 12px}
 .lote-animales .row .btn.chico{flex:none}
 .tipos-lote .chips{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))}
+.tit-pesos{margin:16px 2px 4px;font-size:1.125rem}
+.registrar .hoja-sub{margin:0 2px 8px;color:var(--mut)}
+.lista-pesos{display:grid;gap:4px}
+.peso-lote{border-top:1px solid var(--line);padding-top:8px}
+.peso-lote label{font-weight:700;color:var(--ink)}
+.peso-lote .unidad{font-weight:400;color:var(--mut)}
+.peso-lote .sugerencia{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;color:var(--mut);font-size:.9062rem}

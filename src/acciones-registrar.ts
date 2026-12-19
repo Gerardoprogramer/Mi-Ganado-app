@@ -1,5 +1,6 @@
 // Lo que pasa en «Registrar a varios»: elegir, filtrar, pasos, «Usados antes», guardar y deshacer.
 // Lo escrito va a ui.registrar en cada tecla (sin volver a pintar: no se pierde el foco ni el teclado).
+// Los pesos también: con cientos de campos, teclear no vuelve a dibujar nada.
 import { $ } from "./lib/dom";
 import { plural, uid } from "./lib/text";
 import {
@@ -7,15 +8,20 @@ import {
   elegir,
   elegidosEnFinca,
   esTipoLote,
+  errorSinPesos,
   marcarTodos,
+  PESO,
   planDeshacer,
   quitarTodos,
   revisarDatos,
+  revisarPesos,
+  sinErrores,
   visibles,
   type ErroresLote,
   type ModoRecordatorio,
 } from "./model/lote";
 import { byId, nombreA } from "./model/queries";
+import { pesoParaCampo, ultimoPeso } from "./model/ventas";
 import { AnimalNoDisponible, deshacerLote, guardarLote } from "./db/repo";
 import { S, ui, recargarDatos, requestRender } from "./state";
 import { go } from "./nav";
@@ -28,6 +34,7 @@ import {
   cuentaLote,
   listaLoteHTML,
   marcarVisiblesTexto,
+  pesosHTML,
   sugerenciasLoteHTML,
 } from "./views/registrar";
 
@@ -44,6 +51,17 @@ function limpiarError(input: HTMLElement, errorId = input.id + "-error") {
   p.textContent = "";
   input.removeAttribute("aria-invalid");
   input.removeAttribute("aria-describedby");
+}
+/** Quita «Escribe al menos un peso.» (está ligado al primer campo de peso) al escribir cualquiera. */
+function limpiarSinPesos() {
+  const p = document.getElementById("r-pesos-error"),
+    primero = document.querySelector<HTMLElement>(".r-peso");
+  if (!p || p.hidden || !primero) return;
+  if (primero.getAttribute("aria-describedby") === "r-pesos-error") limpiarError(primero, p.id);
+  else {
+    p.hidden = true;
+    p.textContent = "";
+  }
 }
 /** Vuelve a pintar la lista, el contador y el botón de marcar (al buscar, filtrar o marcar). */
 function refrescarLista() {
@@ -77,6 +95,47 @@ function marcarErrores(e: ErroresLote) {
   }
   return primero;
 }
+/** ¿El paso 2 tiene algo que no deja seguir (un campo o, con Peso, los pesos)? */
+function paso2ConErrores(b: NonNullable<typeof ui.registrar>) {
+  if (!sinErrores(revisarDatos(b))) return true;
+  if (b.tipo !== PESO) return false;
+  const p = revisarPesos(b, S.animals);
+  return p.errores.length > 0 || !!errorSinPesos(p);
+}
+/**
+ * Marca los errores del paso 2 (debajo de cada campo, ligados con aria-describedby) y devuelve el
+ * primer campo con error, o null. Con Peso, cada peso mal escrito en su campo y, si no hay ninguno
+ * escrito, «Escribe al menos un peso.» (ligado al primer campo).
+ */
+function marcarPaso2(b: NonNullable<typeof ui.registrar>) {
+  let primero = marcarErrores(revisarDatos(b));
+  if (b.tipo !== PESO) return primero;
+  const p = revisarPesos(b, S.animals);
+  for (const [id, msg] of p.errores) {
+    const i = document.getElementById("r-peso-" + id);
+    marcarError(i, "r-peso-" + id + "-error", msg);
+    primero ??= i;
+  }
+  const sin = errorSinPesos(p);
+  if (sin) {
+    const i = document.querySelector<HTMLElement>(".r-peso");
+    marcarError(i, "r-pesos-error", sin);
+    primero ??= i;
+  }
+  return primero;
+}
+/**
+ * Lleva el campo al centro de lo que se ve (con el teclado abierto, lo que se ve es visualViewport,
+ * más chico que la página): «siguiente» no deja el campo nuevo detrás del teclado.
+ */
+export function centrarEnVisible(el: HTMLElement) {
+  const vv = window.visualViewport;
+  const alto = vv?.height ?? window.innerHeight,
+    arriba = vv?.offsetTop ?? 0;
+  const r = el.getBoundingClientRect();
+  const delta = r.top + r.height / 2 - (arriba + alto / 2);
+  if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+}
 /** Cambia de paso y lleva el foco al título (VoiceOver lee en qué paso está). */
 function irAPaso(paso: 1 | 2 | 3) {
   ui.registrar!.paso = paso;
@@ -99,7 +158,7 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
         return true;
       }
       if (v > b.paso && b.paso === 2) {
-        const mal = marcarErrores(revisarDatos(b));
+        const mal = marcarPaso2(b);
         if (mal) {
           mal.focus();
           return true;
@@ -147,6 +206,19 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
       limpiarError(d);
       return true;
     }
+    case "reg-usar-peso": {
+      // Solo con el toque: la sugerencia nunca se pone sola.
+      const id = t.dataset.id!,
+        s = ultimoPeso(id, S.events),
+        i = document.getElementById("r-peso-" + id) as HTMLInputElement | null;
+      if (!b || !s || !i) return true;
+      i.value = b.pesos[id] = pesoParaCampo(s.decimas);
+      b.tocado = true;
+      limpiarError(i);
+      limpiarSinPesos();
+      anunciar("Peso puesto: " + i.value + " kilos");
+      return true;
+    }
     case "reg-rep": {
       const d = $<HTMLInputElement>("#r-dias");
       if (!b || !d) return true;
@@ -157,10 +229,9 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
     }
     case "reg-guardar": {
       if (!b || guardando) return true;
-      const errores = revisarDatos(b);
-      if (Object.keys(errores).length) {
+      if (paso2ConErrores(b)) {
         irAPaso(2);
-        marcarErrores(errores)?.focus();
+        marcarPaso2(b)?.focus();
         return true;
       }
       guardando = true;
@@ -236,6 +307,11 @@ export function initRegistrarEntradas() {
       b.detalle = el.value;
       b.tocado = true;
       limpiarError(el);
+    } else if (el.classList.contains("r-peso") && el.dataset.id) {
+      b.pesos[el.dataset.id] = el.value;
+      b.tocado = true;
+      limpiarError(el);
+      limpiarSinPesos();
     } else if (el.id === "r-dias") {
       b.dias = el.value;
       b.tocado = true;
@@ -272,6 +348,15 @@ export function initRegistrarEntradas() {
         s.hidden = !s.innerHTML;
       }
       if (lab) lab.textContent = b.tipo === "Nota" ? "Nota" : "Detalle (opcional)";
+      // Peso: los campos de peso en vez del recordatorio. Lo escrito en cada uno sigue en ui.registrar.
+      const pw = $("#r-pesosw"),
+        rw = $("#r-recw");
+      if (pw && rw) {
+        const peso = b.tipo === PESO;
+        if (peso && !pw.firstChild) pw.innerHTML = pesosHTML(b);
+        pw.hidden = !peso;
+        rw.hidden = peso;
+      }
     } else if (el.name === "r-rec") {
       b.recordatorio = el.value as ModoRecordatorio;
       b.tocado = true;
@@ -284,10 +369,26 @@ export function initRegistrarEntradas() {
     }
   });
   // «Buscar» del teclado en la búsqueda: esconde el teclado (la lista ya está filtrada).
+  // «Siguiente» del teclado (Android) en un peso: al peso que sigue, centrado en lo que se ve; en el
+  // último se esconde el teclado. En el iPhone el teclado de números no tiene esa tecla: se usan las
+  // flechas de la barra de arriba del teclado, que Safari ya lleva al campo.
   document.addEventListener("keydown", (e) => {
     const el = e.target as HTMLElement;
-    if (e.key !== "Enter" || !ui.registrar || el.id !== "r-q") return;
+    if (e.key !== "Enter" || !ui.registrar) return;
+    if (el.id === "r-q") {
+      e.preventDefault();
+      el.blur();
+      return;
+    }
+    if (!el.classList.contains("r-peso")) return;
     e.preventDefault();
-    el.blur();
+    const campos = [...document.querySelectorAll<HTMLElement>(".registrar .r-peso")];
+    const sig = campos[campos.indexOf(el) + 1];
+    if (!sig) {
+      el.blur();
+      return;
+    }
+    sig.focus();
+    centrarEnVisible(sig);
   });
 }

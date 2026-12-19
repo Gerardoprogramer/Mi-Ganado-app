@@ -12,6 +12,7 @@ import {
   hoja,
   mensaje,
   pestana,
+  registrar,
   titulo,
   tocarEnHoja,
 } from "./ayudas";
@@ -171,6 +172,142 @@ test("vacunar a los 3 de un potrero con recordatorio, verlo en fichas y Pendient
     await app.getByRole("button", { name: "Siguiente: revisar" }).click();
     await app.getByText("Ver los 3 animales").click();
     await cabeEnPantalla(page, "paso 3");
+  });
+
+  expect(errores, "Errores en la página").toEqual([]);
+});
+
+test("pesar a 5 animales de un potrero con pesos distintos: uno vacío se salta, cada ficha con su peso", async ({
+  page,
+}) => {
+  const errores = await abrirApp(page);
+  const app = page.locator("#app");
+  const sub = app.locator(".top .sub");
+  const campo = (arete: string) => app.locator(".peso-lote").filter({ hasText: "Arete " + arete });
+
+  await test.step("cinco animales en el potrero Corral; el 501 ya tiene un peso de 412,5", async () => {
+    for (const a of ["501", "502", "503", "504", "505"])
+      await agregarAnimal(page, { arete: a, potrero: "Corral" });
+    await abrirFicha(page, "501", "Arete 501");
+    await registrar(page, { tipo: "Peso", fecha: "2026-01-05", peso: "412.5" });
+  });
+
+  await test.step("Corral → «Registrar a todos» → Peso: un campo por animal, sin recordatorio", async () => {
+    await page.goto("./#potreros");
+    await app.locator('[data-v^="potrero-"]').filter({ hasText: "Corral" }).click();
+    await app.getByRole("link", { name: "Registrar a todos (5 animales en finca)" }).click();
+    await app.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+    await expect(sub).toHaveText("Paso 2 de 3: Qué registrar");
+    await app.getByText("Peso", { exact: true }).click();
+    await expect(app.getByText("Recordatorio para cada animal")).toBeHidden();
+    await expect(app.locator(".r-peso")).toHaveCount(5);
+    // La sugerencia del 501 se ofrece y no se pone sola.
+    await expect(campo("501").locator(".sugerencia")).toContainText(
+      "Último: 412,5 kg (5 ene 2026)",
+    );
+    await expect(campo("501").getByRole("textbox")).toHaveValue("");
+  });
+
+  await test.step("todos vacíos no deja seguir; un error de dedo marca su campo", async () => {
+    await app.getByRole("button", { name: "Siguiente: revisar" }).click();
+    await expect(app.locator("#r-pesos-error")).toHaveText("Escribe al menos un peso.");
+    await expect(campo("501").getByRole("textbox")).toBeFocused();
+    await campo("502").getByRole("textbox").fill("1.200");
+    await app.getByRole("button", { name: "Siguiente: revisar" }).click();
+    await expect(campo("502").locator(".error-campo")).toHaveText(
+      "Escribe el peso sin punto de miles: por ejemplo, 1200 o 452,5.",
+    );
+    await expect(campo("502").getByRole("textbox")).toBeFocused();
+  });
+
+  await test.step("pesos con «siguiente» del teclado; «Usar el último peso» al tocarlo; el 504 vacío", async () => {
+    await campo("501").getByRole("button", { name: "Usar 412,5 kilos para Arete 501" }).click();
+    await expect(campo("501").getByRole("textbox")).toHaveValue("412,5");
+    await campo("502").getByRole("textbox").fill("455,5");
+    await campo("502").getByRole("textbox").press("Enter");
+    await expect(campo("503").getByRole("textbox")).toBeFocused();
+    await page.keyboard.type("380");
+    await campo("503").getByRole("textbox").press("Enter");
+    await expect(campo("504").getByRole("textbox")).toBeFocused();
+    await campo("504").getByRole("textbox").press("Enter");
+    await expect(campo("505").getByRole("textbox")).toBeFocused();
+    await page.keyboard.type("501.5");
+    await app.getByRole("button", { name: "Siguiente: revisar" }).click();
+    await expect(sub).toHaveText("Paso 3 de 3: Revisar y guardar");
+  });
+
+  await test.step("Revisar: 4 pesos, «1 sin peso, no se registra» y cada animal con su peso", async () => {
+    await expect(app.locator(".resumen-lote")).toContainText("4 pesos, uno por animal");
+    await expect(app.locator(".resumen-lote")).not.toContainText("Recordatorio");
+    await expect(app.getByText("1 sin peso, no se registra.")).toBeVisible();
+    const filas = app.locator(".lista-revisar .row");
+    await expect(filas).toHaveCount(4);
+    await expect(filas.filter({ hasText: "Arete 501" })).toContainText("412,5 kg");
+    await expect(filas.filter({ hasText: "Arete 502" })).toContainText("455,5 kg");
+    await expect(filas.filter({ hasText: "Arete 503" })).toContainText("380 kg");
+    await expect(filas.filter({ hasText: "Arete 505" })).toContainText("501,5 kg");
+    await app.getByRole("button", { name: "Guardar 4 pesos" }).click();
+    await expect(mensaje(page)).toHaveText("Registrado a 4 animales");
+    await expect(titulo(page)).toHaveText("Corral");
+  });
+
+  await test.step("cada ficha con su peso de hoy; el 504 sigue sin peso", async () => {
+    const esperado: [string, string][] = [
+      ["501", "412.5 kg (10 mar 2026)"],
+      ["502", "455.5 kg (10 mar 2026)"],
+      ["503", "380 kg (10 mar 2026)"],
+      ["505", "501.5 kg (10 mar 2026)"],
+    ];
+    for (const [a, peso] of esperado) {
+      await abrirFicha(page, a, "Arete " + a);
+      await expect(app.locator("dd").filter({ hasText: " kg (" })).toHaveText(peso);
+    }
+    await abrirFicha(page, "504", "Arete 504");
+    await expect(app.locator("dd").filter({ hasText: " kg (" })).toHaveCount(0);
+  });
+
+  await test.step("deshacer el grupo de pesos: las fichas vuelven como estaban", async () => {
+    await page.goto("./#");
+    await app.getByRole("link", { name: "Registrar a varios" }).click();
+    await expect(app.locator(".ultimo-lote")).toContainText("Peso del 10 mar 2026, a 4 animales.");
+    await app.getByRole("button", { name: "Deshacer ese registro en grupo" }).click();
+    await tocarEnHoja(page, "Deshacer");
+    await expect(mensaje(page)).toHaveText("Se deshizo: 4 registros borrados");
+    await abrirFicha(page, "501", "Arete 501");
+    await expect(app.locator("dd").filter({ hasText: " kg (" })).toHaveText(
+      "412.5 kg (5 ene 2026)",
+    );
+  });
+
+  await test.step("320 px con la letra al máximo: cada campo se lee entero y «siguiente» lo deja a la vista", async () => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("./#potreros");
+    await app.locator('[data-v^="potrero-"]').filter({ hasText: "Corral" }).click();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "53px";
+    });
+    await app.getByRole("link", { name: /^Registrar a todos/ }).click();
+    await app.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+    await app.getByText("Peso", { exact: true }).click();
+    await cabeEnPantalla(page, "paso de pesos");
+    // Cada etiqueta se ve entera (sin cortes): su alto alcanza para todas sus líneas.
+    const cortadas = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".peso-lote label")]
+        .filter((l) => l.scrollWidth > l.clientWidth + 1 || l.scrollHeight > l.clientHeight + 1)
+        .map((l) => l.textContent),
+    );
+    expect(cortadas).toEqual([]);
+    const campos = app.locator(".r-peso");
+    for (let i = 0; i < 4; i++) {
+      await campos.nth(i).focus();
+      await campos.nth(i).press("Enter");
+      const r = await campos.nth(i + 1).boundingBox();
+      expect(r, "el campo que sigue").not.toBeNull();
+      expect(r!.y, "el campo que sigue queda a la vista").toBeGreaterThanOrEqual(0);
+      expect(r!.y + r!.height).toBeLessThanOrEqual(568);
+    }
+    await page.goto("./#");
+    await tocarEnHoja(page, "Salir");
   });
 
   expect(errores, "Errores en la página").toEqual([]);

@@ -128,6 +128,22 @@ Datos: 3 animales en finca en el potrero «Norte» (301 hembra Brahman, 302 mach
 - [ ] VoiceOver: al cambiar de paso lee «Registrar a varios» y el paso; cada casilla se lee «Arete 301, Brahman · Norte»; «Marcar los N que se ven» anuncia cuántos se marcaron y el total; los errores se leen con su campo.
 - [ ] Texto más grande al máximo en el iPhone más angosto: en los 3 pasos nada se sale por la derecha y los botones siguen de al menos 44 px; con el teclado abierto en el detalle, el campo se ve.
 
+### Peso a varios
+
+Datos: 5 animales en finca en el potrero «Corral» (501 a 505). Al 501, desde su ficha, un registro Peso de 412,5 kg con fecha 5 ene 2026.
+
+- [ ] Potreros → Corral → «Registrar a todos (5 animales en finca)» → Siguiente → «Peso»: desaparece «Recordatorio para cada animal» y sale «Peso de cada animal» con 5 campos «Arete 501 (kg)» … «Arete 505 (kg)».
+- [ ] Bajo el 501: «Último: 412,5 kg (5 ene 2026)» y «Usar el último peso». El campo sigue **vacío** hasta tocar el botón; los otros 4 no tienen sugerencia.
+- [ ] «Siguiente: revisar» con todo vacío: «Escribe al menos un peso.» y el cursor en el campo del 501.
+- [ ] Teclado del iPhone: tocar el campo del 501 sale el teclado de números con coma. Con las flechas ˄˅ de la barra de arriba del teclado se pasa al 502, 503… y de vuelta; cada campo al que se llega queda a la vista, no tapado por el teclado (también el 505, el último).
+- [ ] Escribir: 501 «Usar el último peso» (412,5), 502 «455,5», 503 «380», 504 vacío, 505 «1.200» → Siguiente: bajo el 505 «Escribe el peso sin punto de miles…» y el cursor ahí. Cambiarlo a «501,5». Probar también «4,55» (error de un decimal) y «0» (mayor que cero) en un campo y volver a dejarlo bien.
+- [ ] Cambiar a «Vacuna» y otra vez a «Peso»: los pesos escritos siguen ahí.
+- [ ] Revisar: «4 pesos, uno por animal», «1 sin peso, no se registra.», sin fila de recordatorio, y la lista abierta: 501 412,5 kg, 502 455,5 kg, 503 380 kg, 505 501,5 kg, cada uno con «Quitar». «Guardar 4 pesos» → «Registrado a 4 animales».
+- [ ] Cada ficha: 501 «Último peso 412.5 kg (hoy)», 502 «455.5 kg», 503 «380 kg», 505 «501.5 kg»; la del 504 no tiene peso. En el historial de cada una, un registro Peso de hoy.
+- [ ] Lista → Registrar a varios → «Deshacer ese registro en grupo» → «Se deshizo: 4 registros borrados»; la ficha del 501 vuelve a «412.5 kg (5 ene 2026)».
+- [ ] Texto más grande al máximo en el iPhone más angosto: cada «Arete 501 (kg)» se lee entero (sin cortes), el campo y «Usar el último peso» caben, y con el teclado abierto el campo donde se escribe se ve.
+- [ ] VoiceOver: cada campo se lee «Arete 501 (kg)», campo de texto; el botón, «Usar 412,5 kilos para Arete 501»; al tocarlo anuncia «Peso puesto: 412,5 kilos»; en Revisar cada fila dice «412,5 kilos».
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).

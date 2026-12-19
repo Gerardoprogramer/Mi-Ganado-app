@@ -170,3 +170,61 @@ test("«Borrar todo» también lo quita", async () => {
   await borrarTodo();
   expect(await getOne("meta", "ultimoLote")).toBeUndefined();
 });
+
+test("pesos distintos: solo los que tienen peso reciben su registro, sin recordatorios; deshacer los borra", async () => {
+  const b = borrador(["a1", "a2", "a3"], {
+    tipo: "Peso",
+    detalle: "",
+    pesos: { a1: "452,5", a2: "", a3: "380.0" },
+  });
+  const l = armarLote(b, S.animals, 100, nuevoId);
+  await guardarLote(l);
+  expect((await filas("events")).map((e) => [e.animalId, e.tipo, e.peso])).toEqual(
+    expect.arrayContaining([
+      ["a1", "Peso", "452.5"],
+      ["a3", "Peso", "380"],
+    ]),
+  );
+  expect(await filas("events")).toHaveLength(2);
+  expect(await filas("reminders")).toEqual([]);
+  // Un peso corregido después se queda al deshacer.
+  await put("events", { ...l.eventos[1], peso: "381" });
+  expect(await deshacerLote()).toEqual({ eventos: 1, recordatorios: 0 });
+  expect((await filas("events")).map((e) => e.peso)).toEqual(["381"]);
+});
+
+test("2000 animales: armar el paso de pesos, guardar y deshacer, con tiempo máximo", async () => {
+  await baseNueva();
+  const muchos = Array.from({ length: 2000 }, (_, i) =>
+    animal("m" + i, { arete: String(1000 + i), potreroId: "p1" }),
+  );
+  const { enTransaccion } = await import("../src/db/idb");
+  await enTransaccion(["animals"], (w) => {
+    for (const a of muchos) w.put("animals", a);
+  });
+  await loadAll();
+  const { pesosHTML } = await import("../src/views/registrar");
+  const b = borrador(
+    muchos.map((a) => a.id),
+    { tipo: "Peso", detalle: "", pesos: {} },
+  );
+  muchos.forEach((a, i) => {
+    if (i % 10) b.pesos[a.id] = String(300 + (i % 200)) + "," + (i % 10);
+  });
+  let t = performance.now();
+  const html = pesosHTML(b);
+  const msHtml = performance.now() - t;
+  expect(html.match(/class="r-peso"/g)).toHaveLength(2000);
+  expect(msHtml, "armar el texto del paso de pesos").toBeLessThan(300);
+  t = performance.now();
+  const l = armarLote(b, S.animals, 100, nuevoId);
+  await guardarLote(l);
+  const msGuardar = performance.now() - t;
+  expect(l.eventos).toHaveLength(1800); // 1 de cada 10 quedó vacío
+  expect(await filas("events")).toHaveLength(1800);
+  expect(msGuardar, "armar y guardar 1800 registros").toBeLessThan(3000);
+  t = performance.now();
+  expect(await deshacerLote()).toEqual({ eventos: 1800, recordatorios: 0 });
+  expect(performance.now() - t, "deshacer 1800 registros").toBeLessThan(3000);
+  expect(await filas("events")).toEqual([]);
+});

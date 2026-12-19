@@ -1,5 +1,5 @@
 // «Registrar a varios»: el mismo registro (vacuna, desparasitación, nota…) a varios animales en finca
-// de una vez. Solo cuentas, sin tocar la base ni la pantalla: elegir animales, armar un registro y un
+// de una vez, o un peso distinto para cada uno. Solo cuentas, sin tocar la base ni la pantalla: elegir animales, armar un registro y un
 // recordatorio por animal, avisar los repetidos y lo que hace «Deshacer» con el último grupo.
 // Cada animal recibe un registro normal de `events` (y su recordatorio en `reminders`): la ficha, el
 // historial y Pendientes los ven igual que uno hecho a mano. El último grupo queda en meta "ultimoLote"
@@ -8,18 +8,22 @@ import { addDays, parse, ymd } from "../lib/dates";
 import { cortar, norm } from "../lib/text";
 import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
 import { MAX_REPETIR_DIAS } from "./constants";
+import { leerPeso } from "./ventas";
 import type { Animal, Evento, Fecha, Recordatorio, Sexo, UltimoLote } from "./types";
 
 export type { UltimoLote };
 
-/** Tipos que se registran a varios en esta versión (peso y cambio de potrero vienen después). */
+/** Tipos que se registran a varios en esta versión (el cambio de potrero viene después). */
 export const TIPOS_LOTE = [
   "Vacuna",
   "Inyección / medicina",
   "Desparasitación",
   "Tratamiento",
+  "Peso",
   "Nota",
 ] as const;
+/** El tipo con un peso distinto por animal (y sin recordatorio). */
+export const PESO = "Peso";
 export type TipoLote = (typeof TIPOS_LOTE)[number];
 export const esTipoLote = (t: string): t is TipoLote =>
   (TIPOS_LOTE as readonly string[]).includes(t);
@@ -48,6 +52,8 @@ export interface BorradorLote {
   recordatorio: ModoRecordatorio;
   dias: string;
   fechaRec: string;
+  /** Peso escrito para cada animal, tal cual (solo cuenta con el tipo Peso). */
+  pesos: Record<string, string>;
   /**
    * Ids del registro y del recordatorio de cada animal, hechos una sola vez: si «Guardar» corre dos
    * veces, la segunda escribe las mismas filas encima y no repite nada.
@@ -69,6 +75,7 @@ export function borradorLote(hoy: string, ids: string[] = [], potrero = ""): Bor
     recordatorio: "no",
     dias: "",
     fechaRec: "",
+    pesos: {},
     claves: {},
     tocado: false,
   };
@@ -183,6 +190,8 @@ export function revisarDatos(b: BorradorLote): ErroresLote {
   if (!esFechaValida(b.fecha)) e.fecha = "Elige la fecha del registro.";
   if (b.detalle.trim().length > LIMITES.evento.detalle) e.detalle = "El detalle es muy largo.";
   if (b.tipo === "Nota" && !b.detalle.trim()) e.detalle = "Escribe la nota.";
+  // El peso no lleva recordatorio: lo que diga esa parte (escondida) no cuenta.
+  if (b.tipo === PESO) return e;
   if (b.recordatorio === "dias") {
     const t = b.dias.trim();
     const n = /^\d+$/.test(t) ? Number(t) : NaN;
@@ -200,7 +209,7 @@ export const sinErrores = (e: ErroresLote) => Object.keys(e).length === 0;
 
 /** Fecha del recordatorio de cada animal, o null si no lleva (o si el paso 2 tiene errores). */
 export function fechaRecordatorio(b: BorradorLote): Fecha | null {
-  if (!sinErrores(revisarDatos(b))) return null;
+  if (!sinErrores(revisarDatos(b)) || b.tipo === PESO) return null;
   if (b.recordatorio === "dias") return addDays(b.fecha, Number(b.dias.trim()));
   if (b.recordatorio === "fecha") return b.fechaRec;
   return null;
@@ -228,7 +237,9 @@ export function armarLote(
   nuevoId: () => string,
 ): UltimoLote {
   if (!sinErrores(revisarDatos(b))) throw new Error("registro en grupo con errores");
-  const ids = elegidosEnFinca(b, animals);
+  const p = b.tipo === PESO ? revisarPesos(b, animals) : null;
+  if (p && (p.errores.length || !p.con.size)) throw new Error("registro en grupo con errores");
+  const ids = p ? [...p.con.keys()] : elegidosEnFinca(b, animals);
   if (!ids.length) throw new Error("registro en grupo sin animales");
   const detalle = b.detalle.trim(),
     fr = fechaRecordatorio(b);
@@ -242,7 +253,7 @@ export function armarLote(
       tipo: b.tipo,
       fecha: b.fecha,
       detalle,
-      peso: "",
+      peso: p ? pesoGuardado(p.con.get(id)!) : "",
       potreroId: "",
       creado: ahora,
     });
@@ -269,10 +280,15 @@ export function revisarLote(l: UltimoLote) {
   const animales = new Set<string>();
   for (const e of l.eventos) {
     if (e.tipo !== l.tipo || e.fecha !== l.fecha) mal("registro distinto");
-    if (e.detalle.length > LIMITES.evento.detalle || e.peso || e.potreroId) mal("registro");
+    if (e.detalle.length > LIMITES.evento.detalle || e.potreroId) mal("registro");
+    if (l.tipo === PESO) {
+      const d = leerPeso(e.peso).decimas;
+      if (d === undefined || e.peso !== pesoGuardado(d)) mal("peso");
+    } else if (e.peso) mal("registro");
     if (animales.has(e.animalId)) mal("animal repetido");
     animales.add(e.animalId);
   }
+  if (l.tipo === PESO && l.recordatorios.length) mal("recordatorio");
   const conRec = new Set<string>();
   for (const r of l.recordatorios) {
     if (!animales.has(r.animalId) || conRec.has(r.animalId)) mal("recordatorio");
@@ -347,4 +363,54 @@ export function esUltimoLote(v: unknown): v is UltimoLote {
     Array.isArray(o.eventos) &&
     Array.isArray(o.recordatorios)
   );
+}
+
+// Pesos: uno distinto por animal, leído con leerPeso (de 0,1 a 3000 kg, coma o punto, un decimal).
+
+/** Como se guarda el peso en el registro: «452.5» o «452», igual que el campo de la hoja de registro. */
+export const pesoGuardado = (decimas: number) => String(decimas / 10);
+
+/** Lo escrito en los pesos de los elegidos que siguen en finca. */
+export interface RevisionPesos {
+  /** Animales con un peso bien escrito, en el orden de los elegidos, con su peso en décimas. */
+  con: Map<string, number>;
+  /** Animales con el peso vacío: se saltan. */
+  sin: string[];
+  /** Animales con un peso mal escrito y su error: no dejan seguir. */
+  errores: [string, string][];
+}
+export function revisarPesos(b: BorradorLote, animals: Animal[]): RevisionPesos {
+  const r: RevisionPesos = { con: new Map(), sin: [], errores: [] };
+  for (const id of elegidosEnFinca(b, animals)) {
+    const t = (b.pesos[id] ?? "").trim();
+    if (!t) {
+      r.sin.push(id);
+      continue;
+    }
+    const l = leerPeso(t);
+    if (l.error !== undefined) r.errores.push([id, l.error]);
+    else r.con.set(id, l.decimas);
+  }
+  return r;
+}
+/** Error de toda la lista: ningún peso escrito (y ninguno mal escrito). */
+export const ERROR_SIN_PESOS = "Escribe al menos un peso.";
+export const errorSinPesos = (r: RevisionPesos) =>
+  !r.con.size && !r.errores.length ? ERROR_SIN_PESOS : "";
+
+/**
+ * Último peso que se puede leer de cada animal (los registros «Peso» por fecha y hora de creación,
+ * el más reciente que leerPeso entiende), de una pasada: con cientos de animales no se recorre el
+ * historial una vez por animal. Es solo una sugerencia: nunca se pone sola en el campo.
+ */
+export function ultimosPesos(events: Evento[]) {
+  const r = new Map<string, { decimas: number; fecha: string; creado: number }>();
+  for (const e of events) {
+    if (e.tipo !== PESO || !e.peso) continue;
+    const ya = r.get(e.animalId);
+    if (ya && (ya.fecha > e.fecha || (ya.fecha === e.fecha && ya.creado >= e.creado))) continue;
+    const d = leerPeso(e.peso).decimas;
+    if (d !== undefined) r.set(e.animalId, { decimas: d, fecha: e.fecha, creado: e.creado });
+  }
+  return r;
 }
