@@ -158,6 +158,8 @@ test("cuándo se puede avisar: cada caso", () => {
   expect(puedeAvisar({ ...LIBRE, visor: true })).toBe(false);
   expect(puedeAvisar({ ...LIBRE, ruta: "nuevo" })).toBe(false); // formulario de animal
   expect(puedeAvisar({ ...LIBRE, ruta: "editar-abc" })).toBe(false);
+  expect(puedeAvisar({ ...LIBRE, ruta: "registrar" })).toBe(false); // registrar a varios a medias
+  expect(puedeAvisar({ ...LIBRE, ruta: "registrar-pt-abc" })).toBe(false);
 });
 
 /** Aviso con pantalla y vista falsas. */

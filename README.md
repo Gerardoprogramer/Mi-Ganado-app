@@ -16,6 +16,7 @@ App para llevar el control del hato desde el celular, pensada para productores g
   - fotos a lo largo del tiempo, con la edad del animal en cada foto;
   - historial de vacunas, pesos, partos, cambios de potrero y demás;
   - recordatorios.
+- **Registrar a varios:** la misma vacuna, desparasitación, tratamiento o nota a muchos animales de una vez (todos los de un potrero, o elegidos con búsqueda y filtros de potrero, sexo y raza), con un recordatorio para cada uno si se quiere. El último grupo se puede deshacer.
 - **Potreros:** propios o alquilados. Un potrero alquilado lleva tarifa por cabeza al mes, cobrada por «Cabezas presentes» o «Por días».
 - **Pendientes:** recordatorios y pagos de alquiler, en Vencidos, Hoy, Próximos 7 días y Más adelante.
 - **Cuentas:**
