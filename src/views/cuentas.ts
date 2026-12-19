@@ -50,7 +50,8 @@ export function errorRango(p: Periodo) {
   return p.desde > p.hasta ? "La fecha «Hasta» tiene que ser igual o después de «Desde»." : "";
 }
 
-const periodoHTML = (p: Periodo) => {
+/** Elegir el período (Este mes, Este año, Rango) y, en Rango, las dos fechas. Lo usan Cuentas y Reportes. */
+export const periodoHTML = (p: Periodo) => {
   const err = errorRango(p);
   return (
     '<div class="chips periodo" role="group" aria-label="Período">' +
@@ -85,10 +86,15 @@ const periodoHTML = (p: Periodo) => {
 };
 
 /** Tarjeta del resumen: ingresos, gastos y el resultado, siempre con la palabra (no solo el color). */
-export function resumenHTML(ingresos: number, gastos: number) {
+export const resumenHTML = (ingresos: number, gastos: number) =>
+  '<section class="card panel resumen" aria-labelledby="c-res-tit"><h2 id="c-res-tit" class="solo-lector">Resumen</h2>' +
+  totalesHTML(ingresos, gastos) +
+  "</section>";
+/** Ingresos, gastos y el resultado con la palabra (Ganancia, Pérdida o Sin ganancia ni pérdida). */
+export function totalesHTML(ingresos: number, gastos: number) {
   const r = resultado(ingresos, gastos);
   return (
-    '<section class="card panel resumen" aria-labelledby="c-res-tit"><h2 id="c-res-tit" class="solo-lector">Resumen</h2><dl class="totales">' +
+    '<dl class="totales">' +
     "<div><dt>Ingresos</dt><dd>" +
     montoHTML(ingresos) +
     "</dd></div><div><dt>Gastos</dt><dd>" +
@@ -107,7 +113,7 @@ export function resumenHTML(ingresos: number, gastos: number) {
         montoParaLector(r.valor) +
         "</span>"
       : "<b>" + r.palabra + "</b>") +
-    "</dd></div></dl></section>"
+    "</dd></div></dl>"
   );
 }
 
@@ -200,6 +206,7 @@ export function viewCuentas(hoy = today()) {
     '</div></div><a class="btn top-btn" href="#categorias">Categorías</a></header>' +
     periodoHTML(p) +
     (l ? resumenHTML(t.ingresos, t.gastos) : "") +
+    '<a class="btn block reportes-btn" href="#reportes">Reportes del período</a>' +
     '<div class="btns cuentas-btns"><button type="button" class="btn primary" data-act="mov-nuevo" data-v="gasto">+ Gasto</button><button type="button" class="btn primary" data-act="mov-nuevo" data-v="ingreso">+ Ingreso</button></div><a class="btn block vender" href="#venta">Vender animales</a>' +
     (!l
       ? ""

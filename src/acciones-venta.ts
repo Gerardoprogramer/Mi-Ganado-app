@@ -210,7 +210,7 @@ export async function accionVenta(act: string | undefined, t: HTMLElement) {
         return true;
       }
       if (await recargarDatos()) toast("Venta borrada: los animales volvieron a la finca");
-      go("cuentas");
+      go(ui.verVentaVolver);
       return true;
     }
   }

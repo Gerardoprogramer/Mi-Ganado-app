@@ -239,3 +239,13 @@ dl.pago-resumen dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywh
 button.row.mas-alq{min-height:44px;color:var(--pri);font-weight:600}
 .acciones-potrero .unir{margin-bottom:6px}
 .acciones-potrero h2{margin-bottom:8px}
+/* Reportes del período: tarjetas apiladas por mes y por potrero, ventas y ganancia por animal */
+.btn.reportes-btn{margin:0 0 12px}
+.resumen h3{margin:0 0 8px;font-size:min(1.0625rem,34px)}
+.resumen .sin-movs{margin:0;color:var(--mut)}
+.resumen dd small{display:block;font-weight:400;font-size:.8125rem;color:var(--mut);text-align:right}
+.alq-resumen h3 a{display:inline-flex;align-items:center;min-height:44px;color:var(--pri)}
+.alq-resumen h3 .dt{font-weight:400;font-size:.875rem;color:var(--mut)}
+.reporte .ganancia{color:var(--pri)}
+.reporte .perdida{color:var(--bad)}
+.ganancia-total .linea-total{font-size:1rem}
