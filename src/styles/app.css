@@ -249,3 +249,15 @@ button.row.mas-alq{min-height:44px;color:var(--pri);font-weight:600}
 .reporte .ganancia{color:var(--pri)}
 .reporte .perdida{color:var(--bad)}
 .ganancia-total .linea-total{font-size:1rem}
+/* Registrar a varios */
+.filtros-lote{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:0 10px}
+.filtros-lote>*{min-width:0}
+.filtros-lote select{width:100%}
+.ultimo-lote h2{font-size:1.0625rem}
+.resumen-lote dl{margin:0;display:grid;gap:2px}
+.resumen-lote dt{color:var(--mut);font-size:.875rem;margin-top:6px}
+.resumen-lote dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.resumen-lote dd .dt{display:block;font-weight:400;color:var(--ink)}
+.btn.registrar-todos{margin:0 0 12px}
+.lote-animales .row .btn.chico{flex:none}
+.tipos-lote .chips{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))}

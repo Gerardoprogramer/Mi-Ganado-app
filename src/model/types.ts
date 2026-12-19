@@ -232,7 +232,18 @@ export type Meta =
   /** Fecha ISO completa del último respaldo. */
   | { k: "lastBackup"; v: string }
   /** Ids de fotos que la migración a v2 conservó solo con su miniatura (no tenían foto completa). */
-  | { k: "fotosSoloMiniatura"; v: string[] };
+  | { k: "fotosSoloMiniatura"; v: string[] }
+  /** El último «Registrar a varios», para poder deshacerlo. No va en el respaldo; se borra al restaurar. */
+  | { k: "ultimoLote"; v: UltimoLote };
+
+/** Un «Registrar a varios»: los registros y recordatorios tal como se guardaron. */
+export interface UltimoLote {
+  creado: number;
+  tipo: string;
+  fecha: Fecha;
+  eventos: Evento[];
+  recordatorios: Recordatorio[];
+}
 
 export interface Tablas {
   animals: Animal;

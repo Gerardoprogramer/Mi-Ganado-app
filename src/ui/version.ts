@@ -19,7 +19,7 @@ export function puedeAvisar(p: Pantalla) {
     !p.trabajo &&
     p.hojas === 0 &&
     !p.visor &&
-    !/^(nuevo$|editar-|venta$|venta-|potrero-)/.test(p.ruta)
+    !/^(nuevo$|editar-|venta$|venta-|potrero-|registrar$|registrar-)/.test(p.ruta)
   );
 }
 export function pantallaActual(): Pantalla {

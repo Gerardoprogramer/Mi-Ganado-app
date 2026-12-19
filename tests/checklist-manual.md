@@ -108,6 +108,26 @@ Datos (en un celular sin otras cuentas de enero a marzo de 2026; cada cifra se p
 - [ ] VoiceOver: cada sección se anuncia como encabezado; los montos se oyen «… colones»; «Ganancia de 30000 colones», «estimado … colones» en el próximo pago por cabezas antes del día.
 - [ ] Texto más grande al máximo en el iPhone más angosto: nada se corta ni se sale por la derecha; los enlaces siguen de al menos 44 px.
 
+## Registrar a varios
+
+Datos: 3 animales en finca en el potrero «Norte» (301 hembra Brahman, 302 macho Brahman, 303 hembra Jersey) y 1 en «Sur» (304 hembra Brahman).
+
+- [ ] Lista del hato: botón «Registrar a varios» arriba. Potreros → Norte: «Registrar a todos (3 animales en finca)».
+- [ ] «Registrar a todos» en Norte: los 3 ya marcados, «3 animales elegidos», el filtro Potrero en Norte. «‹» sin tocar nada vuelve al potrero sin preguntar.
+- [ ] Siguiente → Vacuna ya elegida, fecha de hoy, detalle «Aftosa», «En una fecha» 10 mar 2027 → Siguiente: «Se registra Vacuna · Aftosa», la fecha, «3 animales», «El 10 mar 2027, uno para cada animal» y «Vacuna: Aftosa (repetir)».
+- [ ] «Guardar 3 registros»: mensaje «Registrado a 3 animales, con 3 recordatorios» y vuelve a Norte. Cada ficha (301, 302, 303) tiene un registro «Vacuna · Aftosa» de hoy; la de 304, no. Pendientes → Más adelante: 3 recordatorios «Vacuna: Aftosa (repetir)», uno por animal.
+- [ ] Cerrar la app del todo y volver a abrirla: los 3 registros y los 3 recordatorios siguen.
+- [ ] Lista → Registrar a varios: arriba la tarjeta «Último registro en grupo: Vacuna del (hoy), a 3 animales, con 3 recordatorios.».
+- [ ] Filtros: Raza «Brahman» + Sexo «Hembras» → se ven 301 y 304; «Marcar los 2 que se ven» → «2 animales elegidos»; cambiar a Potrero «Sur» → «2 animales elegidos (1 no se ve aquí)». «Quitar todos» → «Ningún animal elegido»; Siguiente sin nadie: «Elige al menos un animal.».
+- [ ] Paso 2: «Nota» sin texto → «Escribe la nota.» debajo del campo; «En unos días» con «0» → error de días; recordatorio en una fecha igual o anterior al registro → «La fecha del recordatorio tiene que ser después del registro.».
+- [ ] Repetidos: volver a vacunar a los mismos 3 el mismo día → Revisar avisa «3 de estos animales ya tienen un registro de Vacuna el …». «Ver los 3 animales» → «Quitar» a uno → «Guardar 2 registros». Salir con «‹» o una pestaña pregunta «¿Salir sin guardar los registros?»; «Cancelar» sigue ahí.
+- [ ] Doble toque rápido en «Guardar N registros»: se guarda una sola vez (N registros, no 2N).
+- [ ] Deshacer: «Deshacer ese registro en grupo» → pregunta «¿Deshacer el registro en grupo? Se borran 3 registros de Vacuna del … y 3 recordatorios.» → «Deshacer»: mensaje «Se deshizo: 3 registros borrados y 3 recordatorios»; las fichas y Pendientes ya no los tienen y la tarjeta desaparece. Si antes se edita uno de los registros o se marca hecho un recordatorio, ese se queda y la pregunta lo dice.
+- [ ] Un animal vendido en otra ventana o desde la ficha mientras se armaba el grupo: Guardar dice «El animal Arete … ya no está en la finca. Quítalo y vuelve a guardar. No se guardó nada.» y no se guarda ninguno.
+- [ ] Antes del merge, en la vista previa de Netlify: restaurar un respaldo real de la finca; Potreros → el potrero con más animales → «Registrar a todos (N animales en finca)» → Vacuna con recordatorio «1 año» → Guardar: N registros (uno en cada ficha) y N recordatorios en Pendientes. Después restaurar otra vez ese respaldo (Combinar o Reemplazar): la tarjeta «Último registro en grupo» ya no sale.
+- [ ] VoiceOver: al cambiar de paso lee «Registrar a varios» y el paso; cada casilla se lee «Arete 301, Brahman · Norte»; «Marcar los N que se ven» anuncia cuántos se marcaron y el total; los errores se leen con su campo.
+- [ ] Texto más grande al máximo en el iPhone más angosto: en los 3 pasos nada se sale por la derecha y los botones siguen de al menos 44 px; con el teclado abierto en el detalle, el campo se ve.
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).

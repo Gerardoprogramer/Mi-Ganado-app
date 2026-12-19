@@ -113,6 +113,7 @@ export async function cargarEjemplo() {
   S.pagosAlquiler = [];
   ui.alqTodos.clear();
   S.lastBackup = null;
+  S.ultimoLote = null;
   for (const t of [
     "animals",
     "events",
@@ -141,6 +142,7 @@ export async function cargarEjemplo() {
     potrero: "",
     periodo: { tipo: "rango", desde: "2026-11-01", hasta: "2026-12-31" },
     venta: null,
+    registrar: null,
   });
 }
 

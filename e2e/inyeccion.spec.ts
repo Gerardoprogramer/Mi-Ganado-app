@@ -239,6 +239,38 @@ for (const sinCSP of [false, true]) {
           await seVeTalCual(page, "Pendientes", "Arete", c("arete"));
         });
 
+        await test.step("registrar a varios: búsqueda, filtros, detalle, Revisar y deshacer", async () => {
+          await irALista(page);
+          await ficha.getByRole("link", { name: "Registrar a varios" }).click();
+          const buscar = ficha.getByLabel("Buscar por arete o nombre");
+          await buscar.fill(c("busqueda"));
+          await revisar(page, "registrar a varios · búsqueda", dialogos);
+          await buscar.fill("");
+          // Filtros con el potrero y la raza del animal (texto del usuario en las opciones).
+          await revisar(page, "registrar a varios · filtros", dialogos);
+          await ficha.getByRole("button", { name: /^Marcar / }).click();
+          await seVeTalCual(page, "registrar a varios · lista", "Nombre", c("nombre"));
+          await ficha.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+          await ficha.getByLabel("Detalle (opcional)").fill(c("detalle"));
+          await ficha.getByText("En unos días").click();
+          await ficha.getByRole("button", { name: "1 mes" }).click();
+          await revisar(page, "registrar a varios · qué registrar", dialogos);
+          await ficha.getByRole("button", { name: "Siguiente: revisar" }).click();
+          await revisar(page, "registrar a varios · revisar", dialogos);
+          await seVeTalCual(page, "registrar a varios · revisar", "Detalle", c("detalle"));
+          await ficha.getByText(/^Ver los /).click();
+          await seVeTalCual(page, "registrar a varios · revisar", "Arete", c("arete"));
+          await ficha.getByRole("button", { name: /^Guardar / }).click();
+          await expect(page.locator("#toast")).toHaveText(/^Registrado a /);
+          // La tarjeta de deshacer y su pregunta; se deshace para que lo demás siga igual.
+          await ficha.getByRole("link", { name: "Registrar a varios" }).click();
+          await revisar(page, "registrar a varios · deshacer", dialogos);
+          await ficha.getByRole("button", { name: "Deshacer ese registro en grupo" }).click();
+          await revisar(page, "registrar a varios · pregunta de deshacer", dialogos);
+          await tocarEnHoja(page, "Deshacer");
+          await expect(page.locator("#toast")).toHaveText(/^Se deshizo/);
+        });
+
         await test.step("formulario de edición: cada valor dentro de su campo", async () => {
           await irALista(page);
           await page.locator("#lista .card").first().click();

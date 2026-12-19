@@ -25,6 +25,8 @@ test.each([
   ["Cuentas (rango con movimientos)", "cuentas"],
   ["Categorías", "categorias"],
   ["Reportes (resultado por mes)", "reportes"],
+  ["Registrar a varios, paso 1 (elegir)", "registrar"],
+  ["Registrar a todos los de un potrero", "registrar-" + NORTE],
   ["un animal que no existe", "animal-zzz"],
 ])("%s no tiene fallas", async (_, hash) => {
   await ir(hash);
@@ -175,6 +177,7 @@ test.each([
   ["Cuentas", "cuentas"],
   ["Categorías", "categorias"],
   ["Reportes", "reportes"],
+  ["Registrar a varios", "registrar"],
 ])(
   "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro",
   async (_, hash) => {
@@ -261,7 +264,15 @@ test("la confirmación de «Borrar venta» no tiene fallas", async () => {
 
 test("hay un solo «main» (la región principal que salta VoiceOver), con el título de la pantalla", async () => {
   // Lighthouse (landmark-one-main) lo pedía: #app era un div. axe con solo las reglas WCAG no lo mira.
-  for (const hash of ["", "pendientes", "cuentas", "reportes", "ajustes", "animal-a1"]) {
+  for (const hash of [
+    "",
+    "pendientes",
+    "cuentas",
+    "reportes",
+    "ajustes",
+    "animal-a1",
+    "registrar",
+  ]) {
     await ir(hash);
     const mains = document.querySelectorAll("main, [role=main]");
     expect(mains, hash).toHaveLength(1);
