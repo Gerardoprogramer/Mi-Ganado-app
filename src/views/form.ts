@@ -55,7 +55,7 @@ export function viewForm(id: string | null) {
     ui.draft = { forId: id || null, photos: [] };
   }
   const v: Partial<Animal> = a || { estado: "finca", sexo: "H", origen: "" };
-  const pots = ordenarPotreros(S.potreros).map((p) => p.nombre);
+  const pots = ordenarPotreros(S.potreros.filter((p) => !p.archivado)).map((p) => p.nombre);
   const venta = a ? ventaDe(a.id, S.ventas) : undefined,
     compra = a ? compraDe(a.id, S.movimientos) : undefined;
   return (

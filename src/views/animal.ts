@@ -191,9 +191,11 @@ export function viewAnimal(id: string | null) {
               "</span>" +
               (e.detalle ? '<span class="tx">' + esc(e.detalle) + "</span>" : "") +
               (e.peso ? '<span class="tag">' + esc(e.peso) + " kg</span>" : "") +
-              (nombrePotrero(e.potreroId)
-                ? '<span class="tag">→ ' + esc(nombrePotrero(e.potreroId)) + "</span>"
-                : "") +
+              (e.tipo === "Cambio de potrero" && !e.potreroId
+                ? '<span class="tag">→ Sin potrero</span>'
+                : nombrePotrero(e.potreroId)
+                  ? '<span class="tag">→ ' + esc(nombrePotrero(e.potreroId)) + "</span>"
+                  : "") +
               "</span></button>",
           )
           .join("") +

@@ -69,12 +69,76 @@ export interface Evento {
  * renombrarlo es un solo cambio. Los que vienen del texto de antes tienen un id calculado del nombre
  * (ver model/potreros.ts).
  */
-export interface Potrero {
+export interface PotreroPropio {
   id: string;
   creado: number;
   nombre: string;
-  /** Por ahora todos son propios; los alquilados llegan con las cuentas. */
   tipo: "propio";
+  /** Archivado (desde la versión 7): no sale para elegir ni en Pendientes; sus pagos siguen. */
+  archivado: boolean;
+}
+/** Cómo se cobra un alquiler: cabezas presentes el día del pago, o prorrateo por días. */
+export type ModoCobro = "presentes" | "prorrateo";
+/** Datos del alquiler de un potrero (desde la versión 7), en el mismo potrero. */
+export interface Alquiler {
+  /** Colones enteros por cabeza y por mes, de 1 a 100 000 000. */
+  tarifa: number;
+  /** Día del mes en que se paga, de 1 a 31 (en meses más cortos, el último día). */
+  diaPago: number;
+  modo: ModoCobro;
+  /** Primer día del alquiler (cuenta). */
+  desde: Fecha;
+  /** Último día del alquiler (cuenta), o "" si sigue. */
+  hasta: Fecha;
+  /** Los pagos que vencen hasta esta fecha se pagaron fuera de la app; "" si no. */
+  alDiaHasta: Fecha;
+}
+export type PotreroAlquilado = Omit<PotreroPropio, "tipo"> & { tipo: "alquilado" } & Alquiler;
+export type Potrero = PotreroPropio | PotreroAlquilado;
+/** Potrero como se guardaba hasta la versión 6 de la base y en los respaldos v3 a v5. */
+export type PotreroSinArchivo = Omit<PotreroPropio, "archivado">;
+
+/** Un animal en un pago de alquiler: días en el período y lo que le tocó. */
+export interface DetallePago {
+  animalId: string;
+  dias: number;
+  monto: number;
+}
+/**
+ * Tabla `pagosAlquiler` (desde la versión 7): un período de alquiler pagado, con la foto congelada del
+ * cálculo. Nunca cambia sola: si el historial cambia después, Cuentas lo dice sin ajustar nada.
+ */
+export interface PagoAlquiler {
+  /** Siempre `alq_<potreroId>_<AAAAMMDD del vence>`: un solo pago por período. */
+  id: string;
+  creado: number;
+  potreroId: string;
+  /** Fecha de pago del período. */
+  vence: Fecha;
+  /** Días pagados: [periodoDesde, periodoHasta). */
+  periodoDesde: Fecha;
+  periodoHasta: Fecha;
+  /** Días del período completo (de la fecha de pago anterior a `vence`): 28 a 31. */
+  diasPeriodo: number;
+  /** Modo presentes: el día en que se cuentan las cabezas; "" en prorrateo. */
+  conteo: Fecha;
+  /** Tarifa, modo y día de pago con que se calculó (congelados). */
+  tarifa: number;
+  modo: ModoCobro;
+  diaPago: number;
+  cabezas: number;
+  animalDias: number;
+  /** Modo presentes pagado antes del día de conteo: las cabezas eran las de ese día. */
+  estimado: boolean;
+  /** Lo que daba el cálculo al pagar. */
+  calculado: number;
+  /** Lo que se pagó (se puede cambiar al pagar): el monto del gasto. */
+  monto: number;
+  /** Fecha del gasto. */
+  fechaPago: Fecha;
+  /** Id del gasto «Alquiler de potrero»: el mismo id del pago. */
+  movimientoId: string;
+  detalle: DetallePago[];
 }
 
 /** Gasto o ingreso. */
@@ -107,13 +171,14 @@ export interface Movimiento {
   animalId: string;
   /**
    * De dónde salió: "manual" (anotado en Cuentas), "compra" (el precio de compra de un animal, id
-   * `compra_<animalId>`) o "venta" (el ingreso de una venta, id `venta_<ventaId>`).
+   * `compra_<animalId>`), "venta" (el ingreso de una venta, id `venta_<ventaId>`) o "alquiler" (el
+   * pago de un período de alquiler, mismo id que el pago: `alq_…`).
    */
   origen: OrigenMovimiento;
-  /** Venta que lo creó (solo en el ingreso de una venta); "" en los demás. */
+  /** Venta o pago de alquiler que lo creó; "" en los demás. */
   refId: string;
 }
-export type OrigenMovimiento = "manual" | "compra" | "venta";
+export type OrigenMovimiento = "manual" | "compra" | "venta" | "alquiler";
 
 /** Un animal dentro de una venta. Peso en décimas de kg (452,5 kg = 4525); precios en colones enteros. */
 export interface LineaVenta {
@@ -181,6 +246,7 @@ export interface Tablas {
   categorias: Categoria;
   movimientos: Movimiento;
   ventas: Venta;
+  pagosAlquiler: PagoAlquiler;
 }
 export type Tabla = keyof Tablas;
 
@@ -227,7 +293,7 @@ export interface DatosV3 {
   app: "mi-ganado";
   version: 3;
   fecha: string;
-  potreros: Potrero[];
+  potreros: PotreroSinArchivo[];
   animals: AnimalSinOrigen[];
   events: Evento[];
   reminders: Recordatorio[];
@@ -246,6 +312,13 @@ export interface DatosV5 extends Omit<DatosV4, "version" | "animals"> {
   version: 5;
   animals: Animal[];
   ventas: Venta[];
+}
+
+/** `datos.json` del respaldo v6: como el v5, con los potreros alquilados y archivados y los pagos de alquiler. */
+export interface DatosV6 extends Omit<DatosV5, "version" | "potreros"> {
+  version: 6;
+  potreros: Potrero[];
+  pagosAlquiler: PagoAlquiler[];
 }
 
 /** Fila de la tabla `etapa`: una foto del respaldo ya revisada y recodificada, esperando el paso final. */

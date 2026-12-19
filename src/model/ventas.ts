@@ -283,7 +283,7 @@ export function cuentasParaRespaldo(
   for (const v of ventas) if (!conIngreso.has(v.id)) ms.push(ingresoDeVenta(v));
   return { categorias: categoriasParaRespaldo(categorias, ms), movimientos: ms, ventas };
 }
-const recuperado = (m: Movimiento, categoriaId: string, detalle: string): Movimiento => ({
+export const recuperado = (m: Movimiento, categoriaId: string, detalle: string): Movimiento => ({
   ...m,
   id: PREFIJO_RECUPERADO + m.id,
   categoriaId,

@@ -10,12 +10,16 @@ import type {
   DatosV3,
   DatosV4,
   DatosV5,
+  DatosV6,
+  DetallePago,
   Evento,
   EventoConTexto,
   FotoMeta,
   FotoRespaldo,
   Movimiento,
+  PagoAlquiler,
   Potrero,
+  PotreroSinArchivo,
   Recordatorio,
   RespaldoV1,
   Venta,
@@ -32,6 +36,13 @@ import {
   montoLinea,
   PESO_MAX,
 } from "../model/ventas";
+import {
+  ALQUILER_MIN,
+  CAT_ALQUILER,
+  esAlquilado,
+  problemaDePago,
+  TARIFA_MAX,
+} from "../model/alquiler";
 
 /** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
 export class RespaldoInvalido extends Error {
@@ -43,7 +54,7 @@ export class VersionNueva extends RespaldoInvalido {
   override name = "VersionNueva";
 }
 /** Formato más nuevo que conoce esta copia de la app. */
-export const VERSION_MAX = 5;
+export const VERSION_MAX = 6;
 const revisarVersion = (v: unknown, esperada: number) => {
   if (typeof v === "number" && Number.isInteger(v) && v > VERSION_MAX)
     throw new VersionNueva("version: " + v + " (esta app conoce hasta " + VERSION_MAX + ")");
@@ -198,7 +209,7 @@ const animalTexto = (v: unknown, r: string) =>
   filaAnimal(v, r, potreroTexto(r, LIMITES.animal.potrero)) as unknown as AnimalConTexto;
 const eventoTexto = (v: unknown, r: string) =>
   filaEvento(v, r, potreroTexto(r, LIMITES.evento.potrero)) as unknown as EventoConTexto;
-function potrero(v: unknown, r: string): Potrero {
+function potrero(v: unknown, r: string): PotreroSinArchivo {
   const o = objeto(v, r);
   const nombre = texto(o.nombre, r + ".nombre", LIMITES.potrero.nombre);
   // La app siempre lo guarda sin espacios en los bordes y nunca vacío.
@@ -208,6 +219,41 @@ function potrero(v: unknown, r: string): Potrero {
     creado: numero(o.creado, r + ".creado"),
     nombre,
     tipo: opcion(o.tipo, r + ".tipo", ["propio"] as const),
+  };
+}
+/** Fecha del alquiler: desde el año 2000. `vacia` acepta "". */
+const fechaAlquiler = (v: unknown, r: string, vacia = false) => {
+  const f = fecha(v, r, vacia);
+  if (f && f < ALQUILER_MIN) fallo(r, "antes del año 2000");
+  return f;
+};
+/**
+ * Potrero del respaldo v6: propio o alquilado, y archivado. El alquilado trae tarifa (1 a 100 000 000),
+ * día de pago (1 a 31), modo, «desde», «hasta» (o "", y no antes de «desde») y «Pagos al día hasta»
+ * (o ""). El propio no trae nada de eso.
+ */
+function potreroV6(v: unknown, r: string): Potrero {
+  const o = objeto(v, r);
+  const base = potrero({ ...o, tipo: "propio" }, r);
+  const tipo = opcion(o.tipo, r + ".tipo", ["propio", "alquilado"] as const);
+  const archivado =
+    typeof o.archivado === "boolean"
+      ? o.archivado
+      : fallo(r + ".archivado", "no es verdadero/falso");
+  if (tipo === "propio") return { ...base, archivado };
+  const desde = fechaAlquiler(o.desde, r + ".desde");
+  const hasta = fechaAlquiler(o.hasta, r + ".hasta", true);
+  if (hasta && hasta < desde) fallo(r + ".hasta", "antes de «desde»");
+  return {
+    ...base,
+    tipo,
+    archivado,
+    tarifa: entero(o.tarifa, r + ".tarifa", 1, TARIFA_MAX),
+    diaPago: entero(o.diaPago, r + ".diaPago", 1, 31),
+    modo: opcion(o.modo, r + ".modo", ["presentes", "prorrateo"] as const),
+    desde,
+    hasta,
+    alDiaHasta: fechaAlquiler(o.alDiaHasta, r + ".alDiaHasta", true),
   };
 }
 /** Una categoría propia: nombre limpio, tipo conocido y nunca un id de las fijas. */
@@ -234,8 +280,11 @@ const entero = (v: unknown, r: string, min: number, max: number) =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max
     ? v
     : fallo(r, "número inválido");
-/** Ids de los movimientos: los de compra y venta llevan un prefijo antes del id de 64. */
-const ID_MOVIMIENTO = /^[A-Za-z0-9_-]{1,80}$/;
+/**
+ * Ids de los movimientos: los de compra, venta y alquiler llevan un prefijo antes del id de 64 (el
+ * de alquiler, también la fecha), y los recuperados del respaldo, «rec-» delante.
+ */
+const ID_MOVIMIENTO = /^[A-Za-z0-9_-]{1,96}$/;
 /**
  * Un movimiento: monto entero de 1 a 100 000 000 000 (Number.isSafeInteger: ni texto, ni decimales,
  * ni NaN), categoría que existe (fija o del archivo) y del mismo tipo. Los anotados a mano (origen
@@ -248,6 +297,7 @@ function movimiento(
   r: string,
   propias: Categoria[],
   ligado?: (m: Movimiento, r: string) => void,
+  origenes: readonly Movimiento["origen"][] = ["manual", "compra", "venta"],
 ): Movimiento {
   const o = objeto(v, r);
   const tipo = opcion(o.tipo, r + ".tipo", ["gasto", "ingreso"] as const);
@@ -263,7 +313,7 @@ function movimiento(
     categoriaDe(categoriaId, propias) ?? fallo(r + ".categoriaId", "la categoría no existe");
   if (c.tipo !== tipo) fallo(r + ".categoriaId", "la categoría es de otro tipo");
   const origen = ligado
-    ? opcion(o.origen, r + ".origen", ["manual", "compra", "venta"] as const)
+    ? opcion(o.origen, r + ".origen", origenes)
     : opcion(o.origen, r + ".origen", ["manual"] as const);
   if (origen === "manual") {
     if (AUTOMATICAS.has(c.id)) fallo(r + ".categoriaId", "esa categoría la pone la app sola");
@@ -334,6 +384,58 @@ function venta(v: unknown, r: string): Venta {
     movimientoId: idIngresoVenta(vid),
     lineas,
   };
+}
+/**
+ * Un pago de alquiler: id `alq_<potreroId>_<vence>` de un potrero alquilado del archivo, `vence`
+ * fecha de pago para su día de pago (el congelado en el pago), y el cálculo congelado cuadra: cada
+ * animal con su monto (tarifa, o round(tarifa × días / días del período)), cabezas, días y lo
+ * calculado iguales a la suma. Lo pagado, de 1 a 100 000 000 000. Si no cuadra: dañado.
+ */
+function pagoAlquiler(v: unknown, r: string, potreros: Map<string, Potrero>): PagoAlquiler {
+  const o = objeto(v, r);
+  const potreroId = id(o.potreroId, r + ".potreroId");
+  if (!esAlquilado(potreros.get(potreroId)))
+    fallo(r + ".potreroId", "no es un potrero alquilado del respaldo");
+  const modo = opcion(o.modo, r + ".modo", ["presentes", "prorrateo"] as const);
+  const ds = lista(o.detalle, r + ".detalle");
+  if (ds.length > MAX_FILAS) fallo(r + ".detalle", "demasiadas filas");
+  const detalle: DetallePago[] = ds.map((x, i) => {
+    const rd = r + ".detalle[" + i + "]",
+      d = objeto(x, rd);
+    return {
+      animalId: id(d.animalId, rd + ".animalId"),
+      dias: entero(d.dias, rd + ".dias", 0, 31),
+      monto: entero(d.monto, rd + ".monto", 0, TARIFA_MAX),
+    };
+  });
+  const pg: PagoAlquiler = {
+    id:
+      typeof o.id === "string" && ID_MOVIMIENTO.test(o.id) ? o.id : fallo(r + ".id", "id inválido"),
+    creado: numero(o.creado, r + ".creado"),
+    potreroId,
+    vence: fechaAlquiler(o.vence, r + ".vence"),
+    periodoDesde: fechaAlquiler(o.periodoDesde, r + ".periodoDesde"),
+    periodoHasta: fechaAlquiler(o.periodoHasta, r + ".periodoHasta"),
+    diasPeriodo: entero(o.diasPeriodo, r + ".diasPeriodo", 28, 31),
+    conteo: fecha(o.conteo, r + ".conteo", true),
+    tarifa: entero(o.tarifa, r + ".tarifa", 1, TARIFA_MAX),
+    modo,
+    diaPago: entero(o.diaPago, r + ".diaPago", 1, 31),
+    cabezas: entero(o.cabezas, r + ".cabezas", 0, MAX_FILAS),
+    animalDias: entero(o.animalDias, r + ".animalDias", 0, MAX_FILAS * 31),
+    estimado:
+      typeof o.estimado === "boolean"
+        ? o.estimado
+        : fallo(r + ".estimado", "no es verdadero/falso"),
+    calculado: entero(o.calculado, r + ".calculado", 0, Number.MAX_SAFE_INTEGER),
+    monto: entero(o.monto, r + ".monto", 1, MONTO_MAX),
+    fechaPago: fecha(o.fechaPago, r + ".fechaPago"),
+    movimientoId: typeof o.movimientoId === "string" ? o.movimientoId : "",
+    detalle,
+  };
+  const mal = problemaDePago(pg);
+  if (mal) fallo(r, "el pago no cuadra (" + mal + ")");
+  return pg;
 }
 function recordatorio(v: unknown, r: string): Recordatorio {
   const o = objeto(v, r);
@@ -437,9 +539,16 @@ export function validarDatosV3(v: unknown): DatosV3 {
   revisarVersion(o.version, 3);
   return cuerpoV3(o);
 }
-/** Lo que el v3, el v4 y el v5 tienen en común: todo menos las cuentas (y el origen, desde el v5). */
-function cuerpoV3(o: Obj, conOrigen = false): DatosV3 {
-  const potreros = filas(o.potreros, "potreros", potrero),
+/**
+ * Lo que el v3 a v6 tienen en común: todo menos las cuentas (y el origen, desde el v5). `potreroFila`:
+ * cómo se revisa cada potrero (desde el v6, con alquiler y archivado).
+ */
+function cuerpoV3<P extends { id: string } = PotreroSinArchivo>(
+  o: Obj,
+  conOrigen = false,
+  potreroFila: (v: unknown, r: string) => P = potrero as unknown as (v: unknown, r: string) => P,
+): Omit<DatosV3, "potreros"> & { potreros: P[] } {
+  const potreros = filas(o.potreros, "potreros", potreroFila),
     ids = new Set(potreros.map((p) => p.id));
   return {
     app: "mi-ganado",
@@ -494,36 +603,12 @@ export function validarDatosV5(v: unknown): DatosV5 {
   const animals = base.animals as Animal[];
   const animalIds = new Set(animals.map((a) => a.id));
   const categorias = filas(o.categorias, "categorias", categoria);
-  const ventas = filas(o.ventas, "ventas", venta);
-  const dos = animalEnDosVentas(ventas);
-  if (dos) fallo("ventas", "el animal " + dos.linea.animalId + " está en dos ventas");
+  const ventas = ventasDe(o);
   const ventasPorId = new Map(ventas.map((x) => [x.id, x]));
-  const ligado = (m: Movimiento, r: string) => {
-    if (m.origen === "compra") {
-      if (m.tipo !== "gasto" || m.categoriaId !== CAT_COMPRA)
-        fallo(r + ".categoriaId", "una compra va en «Compra de animales»");
-      if (!ID.test(m.animalId) || !animalIds.has(m.animalId))
-        fallo(r + ".animalId", "el animal no está en el respaldo");
-      if (m.id !== idCompra(m.animalId)) fallo(r + ".id", "no es el de la compra del animal");
-      if (m.refId !== "") fallo(r + ".refId", "va vacío");
-    } else {
-      const x = ventasPorId.get(m.refId);
-      if (!x) fallo(r + ".refId", "la venta no está en el respaldo");
-      if (m.tipo !== "ingreso" || m.categoriaId !== CAT_VENTA)
-        fallo(r + ".categoriaId", "una venta va en «Venta de animales»");
-      if (m.id !== x!.movimientoId) fallo(r + ".id", "no es el ingreso de la venta");
-      if (m.monto !== x!.total) fallo(r + ".monto", "no es el total de la venta");
-      if (m.fecha !== x!.fecha) fallo(r + ".fecha", "no es la fecha de la venta");
-      if (m.animalId !== "") fallo(r + ".animalId", "va vacío");
-    }
-  };
   const movimientos = filas(o.movimientos, "movimientos", (x, r) =>
-    movimiento(x, r, categorias, ligado),
+    movimiento(x, r, categorias, (m, rm) => ligadoV5(m, rm, animalIds, ventasPorId)),
   );
-  const ids = new Set(movimientos.map((m) => m.id));
-  ventas.forEach((x, i) => {
-    if (!ids.has(x.movimientoId)) fallo("ventas[" + i + "]", "la venta no tiene su ingreso");
-  });
+  conIngreso(ventas, movimientos);
   return {
     app: "mi-ganado",
     version: 5,
@@ -538,9 +623,102 @@ export function validarDatosV5(v: unknown): DatosV5 {
     photos: base.photos,
   };
 }
+/** Las ventas del archivo: un animal en una sola venta. */
+function ventasDe(o: Obj) {
+  const ventas = filas(o.ventas, "ventas", venta);
+  const dos = animalEnDosVentas(ventas);
+  if (dos) fallo("ventas", "el animal " + dos.linea.animalId + " está en dos ventas");
+  return ventas;
+}
+/** Cada venta tiene su ingreso. */
+function conIngreso(ventas: Venta[], movimientos: Movimiento[]) {
+  const ids = new Set(movimientos.map((m) => m.id));
+  ventas.forEach((x, i) => {
+    if (!ids.has(x.movimientoId)) fallo("ventas[" + i + "]", "la venta no tiene su ingreso");
+  });
+}
+/** Compra y venta (desde el v5): el movimiento apunta a su animal o a su venta y cuadra con ella. */
+function ligadoV5(
+  m: Movimiento,
+  r: string,
+  animalIds: Set<string>,
+  ventasPorId: Map<string, Venta>,
+) {
+  if (m.origen === "compra") {
+    if (m.tipo !== "gasto" || m.categoriaId !== CAT_COMPRA)
+      fallo(r + ".categoriaId", "una compra va en «Compra de animales»");
+    if (!ID.test(m.animalId) || !animalIds.has(m.animalId))
+      fallo(r + ".animalId", "el animal no está en el respaldo");
+    if (m.id !== idCompra(m.animalId)) fallo(r + ".id", "no es el de la compra del animal");
+    if (m.refId !== "") fallo(r + ".refId", "va vacío");
+  } else {
+    const x = ventasPorId.get(m.refId);
+    if (!x) fallo(r + ".refId", "la venta no está en el respaldo");
+    if (m.tipo !== "ingreso" || m.categoriaId !== CAT_VENTA)
+      fallo(r + ".categoriaId", "una venta va en «Venta de animales»");
+    if (m.id !== x!.movimientoId) fallo(r + ".id", "no es el ingreso de la venta");
+    if (m.monto !== x!.total) fallo(r + ".monto", "no es el total de la venta");
+    if (m.fecha !== x!.fecha) fallo(r + ".fecha", "no es la fecha de la venta");
+    if (m.animalId !== "") fallo(r + ".animalId", "va vacío");
+  }
+}
 
-/** datos.json de un ZIP: v2, v3 y v4 (respaldos de antes) o v5. */
-export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 | DatosV5 {
+/**
+ * Revisa el datos.json de un respaldo v6: como el v5, con los potreros alquilados y archivados y los
+ * pagos de alquiler. Pago y gasto se apuntan entre sí (si no, DANADO): cada pago tiene su gasto
+ * «Alquiler de potrero» con el mismo id, su monto y su fecha, y cada gasto de alquiler, su pago.
+ */
+export function validarDatosV6(v: unknown): DatosV6 {
+  const o = objeto(v, "datos");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  revisarVersion(o.version, 6);
+  const base = cuerpoV3(o, true, potreroV6);
+  const categorias = filas(o.categorias, "categorias", categoria);
+  const ventas = ventasDe(o);
+  const potreros = new Map(base.potreros.map((p) => [p.id, p]));
+  const pagosAlquiler = filas(o.pagosAlquiler, "pagosAlquiler", (x, r) =>
+    pagoAlquiler(x, r, potreros),
+  );
+  const pagos = new Map(pagosAlquiler.map((x) => [x.id, x]));
+  const animalIds = new Set(base.animals.map((a) => a.id));
+  const ventasPorId = new Map(ventas.map((x) => [x.id, x]));
+  const ligado = (m: Movimiento, r: string) => {
+    if (m.origen !== "alquiler") return ligadoV5(m, r, animalIds, ventasPorId);
+    const pg = pagos.get(m.refId);
+    if (!pg) fallo(r + ".refId", "el pago no está en el respaldo");
+    if (m.tipo !== "gasto" || m.categoriaId !== CAT_ALQUILER)
+      fallo(r + ".categoriaId", "un pago va en «Alquiler de potrero»");
+    if (m.id !== pg!.movimientoId) fallo(r + ".id", "no es el gasto del pago");
+    if (m.monto !== pg!.monto) fallo(r + ".monto", "no es lo pagado");
+    if (m.fecha !== pg!.fechaPago) fallo(r + ".fecha", "no es la fecha del pago");
+    if (m.animalId !== "") fallo(r + ".animalId", "va vacío");
+  };
+  const movimientos = filas(o.movimientos, "movimientos", (x, r) =>
+    movimiento(x, r, categorias, ligado, ["manual", "compra", "venta", "alquiler"]),
+  );
+  conIngreso(ventas, movimientos);
+  const ids = new Set(movimientos.map((m) => m.id));
+  pagosAlquiler.forEach((x, i) => {
+    if (!ids.has(x.movimientoId)) fallo("pagosAlquiler[" + i + "]", "el pago no tiene su gasto");
+  });
+  return {
+    app: "mi-ganado",
+    version: 6,
+    fecha: base.fecha,
+    potreros: base.potreros,
+    animals: base.animals as Animal[],
+    events: base.events,
+    reminders: base.reminders,
+    categorias,
+    movimientos,
+    ventas,
+    pagosAlquiler,
+    photos: base.photos,
+  };
+}
+
+/** datos.json de un ZIP: v2 a v5 (respaldos de antes) o v6. */
+export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 | DatosV5 | DatosV6 {
   const version = (v as { version?: unknown } | null)?.version;
   return version === 2
     ? validarDatosV2(v)
@@ -548,5 +726,7 @@ export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 | DatosV5 
       ? validarDatosV3(v)
       : version === 4
         ? validarDatosV4(v)
-        : validarDatosV5(v);
+        : version === 5
+          ? validarDatosV5(v)
+          : validarDatosV6(v);
 }

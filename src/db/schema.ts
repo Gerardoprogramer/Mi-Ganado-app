@@ -128,7 +128,25 @@ const v6: Migracion = (d, tx, listo) => {
   };
 };
 
-export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3, v4, v5, v6];
+/**
+ * v7: alquiler de potreros. Tabla `pagosAlquiler` (un período pagado, con la foto del cálculo), y
+ * `archivado: false` al final de cada potrero que no lo tiene: todos los de antes quedan «propio» y
+ * sin archivar. Los datos del alquiler van en el potrero solo cuando es alquilado. No toca nada más.
+ * Si algo falla, la transacción de la actualización se cancela entera y la base queda en v6.
+ */
+const v7: Migracion = (d, tx, listo) => {
+  d.createObjectStore("pagosAlquiler", { keyPath: "id" });
+  const c = tx.objectStore("potreros").openCursor();
+  c.onsuccess = () => {
+    const cur = c.result;
+    if (!cur) return listo();
+    const p = cur.value as Record<string, unknown>;
+    if (!("archivado" in p)) cur.update({ ...p, archivado: false });
+    cur.continue();
+  };
+};
+
+export const MIGRACIONES: readonly Migracion[] = [v1, v2, v3, v4, v5, v6, v7];
 export const DB_VERSION = MIGRACIONES.length;
 
 /**

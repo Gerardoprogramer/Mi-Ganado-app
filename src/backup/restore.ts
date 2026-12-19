@@ -5,7 +5,16 @@
 // 3. Al final, una sola transacción mueve todo de `etapa` a las tablas reales (y, con
 //    "Reemplazar", vacía antes lo que había). Si algo falla, no cambia nada.
 // Si la app se cierra a mitad del paso 2, al abrir se vacía `etapa` y los datos quedan intactos.
-import type { Categoria, FilaEtapa, Movimiento, Potrero, RespaldoV1, Venta } from "../model/types";
+import type {
+  Categoria,
+  FilaEtapa,
+  Movimiento,
+  PagoAlquiler,
+  Potrero,
+  RespaldoV1,
+  Venta,
+} from "../model/types";
+import { combinarPagos, esAlquilado } from "../model/alquiler";
 import { combinarPotreros } from "../model/potreros";
 import { combinarCategorias } from "../model/cuentas";
 import { animalEnDosVentas, conVentas } from "../model/ventas";
@@ -60,6 +69,7 @@ const TABLAS_RESPALDO = [
   "categorias",
   "movimientos",
   "ventas",
+  "pagosAlquiler",
 ] as const;
 /** Fotos por tanda al pasar a `etapa`: pocas, para no juntar muchas imágenes en memoria. */
 export const TANDA = 8;
@@ -134,12 +144,15 @@ export const conflictoVentas = (existentes: Venta[], delArchivo: Venta[]) =>
  * Si en `etapa` no están todas las fotos del respaldo (otra ventana la vació), no cambia nada.
  * modo "mez" combina: put por id, así que un id repetido se sobrescribe. Los potreros se juntan por
  * nombre (combinarPotreros) y las categorías por nombre y tipo (combinarCategorias): las del celular se
- * leen dentro de la misma transacción.
+ * leen dentro de la misma transacción. Los pagos de alquiler se juntan con combinarPagos: nunca dos
+ * pagos del mismo período; devuelve cuántos del archivo se saltaron porque ese período ya estaba
+ * pagado en el celular.
  */
 export function etapaATablas(r: Respaldo, modo: string) {
-  return new Promise<void>((res, rej) => {
+  return new Promise<{ saltados: number }>((res, rej) => {
     const tx = db!.transaction([...TABLAS_RESPALDO, "etapa"], "readwrite");
-    tx.oncomplete = () => res();
+    let saltados = 0;
+    tx.oncomplete = () => res({ saltados });
     tx.onabort = () => rej(tx.error ?? new Error("transacción cancelada"));
     const fallo = (e: unknown) => {
       rej(e);
@@ -149,25 +162,33 @@ export function etapaATablas(r: Respaldo, modo: string) {
         /* ya terminó */
       }
     };
-    const guardar = (potreros: Potrero[], categorias: Categoria[], ventas: Venta[]) => {
+    const guardar = (
+      potreros: Potrero[],
+      categorias: Categoria[],
+      ventas: Venta[],
+      pagos: PagoAlquiler[],
+    ) => {
       const final = ventasAlCombinar(ventas, r.ventas);
       const dos = animalEnDosVentas(final);
       if (dos) return fallo(new VentasEnConflicto(dos.linea));
       const c = combinarPotreros(potreros, r);
-      for (const p of c.potreros) tx.objectStore("potreros").put(p);
+      const alq = combinarPagos({ potreros, pagos }, r, c);
+      saltados = alq.saltados;
+      for (const p of alq.potreros) tx.objectStore("potreros").put(p);
       for (const a of conVentas(c.animals, final)) tx.objectStore("animals").put(a);
       for (const e of c.events) tx.objectStore("events").put(e);
       for (const x of r.reminders) tx.objectStore("reminders").put(x);
-      const k = combinarCategorias(categorias, r);
+      const k = combinarCategorias(categorias, { ...r, movimientos: alq.movimientos });
       for (const x of k.categorias) tx.objectStore("categorias").put(x);
       for (const m of k.movimientos) tx.objectStore("movimientos").put(m);
       for (const v of r.ventas) tx.objectStore("ventas").put(v);
+      for (const x of alq.pagos) tx.objectStore("pagosAlquiler").put(x);
       moverFotos();
     };
     try {
       if (modo === "rep") {
         for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
-        guardar([], [], []);
+        guardar([], [], [], []);
       } else {
         const g = tx.objectStore("potreros").getAll();
         g.onsuccess = () => {
@@ -175,11 +196,19 @@ export function etapaATablas(r: Respaldo, modo: string) {
           k.onsuccess = () => {
             const v = tx.objectStore("ventas").getAll();
             v.onsuccess = () => {
-              try {
-                guardar(g.result as Potrero[], k.result as Categoria[], v.result as Venta[]);
-              } catch (e) {
-                fallo(e);
-              }
+              const pa = tx.objectStore("pagosAlquiler").getAll();
+              pa.onsuccess = () => {
+                try {
+                  guardar(
+                    g.result as Potrero[],
+                    k.result as Categoria[],
+                    v.result as Venta[],
+                    pa.result as PagoAlquiler[],
+                  );
+                } catch (e) {
+                  fallo(e);
+                }
+              };
             };
           };
         };
@@ -228,7 +257,7 @@ export async function aplicarRespaldo(
   await vaciarEtapa();
   try {
     await fotosAEtapa(r, procesar, alAvanzar);
-    await etapaATablas(r, modo);
+    return await etapaATablas(r, modo);
   } catch (e) {
     try {
       await vaciarEtapa();
@@ -255,6 +284,7 @@ export function bytesRespaldo(data: Respaldo | RespaldoV1) {
       r.categorias,
       r.movimientos,
       r.ventas,
+      r.pagosAlquiler,
     ]).length * 2;
   return Math.ceil(r.bytesFotos * 1.15 + resto);
 }
@@ -290,24 +320,38 @@ export function hojaRestaurarHTML(data: { animals: unknown[]; photos: unknown[];
   /* oxlint-enable typescript/no-unnecessary-type-conversion */
 }
 
-/** Avisos aprobados para reemplazar con un respaldo de antes de las cuentas (v1 a v3) o de antes de las ventas (v4). */
+/**
+ * Avisos para reemplazar con un respaldo de antes de las cuentas (v1 a v3), de antes de las ventas
+ * (v4) o de antes de los alquileres (v5).
+ */
 export const AVISO_ANTES_DE_CUENTAS =
-  "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas.";
+  "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos, ventas, alquileres y pagos.";
 export const AVISO_ANTES_DE_VENTAS =
-  "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas y precios de compra.";
+  "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas, precios de compra, alquileres y pagos.";
+export const AVISO_ANTES_DE_ALQUILERES =
+  "Este respaldo es de antes de los alquileres: si reemplazas, se borran tus alquileres y pagos.";
 /**
  * Qué se pierde al reemplazar con un respaldo de antes: el aviso, o null si no hay nada que perder.
  * - v1 a v3 (sin cuentas): si el celular tiene gastos, ingresos, categorías propias o ventas.
  * - v4 (sin ventas): si el celular tiene ventas o precios de compra.
+ * - v1 a v5 (sin alquileres): si el celular tiene potreros alquilados o pagos de alquiler.
  */
 export function avisoAlReemplazar(
   r: { version: number },
-  s: { movimientos: Pick<Movimiento, "origen">[]; categorias: unknown[]; ventas: unknown[] },
+  s: {
+    movimientos: Pick<Movimiento, "origen">[];
+    categorias: unknown[];
+    ventas: unknown[];
+    potreros?: Potrero[];
+    pagosAlquiler?: unknown[];
+  },
 ) {
   if (r.version < 4 && (s.movimientos.length || s.categorias.length || s.ventas.length))
     return AVISO_ANTES_DE_CUENTAS;
   if (r.version < 5 && (s.ventas.length || s.movimientos.some((m) => m.origen === "compra")))
     return AVISO_ANTES_DE_VENTAS;
+  if (r.version < 6 && (s.pagosAlquiler?.length || s.potreros?.some((p) => esAlquilado(p))))
+    return AVISO_ANTES_DE_ALQUILERES;
   return null;
 }
 
@@ -514,11 +558,12 @@ export async function restaurar(file: File) {
     "Restaurando respaldo",
     "Si se corta a mitad, no se cambia nada: tus datos quedan como estaban.",
   );
+  let saltados = 0;
   try {
-    await aplicarRespaldo(r, modo, procesarFoto, (h, t) => {
+    ({ saltados } = await aplicarRespaldo(r, modo, procesarFoto, (h, t) => {
       if (h < t) p.avance("Revisando fotos", h, t);
       else p.paso("Guardando todo (último paso)…");
-    });
+    }));
   } catch (e) {
     p.cerrar();
     if (e instanceof VentasEnConflicto) avisoError(mensajeConflicto(e.linea));
@@ -535,7 +580,18 @@ export async function restaurar(file: File) {
   }
   olvidarMiniaturas();
   p.cerrar();
-  if (await recargarDatos()) toast("Respaldo restaurado");
+  if (await recargarDatos())
+    toast(
+      "Respaldo restaurado" +
+        (saltados
+          ? ". " +
+            (saltados === 1
+              ? "Un pago de alquiler ya estaba pagado en este celular: se dejó el de aquí."
+              : saltados +
+                " pagos de alquiler ya estaban pagados en este celular: se dejaron los de aquí.")
+          : ""),
+      saltados ? 6000 : undefined,
+    );
   requestRender(true);
 }
 export function initRestoreInput() {

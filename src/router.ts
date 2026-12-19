@@ -11,6 +11,7 @@ import { viewAjustes, ajustesExtra } from "./views/ajustes";
 import { viewForm } from "./views/form";
 import { viewAnimal } from "./views/animal";
 import { viewPotreros } from "./views/potreros";
+import { viewPotrero } from "./views/potrero";
 import { viewCuentas } from "./views/cuentas";
 import { viewCategorias } from "./views/categorias";
 import { noSePuedeVenderHTML, viewVenta, viewVerVenta } from "./views/venta";
@@ -52,7 +53,7 @@ function pantallaVenta(h: string) {
   }
   return viewVenta(ui.venta, ventaVolver);
 }
-// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #nuevo, #animal-<id>, #editar-<id>,
+// Rutas: "" hato, #pendientes, #cuentas, #categorias, #ajustes (Respaldo), #potreros, #potrero-<id>, #nuevo, #animal-<id>, #editar-<id>,
 // #venta y #venta-<animalId> (armar una venta), #ver-venta-<id> (una venta guardada).
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
@@ -89,6 +90,8 @@ export function render(keep?: boolean) {
     void ajustesExtra();
   } else if (h === "potreros") {
     app.innerHTML = viewPotreros();
+  } else if (h.startsWith("potrero-")) {
+    app.innerHTML = viewPotrero(h.slice(8));
   } else if (esRutaVenta(h)) {
     app.innerHTML = pantallaVenta(h);
   } else if (h.startsWith("ver-venta-")) {
