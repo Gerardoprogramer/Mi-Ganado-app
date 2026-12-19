@@ -2,7 +2,8 @@
 // Arete repetido en finca: «AB 12», «ab12» y « Ab12 » son el mismo arete (mayúsculas y espacios no
 // cuentan), pero «012» y «12» no: los ceros a la izquierda son parte del número que lleva el animal.
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
-import { ir, montarApp, tanda } from "./a11y-entorno";
+import { dibujada, ir, montarApp } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { claveArete } from "../src/lib/text";
 import { cerrarHojas } from "../src/ui/sheet";
 
@@ -24,7 +25,11 @@ async function guardarNuevo(arete: string) {
   await ir("nuevo");
   document.querySelector<HTMLInputElement>("#f-arete")!.value = arete;
   document.querySelector<HTMLFormElement>("#fa")!.requestSubmit();
-  for (let i = 0; i < 5; i++) await tanda();
+  // Termina preguntando por el arete, o guardado y en la ficha del animal nuevo ya dibujada.
+  await hastaQue(
+    () => hoja() || (location.hash.startsWith("#animal-") && dibujada(location.hash)),
+    "preguntar por el arete o guardar",
+  );
   return !!hoja()?.textContent?.includes("Ya tienes otro animal en finca con el arete");
 }
 

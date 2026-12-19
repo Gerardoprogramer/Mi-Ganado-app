@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Registrar una vacuna con menos toques: detalles usados antes (tocar llena el campo) y atajos de «repetir en».
 import { beforeEach, expect, test } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { ir, montarApp, tocar } from "./a11y-entorno";
+import { hastaQue, hojaAbierta } from "./helpers";
 import { detallesUsados, REPETIR } from "../src/sheets/event";
 import { S } from "../src/state";
 import type { Evento } from "../src/model/types";
@@ -38,7 +39,7 @@ beforeEach(montarApp);
 test("en la hoja de registro nuevo, tocar un detalle usado antes lo pone en Detalle", async () => {
   await ir("animal-a1");
   tocar("[data-act=ev-new]");
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja de registro");
   const hoja = document.querySelector(".sheet")!;
   const grupo = hoja.querySelector<HTMLElement>("#e-sug")!;
   expect(grupo.hidden).toBe(false);
@@ -51,7 +52,7 @@ test("en la hoja de registro nuevo, tocar un detalle usado antes lo pone en Deta
 test("al cambiar el tipo cambian los usados antes; sin ninguno, no se ve el grupo", async () => {
   await ir("animal-a1");
   tocar("[data-act=ev-new]");
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja de registro");
   const hoja = document.querySelector(".sheet")!;
   const sel = hoja.querySelector<HTMLSelectElement>("#e-tipo")!;
   sel.value = "Servicio / monta";
@@ -63,7 +64,7 @@ test("al cambiar el tipo cambian los usados antes; sin ninguno, no se ve el grup
 test("los atajos de «repetir en» llenan los días", async () => {
   await ir("animal-a1");
   tocar("[data-act=ev-new]");
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja de registro");
   const hoja = document.querySelector(".sheet")!;
   const botones = [...hoja.querySelectorAll<HTMLButtonElement>("[data-x=rep]")];
   expect(botones.map((b) => b.textContent)).toEqual(REPETIR.map((r) => r[0]));
@@ -76,7 +77,7 @@ test("los atajos de «repetir en» llenan los días", async () => {
 test("al editar un registro no salen usados antes ni «repetir en»", async () => {
   await ir("animal-a1");
   tocar("[data-act=ev-edit]");
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja del registro");
   const hoja = document.querySelector(".sheet")!;
   expect(hoja.querySelector("#e-sug")).toBeNull();
   expect(hoja.querySelector("[data-x=rep]")).toBeNull();

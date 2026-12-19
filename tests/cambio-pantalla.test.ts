@@ -14,7 +14,8 @@ vi.mock("../src/backup/export", async (orig) => ({
     }),
 }));
 
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { dibujada, ir, montarApp, tocar } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { cerrarHojas } from "../src/ui/sheet";
 import { cerrarVisor } from "../src/ui/lightbox";
 import { hojaProgreso } from "../src/ui/progreso";
@@ -25,11 +26,10 @@ async function cambiarA(hash: string) {
   const listo = new Promise((r) => window.addEventListener("hashchange", r, { once: true }));
   location.hash = hash;
   await listo;
-  await tanda();
+  await hastaQue(() => dibujada(location.hash), "dibujar " + (hash || "la lista"));
 }
-const esperar = async (f: () => boolean) => {
-  for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5));
-};
+/** Antes seguía en silencio si no pasaba: ahora falla diciendo qué faltó. */
+const esperar = (f: () => boolean) => hastaQue(f, "que cambie la pantalla");
 
 beforeAll(montarApp);
 beforeEach(async () => {

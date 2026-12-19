@@ -4,6 +4,8 @@
 import { beforeEach, expect, test } from "vitest";
 import { montarApp, ir } from "./a11y-entorno";
 import { tituloDocumento } from "../src/router";
+import { S } from "../src/state";
+import { hastaQue } from "./helpers";
 
 beforeEach(async () => {
   await montarApp();
@@ -35,8 +37,16 @@ test("volver a pintar la misma pantalla (por ejemplo al marcar un recordatorio) 
   await ir("animal-a1");
   const b = document.querySelector<HTMLElement>("[data-act=rem-toggle]")!;
   b.focus();
+  const id = b.dataset.id!,
+    antes = S.reminders.find((r) => r.id === id)!.hecho;
   b.click();
-  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  // Hasta que el recordatorio cambió y la ficha se volvió a pintar (el botón es otro elemento).
+  await hastaQue(
+    () =>
+      S.reminders.find((r) => r.id === id)!.hecho !== antes &&
+      document.querySelector('[data-act=rem-toggle][data-id="' + id + '"]') !== b,
+    "marcar el recordatorio y volver a pintar",
+  );
   expect((document.activeElement as HTMLElement).dataset.act).toBe("rem-toggle");
 });
 

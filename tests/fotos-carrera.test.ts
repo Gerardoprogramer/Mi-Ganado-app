@@ -14,7 +14,7 @@ vi.mock("../src/photos/process", async (orig) => ({
 }));
 
 import { ir, montarApp } from "./a11y-entorno";
-import { filas } from "./helpers";
+import { filas, hastaQue } from "./helpers";
 import { ui } from "../src/state";
 import { initPhotoInputs } from "../src/photos/intake";
 import { borrarAnimal, guardarAnimal } from "../src/db/repo";
@@ -22,9 +22,7 @@ import { cerrarHojas } from "../src/ui/sheet";
 
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1) ?? null;
 const toast = () => document.querySelector<HTMLElement>("#toast")!;
-const esperar = async (f: () => boolean) => {
-  for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 5));
-};
+const esperar = (f: () => boolean) => hastaQue(f, "la hoja o el fin de «Guardando foto…»");
 /** Elige una foto con la cámara; la preparación queda en pausa hasta `pausa.soltar()`. */
 function elegirFoto() {
   pausa.lista = new Promise<void>((r) => {

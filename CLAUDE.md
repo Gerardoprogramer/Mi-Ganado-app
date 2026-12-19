@@ -28,7 +28,8 @@ Funciones principales:
 Proyecto Vite + TypeScript (`strict`), sin framework de interfaz. Las vistas arman HTML como texto y un solo listener de `click` delegado atiende los botones (`data-act`).
 
 ```
-index.html              esqueleto: meta, #app, #tabs, inputs de archivo, #toast
+index.html              esqueleto: meta, main#app (la única región «main»), #tabs, inputs de archivo, #toast
+README.md               para personas: qué es, instalar en iPhone y Android, respaldos, desarrollar, publicar, decisiones
 public/                 íconos y sw-transicion.js (se copian tal cual a dist/)
 src/
   main.ts               arranque: abre la base, carga, primer render, registra el SW
@@ -55,12 +56,16 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json, resp
                         alquiler-ejemplo.ts (alquileres y pagos del fixture v6), alquiler-modelo (tabla de casos), alquiler-repo, alquiler-pantalla, respaldo-v6 y migracion-v7;
                         reportes-modelo (una prueba por regla) y reportes-pantalla;
                         respaldos-prueba.test.ts (los respaldos grandes de respaldos-prueba/, solo local con RESPALDOS_PRUEBA=1);
-                        a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja);
+                        ciclo-completo.test.ts (datos de todo tipo: exportar, borrar todo, restaurar y comparar cada tabla fila por fila; combinar sin duplicar; el mismo archivo como .zip);
+                        a11y-entorno.ts (la app en jsdom con datos de ejemplo; `dibujada(hash)` y `marcaDibujo()` dicen si la pantalla ya se volvió a dibujar) y a11y.test.ts (axe-core en cada pantalla y hoja);
+                        helpers.ts (`filas`, y `hastaQue(condición, qué)`: espera con tope de 3 s y dice qué no pasó);
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, anotar un gasto, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
                         dia-de-trabajo, cuentas (gasto → Cuentas), venta (venta de 3 animales: elegir, pesos y precios, guardar, Cuentas, borrar), alquiler (potrero alquilado por días y por cabezas → Pendientes → pagar → Cuentas), reportes (Cuentas → Reportes con cifras a mano, cambiar el período, letra al máximo en 320 px), pestanas (las 4 pestañas a 320, 375 y 430 px con la letra al máximo), fotos, respaldo, sin-internet, inyeccion, respaldo-manipulado y respaldo-llegada (Android: otros nombres y tipos, archivo cambiado o borrado), y entre-motores (respaldo de WebKit restaurado en Chromium y al revés, con la estructura de los dos ZIP comparada campo por campo; solo con `E2E_ENTRE_MOTORES=1`, job propio del CI en Linux). `node.d.ts`: lo poco de Node que usan los e2e
 .github/workflows/      pruebas.yml: en cada PR, tipos, Vitest, cobertura, build y e2e (Chromium)
+.github/pull_request_template.md  lista de revisión de cada PR (datos, pruebas, esc, CSP, textos, iPhone)
+.gitignore              también respaldos (*.ganado, mi-ganado-respaldo-*), respaldos-prueba/ y .env: el repositorio es público
 .oxlintrc.json          oxlint: reglas activas y las apagadas a propósito, cada una con su motivo
 .prettierrc.json        Prettier (printWidth 100) y .prettierignore (lo que no formatea)
 .git-blame-ignore-revs  commits de solo formato, que «Blame» salta
@@ -350,6 +355,31 @@ En los dos formatos:
   1. Cada foto se revisa, se recodifica y se guarda en `etapa`, en tandas de 8.
   2. Al final, una sola transacción pasa todo a las tablas reales. Si algo falla, no cambia nada.
 
+## Versionado de datos
+
+Hay dos números distintos, y cada uno sube por su lado:
+
+- **Versión de la base** (`DB_VERSION` en `src/db/schema.ts`, hoy **7**): la estructura de IndexedDB en el celular. Sube cuando cambia una tabla, un índice o la forma de una fila.
+- **Versión del respaldo** (`"version"` en `datos.json`, hoy **6**): el formato del archivo. Sube cuando el archivo trae un dato nuevo, aunque la base no cambie de forma.
+
+| Base | Qué agregó | Respaldo | Qué agregó |
+|---|---|---|---|
+| v1 | tablas originales | v1 | JSON con fotos en base64 |
+| v2 | `full` para fotos sin completa | v2 | ZIP «store», potrero como texto |
+| v3 | tabla `etapa` | v3 | tabla `potreros` y `potreroId` |
+| v4 | tabla `potreros`, `potreroId` | v4 | categorías y movimientos |
+| v5 | `categorias`, `movimientos` | v5 | ventas y `origen` del animal |
+| v6 | `ventas`, `origen` | v6 | alquileres y `pagosAlquiler`, `archivado` |
+| v7 | `pagosAlquiler`, `archivado` | | |
+
+Reglas (no negociables):
+
+1. **Una migración publicada no se toca nunca.** `MIGRACIONES[i]` lleva de la versión `i` a la `i+1`; un cambio nuevo es una migración nueva **al final**, y `DB_VERSION` es su cantidad. Un celular puede llegar desde cualquier versión vieja y correrá todas en orden, cada una cuando la anterior llama a `listo`.
+2. **Una migración no borra datos del usuario** y, si falla a mitad, la base queda como estaba (lo prueba cada `tests/migracion-vN.test.ts` con el esquema anterior congelado). `tests/migracion.test.ts` lleva una base v1 hasta la versión actual de una vez.
+3. **Todo respaldo viejo se restaura siempre** (v1 a v6, con sus fixtures en `tests/fixtures/`). Un dato nuevo en el archivo sube la versión del respaldo: una app vieja rechaza un archivo nuevo con `VERSION` en vez de perder en silencio lo que no conoce.
+4. **El formato actual está congelado byte a byte** contra `tests/fixtures/respaldo-v6.zip` (`tests/backup.test.ts`). Si esa prueba falla, cambió el formato: o fue sin querer, o toca versión nueva de respaldo con su fixture nuevo (los viejos se quedan).
+5. Antes de publicar un cambio de base o de respaldo: probar la vista previa de Netlify restaurando un respaldo real.
+
 ## Reglas del proyecto
 
 1. **Cero dependencias en la app publicada; solo dependencias de desarrollo justificadas.** Hoy: `vite`, `typescript`, `vite-plugin-pwa`, `vitest`, `@vitest/coverage-v8`, `fake-indexeddb`, `axe-core`, `jsdom`, `@playwright/test`, `oxlint`, `oxlint-tsgolint` y `prettier`. Ninguna entra en `dist/`.
@@ -388,6 +418,8 @@ npm run preview   # sirve dist/ en http://localhost:4173, con service worker
 ```
 
 Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
+
+Esperas en Vitest: una prueba espera una condición real con `hastaQue` (la pantalla dibujada, la hoja abierta o cerrada, el dato en la base), nunca un número fijo de vueltas. Si la acción recarga datos, se espera también el dibujo (`marcaDibujo`/`dibujada`): `loadAll()` llena `S` tabla por tabla, y una recarga que sigue corriendo pisa los datos de la prueba siguiente. Una sola vuelta (`tanda`) queda solo para revisar que algo **no** pasó.
 
 Cobertura: el tope de 90 % (sentencias, ramas, funciones y líneas) es solo para la lógica de datos, `src/{db,backup,model,lib,photos}` en conjunto, y para `restore.ts`, `export.ts`, `intake.ts` e `idb.ts` por separado. Las pantallas no llevan tope: las cubren los e2e, que no cuentan en la cobertura de Vitest.
 

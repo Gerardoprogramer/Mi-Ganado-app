@@ -6,3 +6,16 @@ playwright-report/
 test-results/
 blob-report/
 playwright/.cache/
+
+# Datos reales: nunca al repositorio (el repositorio es público).
+# Respaldos grandes de prueba (tests/respaldos-prueba.test.ts los lee de aquí, solo en local).
+respaldos-prueba/
+# Respaldos de la app descargados por error a la carpeta del proyecto. Los fixtures de tests/fixtures/
+# son .zip y .json con datos inventados y se agregan con nombre propio.
+*.ganado
+mi-ganado-respaldo-*
+
+# Secretos y ajustes locales.
+.env
+.env.*
+.claude/settings.local.json

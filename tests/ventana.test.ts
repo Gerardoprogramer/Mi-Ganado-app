@@ -2,7 +2,8 @@
 // Hojas y visor como ventanas modales: role, aria-modal y nombre; el resto inerte; el foco adentro,
 // atrapado con Tab; Escape cierra; al cerrar, el foco vuelve a lo que la abrió.
 import { beforeEach, expect, test } from "vitest";
-import { montarApp, ir, tocar, tanda } from "./a11y-entorno";
+import { montarApp, ir, tocar } from "./a11y-entorno";
+import { hastaQue, hojaAbierta } from "./helpers";
 import { sheet, confirmBox, closeSheet, fondo } from "../src/ui/sheet";
 
 beforeEach(async () => {
@@ -19,7 +20,7 @@ const abrir = async (sel: string) => {
   const b = document.querySelector<HTMLElement>(sel)!;
   b.focus();
   b.click();
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja de " + sel);
   return b;
 };
 
@@ -76,7 +77,7 @@ test("una pregunta (confirmBox) con Escape responde que no, y vuelve a la hoja d
   const x = base.querySelector<HTMLElement>("#x")!;
   x.focus();
   const r = confirmBox("¿Borrar?", "Borrar", true);
-  await tanda();
+  await hastaQue(() => ob.hasAttribute("inert"), "dejar inerte la hoja de abajo");
   expect(ob.hasAttribute("inert")).toBe(true);
   tecla("Escape");
   expect(await r).toBe(false);
@@ -96,7 +97,7 @@ test("una hoja fija (progreso de respaldo) no se cierra con Escape", async () =>
 test("la hoja de progreso toma su nombre aunque el título llegue después", async () => {
   const s = sheet("", true);
   s.innerHTML = "<h3>Restaurando</h3>";
-  await tanda();
+  await hastaQue(() => s.getAttribute("aria-labelledby"), "tomar el nombre del título");
   expect(document.getElementById(s.getAttribute("aria-labelledby")!)!.textContent).toBe(
     "Restaurando",
   );
@@ -108,7 +109,11 @@ test("si al guardar la pantalla se vuelve a pintar, el foco vuelve al botón equ
   const f = hoja().querySelector("form")!;
   (f.querySelector("#r-tx") as HTMLInputElement).value = "Pesar";
   f.dispatchEvent(new Event("submit", { cancelable: true }));
-  for (let i = 0; i < 20 && document.querySelector(".overlay"); i++) await tanda();
+  await hastaQue(
+    () =>
+      !document.querySelector(".overlay") && (document.activeElement as HTMLElement).dataset.act,
+    "guardar, volver a pintar y devolver el foco",
+  );
   expect(document.querySelector(".overlay")).toBeNull();
   const b = document.activeElement as HTMLElement;
   expect(b.isConnected).toBe(true);
@@ -119,8 +124,10 @@ test("el visor es una ventana con nombre, el foco en Cerrar, Escape cierra y el 
   const foto = document.querySelector<HTMLElement>(".grid button")!;
   foto.focus();
   foto.click();
-  await tanda();
-  await tanda();
+  await hastaQue(
+    () => document.activeElement?.textContent === "Cerrar",
+    "abrir el visor con el foco en Cerrar",
+  );
   const lb = document.querySelector<HTMLElement>(".lb")!;
   expect(lb.getAttribute("role")).toBe("dialog");
   expect(lb.getAttribute("aria-modal")).toBe("true");
@@ -137,8 +144,7 @@ test("al cerrar el visor abierto desde la portada, el foco vuelve a la portada (
   const hero = document.querySelector<HTMLElement>(".hero")!;
   hero.focus();
   hero.click();
-  await tanda();
-  await tanda();
+  await hastaQue(() => document.querySelector(".lb"), "abrir el visor");
   tecla("Escape");
   expect(document.activeElement).toBe(hero);
 });

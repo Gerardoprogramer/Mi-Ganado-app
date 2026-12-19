@@ -4,13 +4,13 @@
 // lo usa, archivar, el aviso de parecidos, y el «Nuevo potrero» de un registro, que usa el que existe
 // o crea uno.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { dibujada, ir, marcaDibujo, montarApp, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S, ui } from "../src/state";
 import { put } from "../src/db/idb";
 import { borrarPotrero, PotreroEnUso, unirPotreros } from "../src/db/repo";
 import { NOMBRE_REPETIDO } from "../src/sheets/potrero";
-import { filas } from "./helpers";
+import { filas, hastaQue, hojaAbierta } from "./helpers";
 
 beforeAll(montarApp);
 beforeEach(montarApp);
@@ -21,28 +21,43 @@ afterEach(() => {
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
 const idDe = (nombre: string) => S.potreros.find((p) => p.nombre === nombre)!.id;
-const esperar = async () => {
-  for (let i = 0; i < 8; i++) await tanda();
-};
+/** Hay un error a la vista bajo un campo (en la pantalla o en la hoja). */
+const conError = () => $(".error-campo:not([hidden])");
 /** Abre la pantalla del potrero con ese nombre, tocándolo en la pantalla Potreros. */
 async function abrir(nombre: string) {
   await ir("potreros");
   tocar('[data-act="go"][data-v="potrero-' + idDe(nombre) + '"]');
-  await esperar();
+  await hastaQue(() => dibujada("#potrero-" + idDe(nombre)), "abrir el potrero " + nombre);
   expect(location.hash).toBe("#potrero-" + idDe(nombre));
 }
 /** Escribe el nombre y guarda: en la pantalla del potrero, o en la hoja «Agregar potrero» si está abierta. */
 const enviar = async (nombre: string) => {
-  const dentro = $(".sheet") ? ".sheet " : "#fp ";
-  $<HTMLInputElement>(dentro + "#p-nom")!.value = nombre;
-  $<HTMLFormElement>(dentro === "#fp " ? "#fp" : ".sheet form")!.requestSubmit();
-  await esperar();
+  const enHoja = !!$(".sheet");
+  const dentro = enHoja ? ".sheet " : "#fp ";
+  const campo = $<HTMLInputElement>(dentro + "#p-nom")!;
+  campo.value = nombre;
+  // Como al escribir: el error anterior se quita, así no se confunde con el de este envío.
+  campo.dispatchEvent(new Event("input", { bubbles: true }));
+  for (const e of document.querySelectorAll<HTMLElement>(dentro + ".error-campo")) e.hidden = true;
+  const r = marcaDibujo();
+  $<HTMLFormElement>(enHoja ? ".sheet form" : "#fp")!.requestSubmit();
+  // Termina guardado (la hoja se cierra, o la pantalla Potreros ya dibujada) o con un error.
+  await hastaQue(
+    // En la hoja: cerrada y con S ya recargado (la hoja se cierra antes de recargar; si la prueba
+    // terminara antes, esa recarga pisaría S en la prueba siguiente).
+    () =>
+      conError() ||
+      (enHoja
+        ? !$(".overlay") && S.potreros.some((p) => p.nombre === nombre.trim()) && r()
+        : dibujada("#potreros")),
+    "guardar el potrero (o un error)",
+  );
 };
-/** Toca el botón de la hoja de confirmar que está arriba. */
-const confirmar = async () => {
+/** Toca el botón de la hoja de confirmar que está arriba y espera a que pase `listo`. */
+const confirmar = async (listo: () => unknown, que: string) => {
   const hojas = document.querySelectorAll(".overlay");
   (hojas[hojas.length - 1].querySelector('[data-x="y"]') as HTMLElement).click();
-  await esperar();
+  await hastaQue(listo, que);
 };
 
 test("la lista muestra cada potrero con sus animales en finca, y se llega desde el hato", async () => {
@@ -104,7 +119,7 @@ test("el mismo nombre con otras mayúsculas sí se puede (lo decide el usuario)"
 test("agregar un potrero nuevo, y vacío no se guarda", async () => {
   await ir("potreros");
   tocar('[data-act="pot-nuevo"]');
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir «Agregar potrero»");
   await enviar("   ");
   expect($(".sheet #p-error")!.hidden).toBe(false);
   await enviar("Quebrada");
@@ -119,9 +134,10 @@ test("unir: animales y registros pasan al otro potrero, el primero desaparece, y
   await abrir("Potrero norte");
   $<HTMLSelectElement>("#p-unir")!.value = sur;
   tocar('[data-act="pot-unir"]');
-  await tanda();
+  await hastaQue(hojaAbierta, "preguntar antes de unir");
   expect(document.body.textContent).toContain("¿Unir «Potrero norte» con «Potrero sur»?");
-  await confirmar();
+  // La acción termina con recargarDatos() y go("potreros"): hasta que Potreros está dibujada.
+  await confirmar(() => dibujada("#potreros"), "unir y volver a Potreros");
   expect((await filas("potreros")).map((p) => p.id)).toEqual([sur]);
   expect((await filas("animals")).filter((a) => a.potreroId === norte)).toEqual([]);
   expect((await filas("events")).filter((e) => e.potreroId === norte)).toEqual([]);
@@ -151,8 +167,8 @@ test("un potrero que nadie usa se borra (con confirmación)", async () => {
   S.potreros.push({ id: "libre", creado: 1, nombre: "Libre", tipo: "propio", archivado: false });
   await abrir("Libre");
   tocar('[data-act="pot-borrar"]');
-  await tanda();
-  await confirmar();
+  await hastaQue(hojaAbierta, "preguntar antes de borrar");
+  await confirmar(() => dibujada("#potreros"), "borrar y volver a Potreros");
   expect((await filas("potreros")).map((p) => p.id)).not.toContain("libre");
   expect(location.hash).toBe("#potreros");
 });
@@ -165,7 +181,7 @@ test("archivar: solo sin animales en finca; sale aparte en la lista y no se ofre
   );
   await abrir("Potrero sur");
   tocar('[data-act="pot-archivar"]');
-  await esperar();
+  await hastaQue(() => $('[data-act="pot-desarchivar"]'), "archivar (y ofrecer volver a usarlo)");
   expect((await filas("potreros")).find((p) => p.id === idDe("Potrero sur"))!.archivado).toBe(true);
   expect($('[data-act="pot-desarchivar"]')).not.toBeNull();
   await ir("potreros");
@@ -178,7 +194,7 @@ test("archivar: solo sin animales en finca; sale aparte en la lista y no se ofre
   // Volver a usarlo.
   await abrir("Potrero sur");
   tocar('[data-act="pot-desarchivar"]');
-  await esperar();
+  await hastaQue(() => $('[data-act="pot-archivar"]'), "volver a usarlo");
   expect((await filas("potreros")).find((p) => p.id === idDe("Potrero sur"))!.archivado).toBe(
     false,
   );
@@ -232,13 +248,18 @@ test("registro «Cambio de potrero»: un nombre parecido usa el que existe; uno 
   const registrar = async (nombre: string) => {
     await ir("animal-a1");
     tocar('[data-act="ev-new"]');
-    await tanda();
+    await hastaQue(hojaAbierta, "abrir la hoja de registro");
     const tipo = $<HTMLSelectElement>(".sheet #e-tipo")!;
     tipo.value = "Cambio de potrero";
     tipo.dispatchEvent(new Event("change"));
     $<HTMLInputElement>(".sheet #e-pot")!.value = nombre;
+    const antes = S.events.length,
+      r = marcaDibujo();
     $<HTMLFormElement>(".sheet form")!.requestSubmit();
-    await esperar();
+    await hastaQue(
+      () => !$(".overlay") && S.events.length === antes + 1 && r(),
+      "guardar el registro",
+    );
   };
   await registrar("POTRERO SUR");
   expect((await filas("potreros")).length).toBe(2);

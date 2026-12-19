@@ -2,7 +2,8 @@
 // «Pedir protección de datos»: el usuario tocó el botón, así que siempre ve una respuesta,
 // también si el navegador falla al pedirla (antes el error se tragaba en silencio).
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { ir, montarApp, tocar } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 
 const toast = () => document.querySelector("#toast")!.textContent;
 const conStorage = (persist: () => Promise<boolean>) =>
@@ -19,9 +20,14 @@ afterEach(() => {
 
 async function tocarPedir() {
   await ir("ajustes");
-  for (let i = 0; i < 50 && !document.querySelector('[data-act="persist"]'); i++) await tanda();
+  await hastaQue(
+    () => document.querySelector('[data-act="persist"]'),
+    "mostrar el botón de protección",
+  );
+  // El mensaje de antes se borra para esperar el de este toque.
+  document.querySelector("#toast")!.textContent = "";
   tocar('[data-act="persist"]');
-  for (let i = 0; i < 5; i++) await tanda();
+  await hastaQue(toast, "responder con un mensaje");
 }
 
 test("si el navegador falla al pedirla, lo dice", async () => {

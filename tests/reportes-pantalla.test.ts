@@ -11,17 +11,15 @@ import {
   fallasAxe,
   ir,
   montarApp,
-  tanda,
+  dibujada,
   tocar,
 } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S, ui } from "../src/state";
+import { hastaQue } from "./helpers";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
 const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
-const esperar = async () => {
-  for (let i = 0; i < 10; i++) await tanda();
-};
 /** El texto que se ve (sin lo que es solo para el lector), con los espacios normalizados. */
 const visible = (el: Element) => {
   const c = el.cloneNode(true) as Element;
@@ -58,11 +56,14 @@ test("desde Cuentas: el botón abre Reportes con el mismo período; Volver regre
   const d = $<HTMLInputElement>("#c-desde")!;
   d.value = "2026-12-01";
   d.dispatchEvent(new Event("change", { bubbles: true }));
-  await esperar();
+  await hastaQue(
+    () => $<HTMLInputElement>("#c-desde")?.value === "2026-12-01",
+    "redibujar con el rango",
+  );
   expect(ui.periodo).toEqual({ tipo: "rango", desde: "2026-12-01", hasta: "2026-12-31" });
   const sub2 = $(".top .sub")!.textContent;
   tocar('.top .back[data-v="cuentas"]');
-  await esperar();
+  await hastaQue(() => dibujada("#cuentas"), "volver a Cuentas");
   expect(location.hash).toBe("#cuentas");
   expect($(".top .sub")!.textContent).toBe(sub2);
 });
@@ -130,7 +131,7 @@ test("ventas: una fila por venta con animales, kilos y precio promedio; abre la 
   const atras = $('.top .back[data-v="reportes"]');
   expect(atras).not.toBeNull();
   atras!.click();
-  await esperar();
+  await hastaQue(() => dibujada("#reportes"), "volver a Reportes");
   expect(location.hash).toBe("#reportes");
   // Desde Cuentas, la venta vuelve a Cuentas.
   await ir("cuentas");

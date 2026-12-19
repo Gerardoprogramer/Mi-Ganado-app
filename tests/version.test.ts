@@ -29,7 +29,8 @@ import {
   alCambiar,
 } from "../src/lib/ocupado";
 import CONFIG from "../vite.config.ts?raw";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { ir, montarApp, tocar } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { S, ui } from "../src/state";
 import { initPhotoInputs } from "../src/photos/intake";
 import { initRestoreInput } from "../src/backup/restore";
@@ -282,8 +283,8 @@ async function app() {
 }
 /** Espera a que termine el trabajo en curso (como mucho ~2 s). */
 async function sinTrabajo() {
-  for (let i = 0; i < 400 && hayTrabajo(); i++) await new Promise((r) => setTimeout(r, 5));
-  await tanda();
+  // Antes seguía en silencio al pasar el tope: ahora falla diciendo qué faltó.
+  await hastaQue(() => !hayTrabajo(), "terminar el trabajo en curso");
 }
 /** Elige `archivo` en el input `sel`, como lo hace el usuario. */
 function elegir(sel: string, archivo: File) {

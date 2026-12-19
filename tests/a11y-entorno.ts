@@ -25,6 +25,27 @@ import {
 } from "./alquiler-ejemplo";
 
 let listo = false;
+/** El hash con que se dibujó la pantalla por última vez (por cambio de hash o por requestRender). */
+let dibujadaEn: string | null = null;
+/** Cuántas veces se dibujó la pantalla. */
+let dibujos = 0;
+/**
+ * Marca para esperar que la pantalla se vuelva a dibujar después de una acción. Las acciones
+ * terminan con recargarDatos() y después requestRender o go: el redibujo dice que la recarga
+ * terminó. Mirar S no basta: loadAll() asigna tabla por tabla, con un await entre cada una.
+ */
+export const marcaDibujo = () => {
+  const n = dibujos;
+  return () => dibujos > n;
+};
+/**
+ * La pantalla de `hash` ya está dibujada: no basta que el hash cambie, el router la dibuja con el
+ * evento hashchange. Señal solo de las pruebas: un oyente registrado después del router y un
+ * envoltorio de render que cuenta; la app hace lo mismo que siempre.
+ */
+export const dibujada = (hash: string) => location.hash === hash && dibujadaEn === hash;
+/** Hay un error a la vista bajo algún campo de la pantalla. */
+export const errorEnCampo = () => document.querySelector("#app .error-campo:not([hidden])");
 /** Arma el esqueleto de index.html, los listeners y el router una sola vez, con los datos de ejemplo. */
 export async function montarApp() {
   if (!listo) {
@@ -50,7 +71,19 @@ export async function montarApp() {
     const { initRouter, startRouter } = await import("../src/router");
     initActions();
     initRouter();
+    const { render } = await import("../src/router");
+    const { onRender } = await import("../src/state");
+    onRender((keep) => {
+      render(keep);
+      dibujadaEn = location.hash;
+      dibujos++;
+    });
+    window.addEventListener("hashchange", () => {
+      dibujadaEn = location.hash;
+      dibujos++;
+    });
     startRouter();
+    dibujadaEn = location.hash;
     listo = true;
   }
   await cargarEjemplo();

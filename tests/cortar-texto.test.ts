@@ -2,8 +2,9 @@
 // El recordatorio de «repetir» lleva los primeros 40 caracteres del detalle. Cortar con slice(0,40)
 // podía partir un emoji (dos unidades UTF-16, o varios unidos como 👨‍👩‍👧) y dejar un «�».
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
-import { filas } from "./helpers";
+import { ir, marcaDibujo, montarApp, tocar } from "./a11y-entorno";
+import { filas, hastaQue } from "./helpers";
+import { S } from "../src/state";
 import { cortar } from "../src/lib/text";
 import { cerrarHojas } from "../src/ui/sheet";
 
@@ -48,8 +49,13 @@ test("el recordatorio de «repetir» no queda con medio emoji", async () => {
   const s = document.querySelector<HTMLElement>(".overlay .sheet")!;
   s.querySelector<HTMLTextAreaElement>("#e-det")!.value = "x".repeat(39) + "🐄 vacuna";
   s.querySelector<HTMLInputElement>("#e-rep")!.value = "30";
+  const dibujo = marcaDibujo();
   s.querySelector("form")!.requestSubmit();
-  for (let i = 0; i < 10; i++) await tanda();
+  await hastaQue(
+    () =>
+      !document.querySelector(".overlay") && S.reminders.some((r) => !antes.has(r.id)) && dibujo(),
+    "guardar el registro y su recordatorio",
+  );
   const nuevo = (await filas("reminders")).find((r) => !antes.has(r.id))!;
   expect(mitadSuelta(nuevo.texto)).toBe(false);
   expect(nuevo.texto).toBe("Vacuna: " + "x".repeat(39) + " (repetir)");

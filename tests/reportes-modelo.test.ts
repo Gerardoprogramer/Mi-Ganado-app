@@ -137,6 +137,28 @@ describe("ventas por lote", () => {
       2, 8326, 1043918, 1254,
     ]);
   });
+
+  test("precio promedio que cae justo en ,5: sube; con un solo animal es su precio", () => {
+    // ₡12 345 por 10,0 kg (100 décimas): 1234,5 → ₡1235 por kilo.
+    const linea = {
+      ...VENTAS_EJEMPLO[0].lineas[0],
+      pesoDecimas: 100,
+      precioKilo: 1234,
+      monto: 12345,
+    };
+    const v = venta("medio", "2026-12-10", { lineas: [linea], total: 12345 });
+    const [x] = ventasDelPeriodo([v], { desde: "2026-12-01", hasta: "2026-12-31" });
+    expect(x.precioKilo).toBe(1235);
+    const [y] = ventasDelPeriodo(
+      [venta("uno", "2026-12-10", { lineas: [VENTAS_EJEMPLO[0].lineas[0]], total: 549788 })],
+      {
+        desde: "2026-12-01",
+        hasta: "2026-12-31",
+      },
+    );
+    // 549 788 ÷ 452,5 = 1215,0 → ₡1215, el precio de la línea.
+    expect(y.precioKilo).toBe(1215);
+  });
 });
 
 describe("alquileres por potrero", () => {

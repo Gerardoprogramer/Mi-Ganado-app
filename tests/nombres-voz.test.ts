@@ -2,7 +2,8 @@
 // Lo que VoiceOver lee de cada control: nombres claros, estado de filtros y pestañas, números con
 // contexto, íconos callados.
 import { beforeEach, expect, test } from "vitest";
-import { montarApp, ir, tanda } from "./a11y-entorno";
+import { montarApp, ir } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { progresoHTML, montarProgreso } from "../src/ui/progreso";
 import INDEX from "../index.html?raw";
 
@@ -75,8 +76,10 @@ test("Pendientes: los grupos son títulos (VoiceOver salta entre ellos)", async 
 test("visor: cada foto tiene nombre, el contador dice «1 de 2» y el pie se anuncia", async () => {
   await ir("animal-a1");
   $(".hero").click();
-  await tanda();
-  await tanda();
+  await hastaQue(
+    () => document.querySelectorAll(".lb-slide img").length === 2,
+    "abrir el visor con las fotos",
+  );
   expect([...document.querySelectorAll(".lb-slide img")].map((i) => i.getAttribute("alt"))).toEqual(
     ["Foto del 10 ene 2025", "Foto del 30 nov 2026"],
   );
