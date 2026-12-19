@@ -218,6 +218,44 @@ for (const sinCSP of [false, true]) {
           await tocarEnHoja(page, "Cancelar");
         });
 
+        await test.step("venta: búsqueda, comprador y notas → la venta, Cuentas y la ficha", async () => {
+          await page.goto("./#venta");
+          const buscar = ficha.getByLabel("Buscar por arete o nombre");
+          await buscar.fill(c("buscarVenta"));
+          await revisar(page, "venta · búsqueda", dialogos);
+          await buscar.fill("");
+          await ficha.locator("#v-lista input.v-elegir").first().check();
+          await ficha.getByRole("button", { name: "Siguiente: pesos y precios" }).click();
+          await revisar(page, "venta · pesos y precios", dialogos);
+          await ficha.getByLabel("Peso (kg)").fill("400");
+          await ficha.getByLabel("Precio por kilo (₡)", { exact: true }).fill("1200");
+          await ficha.getByRole("button", { name: "Siguiente: revisar" }).click();
+          await ficha.getByLabel("Comprador (opcional)").fill(c("comprador"));
+          await ficha.getByLabel("Notas (opcional)").fill(c("notasVenta"));
+          await revisar(page, "venta · revisar", dialogos);
+          await ficha.getByRole("button", { name: "Guardar venta" }).click();
+          await expect(titulo(page)).toHaveText(/^Venta del/);
+          await revisar(page, "venta guardada", dialogos);
+          await seVeTalCual(page, "venta guardada", "Comprador", c("comprador"));
+          await seVeTalCual(page, "venta guardada", "Notas", c("notasVenta"));
+          // La línea de la venta abre la ficha: «Detalle (salida)» es el comprador.
+          await ficha.locator(".lista-revisar a.row").first().click();
+          await expect(page).toHaveURL(/#animal-/);
+          await revisar(page, "ficha de animal vendido en una venta", dialogos);
+          await seVeTalCual(
+            page,
+            "ficha de animal vendido en una venta",
+            "Comprador",
+            c("comprador"),
+          );
+          await ficha.getByRole("button", { name: "Editar" }).click();
+          await revisar(page, "formulario de animal en una venta", dialogos);
+          await page.goBack();
+          await pestana(page, "Cuentas");
+          await revisar(page, "Cuentas con la venta", dialogos);
+          await seVeTalCual(page, "Cuentas con la venta", "Comprador", c("comprador"));
+        });
+
         expect(errores, "Errores de JavaScript en la página").toEqual([]);
       });
     }

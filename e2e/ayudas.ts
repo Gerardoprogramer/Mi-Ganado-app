@@ -24,6 +24,9 @@ export interface DatosAnimal {
   madre?: string;
   padre?: string;
   potrero?: string;
+  origen?: "Sin indicar" | "Nacido en finca" | "Comprado";
+  precioCompra?: string;
+  fechaCompra?: string;
   estado?: "En finca" | "Vendido" | "Muerto";
   estadoFecha?: string;
   estadoNota?: string;
@@ -41,6 +44,9 @@ export const CAMPOS_ANIMAL: Record<keyof DatosAnimal, string> = {
   madre: "Arete de la madre",
   padre: "Padre / toro",
   potrero: "Potrero actual",
+  origen: "Origen",
+  precioCompra: "Precio de compra (₡, opcional)",
+  fechaCompra: "Fecha de compra",
   estado: "Estado",
   estadoFecha: "Fecha de salida",
   estadoNota: "Detalle",
@@ -115,7 +121,7 @@ export async function llenarAnimal(page: Page, d: DatosAnimal) {
   for (const [k, v] of Object.entries(d) as [keyof DatosAnimal, string][]) {
     if (v === undefined) continue;
     const campo = form.getByLabel(CAMPOS_ANIMAL[k], { exact: true });
-    if (k === "sexo" || k === "estado") await campo.selectOption({ label: v });
+    if (k === "sexo" || k === "estado" || k === "origen") await campo.selectOption({ label: v });
     else await campo.fill(v);
   }
 }
