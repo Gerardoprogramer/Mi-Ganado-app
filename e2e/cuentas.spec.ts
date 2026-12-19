@@ -9,8 +9,9 @@ test("gasto → Cuentas: resumen, categorías, editar, borrar, rango y volver a 
 }) => {
   const errores = await abrirApp(page);
   const app = page.locator("#app");
-  const resumen = page.locator(".resumen");
-  const resultado = page.locator(".resumen .res");
+  // La tarjeta de Cuentas, por su nombre: Reportes también usa la clase .resumen.
+  const resumen = app.getByRole("region", { name: "Resumen", exact: true });
+  const resultado = resumen.locator(".res");
 
   await test.step("la pestaña Cuentas, vacía, dice cómo anotar", async () => {
     await pestana(page, "Cuentas");

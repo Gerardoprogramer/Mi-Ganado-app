@@ -251,5 +251,7 @@ test("una palabra más larga que la pantalla no ensancha ninguna pantalla", asyn
   await irALista(page);
   await revisarAncho("lista");
   await pestana(page, "Pendientes");
+  // Se mide Pendientes, no la lista: primero que esté dibujada.
+  await expect(titulo(page)).toHaveText("Pendientes");
   await revisarAncho("Pendientes");
 });
