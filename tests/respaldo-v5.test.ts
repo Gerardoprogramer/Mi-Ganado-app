@@ -41,7 +41,8 @@ async function datosV5() {
     app: "mi-ganado",
     version: 5,
     fecha: r.fecha,
-    potreros: r.potreros,
+    // Sin archivado: así venían (al leerlo se agrega archivado false, como la migración v7).
+    potreros: r.potreros.map(({ archivado: _, ...p }) => p),
     animals: r.animals,
     events: r.events,
     reminders: r.reminders,
@@ -72,7 +73,7 @@ test("el fixture v5 pasa la validación tal cual y trae la venta y la compra de 
   const d = await datosV5();
   expect(validarDatosV5(JSON.parse(JSON.stringify(d)))).toEqual(d);
   expect(d.ventas).toEqual(VENTAS_EJEMPLO);
-  expect(VERSION_MAX).toBe(5);
+  expect(VERSION_MAX).toBe(6);
   expect(validarDatos(JSON.parse(JSON.stringify(d))).version).toBe(5);
 });
 

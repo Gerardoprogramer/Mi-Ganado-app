@@ -18,6 +18,7 @@ import {
   escribir,
   leerTodo,
   revisarSinCambios,
+  sinArchivadoV7,
   TABLAS_V5,
 } from "./migracion-ayudas";
 
@@ -31,7 +32,10 @@ const jpeg = (n: number) =>
 /** Datos v5 raros: animales con HTML, emojis, campos de más y de menos; cuentas; huérfanos; una etapa a mitad. */
 function filasV5() {
   return {
-    potreros: [...r1.potreros, { id: "pt-html", creado: 0, nombre: "<b>x</b>", tipo: "propio" }],
+    potreros: [
+      ...r1.potreros.map(({ archivado: _, ...p }) => p),
+      { id: "pt-html", creado: 0, nombre: "<b>x</b>", tipo: "propio" },
+    ],
     animals: [
       ...animalesV5,
       { ...animalesV5[0], id: "html", arete: '<img src=x onerror="alert(1)">', nombre: "🐄🇨🇷" },
@@ -96,7 +100,7 @@ async function baseV5() {
 }
 const abrirApp = async () => {
   setDB(await openDB());
-  return leerTodo(db!, [...TABLAS_V5, "ventas"]);
+  return sinArchivadoV7(await leerTodo(db!, [...TABLAS_V5, "ventas"]));
 };
 /** Lo que se espera de los animales: los de antes, con origen "" al final si no lo tenían. */
 const conOrigen = (antes: Record<string, Record<string, unknown>[]>) => ({
@@ -115,13 +119,13 @@ afterEach(() => {
 });
 
 test("la v6 es la sexta migración", () => {
-  expect(DB_VERSION).toBe(6);
+  expect(DB_VERSION).toBeGreaterThanOrEqual(6);
 });
 
 test('v5 con datos raros y huérfanos pasa a v6 sin perder nada: solo origen "" al final de cada animal', async () => {
   const antes = await baseV5();
   const despues = await abrirApp();
-  expect(db!.version).toBe(6);
+  expect(db!.version).toBe(DB_VERSION);
   // Todas las tablas de antes iguales (mismas filas, mismos campos en el mismo orden, fotos por CRC)…
   await revisarSinCambios(
     conOrigen(antes),
@@ -149,6 +153,9 @@ test("los datos sueltos siguen ahí y se siguen contando igual", async () => {
     reminders: ["rem-huerfano"],
     movimientos: ["mov-suelto"],
     ventasSinIngreso: [],
+    pagosSinGasto: [],
+    gastosSinPago: [],
+    pagos: [],
   });
 });
 
@@ -173,7 +180,7 @@ test("si la migración falla a mitad (al cambiar un animal), la base queda en v5
   await revisarSinCambios(antes, await leerTodo(d, TABLAS_V5), TABLAS_V5);
   d.close();
   const despues = await abrirApp();
-  expect(db!.version).toBe(6);
+  expect(db!.version).toBe(DB_VERSION);
   await revisarSinCambios(conOrigen(antes), despues, TABLAS_V5);
 });
 

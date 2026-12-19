@@ -41,7 +41,8 @@ async function datosV4() {
     app: "mi-ganado",
     version: 4,
     fecha: r.fecha,
-    potreros: r.potreros,
+    // Sin archivado: así venían (al leerlo se agrega archivado false, como la migración v7).
+    potreros: r.potreros.map(({ archivado: _, ...p }) => p),
     // Así venían en el archivo: sin origen (al leerlo se agrega origen "", como la migración v6).
     animals: r.animals.map(({ origen: _, ...a }) => a),
     events: r.events,
@@ -71,10 +72,10 @@ test("el fixture v4 pasa la validación tal cual y trae las cuentas de ejemplo",
   expect(d.movimientos).toEqual(MOVIMIENTOS_EJEMPLO);
 });
 
-test("un v6 (de una app más nueva) da VERSION", async () => {
-  expect(VERSION_MAX).toBe(5);
+test("un v7 (de una app más nueva) da VERSION", async () => {
+  expect(VERSION_MAX).toBe(6);
   const d = await datosV4();
-  d.version = 6;
+  d.version = 7;
   const e = await leerArchivoRespaldo(new Blob([await zipDe(d)])).catch((x: unknown) => x);
   expect(motivoArchivo(e)).toBe("VERSION");
 });
@@ -215,7 +216,7 @@ test("Combinar conserva las cuentas del celular, junta categorías por nombre ex
 
 test("el aviso de «antes de las cuentas» sale solo si el archivo no las trae y el celular tiene alguna", () => {
   expect(AVISO_ANTES_DE_CUENTAS).toBe(
-    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas.",
+    "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos, ventas, alquileres y pagos.",
   );
   const manual = { origen: "manual" as const },
     compra = { origen: "compra" as const };
@@ -235,7 +236,7 @@ test("el aviso de «antes de las cuentas» sale solo si el archivo no las trae y
     avisoAlReemplazar({ version: 4 }, { ...nada, movimientos: [manual], categorias: [1] }),
   ).toBeNull();
   expect(AVISO_ANTES_DE_VENTAS).toBe(
-    "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas y precios de compra.",
+    "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas, precios de compra, alquileres y pagos.",
   );
   expect(avisoAlReemplazar({ version: 4 }, { ...nada, ventas: [1] })).toBe(AVISO_ANTES_DE_VENTAS);
   expect(avisoAlReemplazar({ version: 4 }, { ...nada, movimientos: [manual, compra] })).toBe(

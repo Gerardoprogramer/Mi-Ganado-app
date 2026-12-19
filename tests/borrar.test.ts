@@ -170,6 +170,7 @@ test("borrarAnimal y borrarTodo usan una sola transacción cada uno", async () =
     "categorias",
     "movimientos",
     "ventas",
+    "pagosAlquiler",
     "meta",
   ]);
   expect(await todo()).toEqual({

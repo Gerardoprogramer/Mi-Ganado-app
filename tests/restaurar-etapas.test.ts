@@ -42,6 +42,7 @@ const respaldo = (): Respaldo => ({
   categorias: [],
   movimientos: [],
   ventas: [],
+  pagosAlquiler: [],
   animals: [animal("a1")],
   events: [],
   reminders: [],

@@ -14,7 +14,7 @@ import { remSheetHTML } from "../src/sheets/reminder";
 import { editFotoHTML } from "../src/ui/lightbox";
 import { viewList } from "../src/views/list";
 import { viewPotreros } from "../src/views/potreros";
-import { potreroHTML } from "../src/sheets/potrero";
+import { viewPotrero } from "../src/views/potrero";
 import type { Categoria, Movimiento, Potrero } from "../src/model/types";
 import { viewCuentas, movimientoHTML } from "../src/views/cuentas";
 import { viewCategorias } from "../src/views/categorias";
@@ -109,8 +109,8 @@ test("hoja de recordatorio: fecha en value", () => sinInyeccion(remSheetHTML(rec
 test("hoja de editar foto: fecha en value", () => sinInyeccion(editFotoHTML(foto)));
 
 // Potreros: el nombre lo escribe el usuario o viene de un respaldo; el id puede venir de un respaldo.
-const potrero: Potrero = { id: X, creado: 1, nombre: X, tipo: "propio" };
-const otro: Potrero = { id: X + "2", creado: 1, nombre: X + "2", tipo: "propio" };
+const potrero: Potrero = { id: X, creado: 1, nombre: X, tipo: "propio", archivado: false };
+const otro: Potrero = { id: X + "2", creado: 1, nombre: X + "2", tipo: "propio", archivado: false };
 test("potrero envenenado (id y nombre) en lista, filtro, ficha, historial, formularios y pantalla Potreros", () => {
   // La lista mira si es una pestaña de iOS: en Node no hay matchMedia ni navigator de verdad.
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -123,7 +123,7 @@ test("potrero envenenado (id y nombre) en lista, filtro, ficha, historial, formu
   sinInyeccion(viewAnimal(X));
   sinInyeccion(viewForm(X));
   sinInyeccion(viewPotreros());
-  sinInyeccion(potreroHTML(potrero, [otro], 1, 1));
+  sinInyeccion(viewPotrero(X));
   sinInyeccion(eventSheetHTML({ ...evento, potrero: X }, [X], true));
 });
 
@@ -218,4 +218,59 @@ test("ventas envenenadas (comprador, notas, arete, nombre, ids) en la venta, la 
   S.ventas = [];
   S.movimientos = [];
   S.events = [];
+});
+
+// Alquiler: nombre e id del potrero (en Pendientes, la hoja de pagar, la del pago, Cuentas y la
+// pantalla del potrero), arete y nombre de los animales en el detalle y las marcas, y el detalle del gasto.
+test("alquiler envenenado (potrero, animales, detalle del gasto, fechas) en Pendientes, las hojas de pago, Cuentas y el potrero", async () => {
+  const { pagarHTML, pagoHTML, buscarPorPagar, avisoDaria } = await import("../src/sheets/pago");
+  const { gastoDeAlquiler, armarPago } = await import("../src/model/alquiler");
+  const alquilado: Potrero = {
+    id: X,
+    creado: 1,
+    nombre: X,
+    tipo: "alquilado",
+    archivado: false,
+    tarifa: 10000,
+    diaPago: 31,
+    modo: "prorrateo",
+    desde: "2026-01-01",
+    hasta: FX,
+    alDiaHasta: FX,
+  };
+  // Uno sin fecha de entrada (se marca con enlace a su ficha) y uno vendido sin fecha de salida
+  // (enlace al formulario).
+  S.potreros = [{ ...alquilado, hasta: "", alDiaHasta: "" }];
+  S.animals = [
+    animal({ arete: X, nombre: X, potreroId: X, nacimiento: "", estadoFecha: "" }),
+    animal({ id: "b" + X, arete: X, nombre: X, potreroId: X, estado: "vendido", estadoFecha: "" }),
+  ];
+  S.events = [
+    { ...evento, animalId: "b" + X, tipo: "Cambio de potrero", potreroId: X, fecha: "2026-01-05" },
+    { ...evento, animalId: "b" + X, tipo: "Nota", potreroId: "", fecha: "2026-01-20" },
+  ];
+  S.reminders = [];
+  S.movimientos = [];
+  S.pagosAlquiler = [];
+  S.categorias = [];
+  const hoy = "2026-03-05";
+  sinInyeccion(viewPend(hoy));
+  const x = buscarPorPagar("alq_" + X + "_20260131", hoy)!;
+  expect(x).not.toBeNull();
+  const html = pagarHTML(x, hoy);
+  sinInyeccion(html);
+  expect(html).toContain('href="#animal-&quot;&gt;&lt;img');
+  expect(html).toContain('href="#editar-b&quot;&gt;&lt;img');
+  const pg = armarPago(x, 9000, "2026-02-01", 1);
+  const m = { ...gastoDeAlquiler(pg), detalle: X };
+  S.pagosAlquiler = [pg];
+  S.movimientos = [m];
+  sinInyeccion(pagoHTML(pg, m, 1234));
+  // El aviso «daría» solo lleva montos (números de la app).
+  expect(avisoDaria(1234, 9000)).not.toContain("<img");
+  ui.periodo = { tipo: "rango", desde: "2026-01-01", hasta: "2026-12-31" };
+  sinInyeccion(viewCuentas(hoy));
+  S.potreros = [alquilado];
+  sinInyeccion(viewPotrero(X));
+  sinInyeccion(viewPotreros());
 });

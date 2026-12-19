@@ -155,8 +155,8 @@ afterEach(() => {
   alCerrarPorVersion(() => {});
 });
 
-test("las migraciones están numeradas: la versión actual es 6", () => {
-  expect(DB_VERSION).toBe(6);
+test("las migraciones están numeradas: la versión actual es 7", () => {
+  expect(DB_VERSION).toBe(7);
 });
 
 test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder nada", async () => {
@@ -169,7 +169,7 @@ test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder
   const v4 = desdeTexto(data.animals, data.events);
   // v6: cada animal con origen "" al final.
   expect(await filas("animals")).toEqual(v4.animals.map((a) => ({ ...a, origen: "" })));
-  expect(await filas("potreros")).toEqual(v4.potreros);
+  expect(await filas("potreros")).toEqual(v4.potreros.map((p) => ({ ...p, archivado: false })));
   expect(v4.potreros.map((p) => p.nombre)).toEqual(["Potrero norte", "Potrero sur"]);
   const porId = <T extends { id: string }>(xs: T[]) =>
     [...xs].sort((a, b) => a.id.localeCompare(b.id));
@@ -203,6 +203,9 @@ test("v1 con datos del fixture y huérfanos pasa a la versión actual sin perder
     reminders: ["rem-huerfano"],
     movimientos: [],
     ventasSinIngreso: [],
+    pagosSinGasto: [],
+    gastosSinPago: [],
+    pagos: [],
   });
   expect(totalHuerfanos(h)).toBe(4);
 });

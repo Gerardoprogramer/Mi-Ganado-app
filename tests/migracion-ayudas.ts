@@ -60,6 +60,27 @@ export function sinOrigenV6<T extends Record<string, Record<string, unknown>[]>>
   return despues;
 }
 
+/**
+ * Lo mismo con la v7, que agrega `archivado: false` al final de cada potrero que no lo tiene: revisa
+ * ese campo y lo quita.
+ */
+export function sinArchivadoV7<T extends Record<string, Record<string, unknown>[]>>(despues: T): T {
+  for (const p of despues.potreros ?? []) {
+    const ks = Object.keys(p);
+    expect(ks[ks.length - 1], "archivado al final del potrero " + String(p.id)).toBe("archivado");
+    expect(p.archivado, "archivado del potrero " + String(p.id)).toBe(false);
+    delete p.archivado;
+  }
+  return despues;
+}
+
+/** Esquema v6 tal como se publicó: el v5 más `ventas`. Congelado. */
+export function crearV6(d: IDBDatabase) {
+  crearV5(d);
+  d.createObjectStore("ventas", { keyPath: "id" });
+}
+export const TABLAS_V6 = [...TABLAS_V5, "ventas"] as const;
+
 /** Abre (o crea) la base en una versión dada, sin el código de la app. */
 export const abrirCruda = (version: number, alCrear?: (d: IDBDatabase) => void) =>
   new Promise<IDBDatabase>((res, rej) => {

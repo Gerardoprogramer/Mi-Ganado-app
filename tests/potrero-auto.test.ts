@@ -89,12 +89,18 @@ test("editar a otro potrero: un cambio nuevo con fecha de hoy, y el animal queda
   );
 });
 
-test("editar dejando el potrero vacío: queda sin potrero y no se registra ningún cambio", async () => {
+test("editar dejando el potrero vacío: queda sin potrero con un «Cambio de potrero» a «Sin potrero» de hoy", async () => {
+  // Decisión 6 de F4: así el animal deja de contar en un potrero alquilado.
   const antes = await cambiosDe("a1");
   await ir("editar-a1");
   await guardar({ "f-pot": "" });
   expect((await filas("animals")).find((a) => a.id === "a1")!.potreroId).toBe("");
-  expect(await cambiosDe("a1")).toEqual(antes);
+  const despues = await cambiosDe("a1");
+  expect(despues.length).toBe(antes.length + 1);
+  expect(despues.find((e) => !antes.some((x) => x.id === e.id))).toMatchObject({
+    potreroId: "",
+    tipo: "Cambio de potrero",
+  });
 });
 
 test("con un cambio de fecha futura en el historial, manda el historial (como siempre)", () => {
@@ -108,8 +114,8 @@ test("con un cambio de fecha futura en el historial, manda el historial (como si
     creado: 1,
   } as Evento;
   const ps = [
-    { id: "n", creado: 1, nombre: "Norte", tipo: "propio" as const },
-    { id: "s", creado: 1, nombre: "Sur", tipo: "propio" as const },
+    { id: "n", creado: 1, nombre: "Norte", tipo: "propio" as const, archivado: false },
+    { id: "s", creado: 1, nombre: "Sur", tipo: "propio" as const, archivado: false },
   ];
   const r = potreroAlGuardar(a, a, "Sur", ps, [futuro], "2026-12-18", 5);
   expect(r.evento).toMatchObject({ fecha: "2026-12-18", potreroId: "s", creado: 5 });
