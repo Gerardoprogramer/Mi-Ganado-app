@@ -411,3 +411,132 @@ test("un fallo inesperado al guardar avisa y no cambia nada", async () => {
   expect((await filas("events")).length).toBe(antes);
   expect(ui.registrar).not.toBeNull();
 });
+
+test("pesar a los del potrero: un campo por animal, sugerencia sin ponerse sola, vacíos saltados, Revisar y guardar", async () => {
+  // b1 tiene un peso registrado: se ofrece, no se pone.
+  const ev = {
+    id: "p-b1",
+    animalId: "b1",
+    tipo: "Peso",
+    fecha: "2026-01-05",
+    detalle: "",
+    peso: "412.5",
+    potreroId: "",
+    creado: 1,
+  };
+  await put("events", ev);
+  S.events = [...S.events, ev];
+  await ir("potrero-" + NORTE);
+  tocar(".registrar-todos");
+  await hastaQue(() => dibujada("#registrar-" + NORTE), "abrir Registrar a varios");
+  await siguiente(2);
+  expect($("#r-pesosw")!.hidden).toBe(true);
+  marcarRadio("r-tipo", "Peso");
+  // Sin recordatorio; un campo por animal, en el orden de los elegidos.
+  expect($("#r-recw")!.hidden).toBe(true);
+  expect($("#r-pesosw")!.hidden).toBe(false);
+  const campos = () => [...document.querySelectorAll<HTMLInputElement>(".r-peso")];
+  expect(campos().map((i) => i.dataset.id)).toEqual(["b1", "b2", "a1"]);
+  expect($('label[for="r-peso-a1"]')!.textContent).toBe("Arete 1234 · Lucera (kg)");
+  expect(campos().every((i) => i.value === "")).toBe(true);
+  expect($('[data-act="reg-usar-peso"][data-id="b1"]')!.getAttribute("aria-label")).toBe(
+    "Usar 412,5 kilos para Arete 201",
+  );
+  expect($(".peso-lote .sugerencia")!.textContent).toContain("Último: 412,5 kg (");
+  expect($('[data-act="reg-usar-peso"][data-id="b2"]')).toBeNull();
+  expect(await fallasAxe()).toEqual([]);
+  // Todos vacíos: no deja seguir.
+  tocar('[data-act="reg-paso"][data-v="3"]');
+  expect($("#r-pesos-error")!.textContent).toBe("Escribe al menos un peso.");
+  expect(document.activeElement).toBe($("#r-peso-b1"));
+  expect($("#r-peso-b1")!.getAttribute("aria-describedby")).toBe("r-pesos-error");
+  // Usar el último peso (solo al tocarlo) quita el error.
+  tocar('[data-act="reg-usar-peso"][data-id="b1"]');
+  expect($<HTMLInputElement>("#r-peso-b1")!.value).toBe("412,5");
+  expect($("#r-pesos-error")!.hidden).toBe(true);
+  expect($("#r-peso-b1")!.hasAttribute("aria-describedby")).toBe(false);
+  // Uno mal escrito: su error, en su campo; el foco va ahí.
+  cambiar("#r-peso-a1", "4,55", "input");
+  tocar('[data-act="reg-paso"][data-v="3"]');
+  expect($("#r-peso-a1-error")!.textContent).toBe(
+    "Escribe el peso con un solo decimal: por ejemplo, 452,5.",
+  );
+  expect($("#r-peso-a1")!.getAttribute("aria-describedby")).toBe("r-peso-a1-error");
+  expect(document.activeElement).toBe($("#r-peso-a1"));
+  expect(await fallasAxe()).toEqual([]);
+  cambiar("#r-peso-a1", "455.5", "input");
+  expect($("#r-peso-a1-error")!.hidden).toBe(true);
+  // Cambiar de tipo y volver no pierde lo escrito.
+  marcarRadio("r-tipo", "Vacuna");
+  expect($("#r-recw")!.hidden).toBe(false);
+  marcarRadio("r-tipo", "Peso");
+  expect($<HTMLInputElement>("#r-peso-a1")!.value).toBe("455.5");
+  await siguiente(3);
+  const r = $(".resumen-lote")!.textContent;
+  expect(r).toContain("Se registraPeso");
+  expect(r).toContain("A cuántos2 pesos, uno por animal");
+  expect(r).not.toContain("Recordatorio");
+  expect($(".registrar .aviso-fijo")!.textContent).toBe("1 sin peso, no se registra.");
+  expect($<HTMLDetailsElement>(".lote-animales")!.open).toBe(true);
+  const filasRev = [...document.querySelectorAll(".lista-revisar .row")].map((f) => f.textContent);
+  expect(filasRev).toEqual([
+    "Arete 201412,5 kg412,5 kilosQuitar",
+    "Arete 1234455,5 kg455,5 kilos · LuceraQuitar",
+  ]);
+  expect($('[data-act="reg-guardar"]')!.textContent).toBe("Guardar 2 pesos");
+  expect(await fallasAxe()).toEqual([]);
+  const hoy = ui.registrar!.fecha;
+  tocar('[data-act="reg-guardar"]');
+  await hastaQue(() => dibujada("#potrero-" + NORTE), "guardar y volver al potrero");
+  const pesos = (await filas("events"))
+    .filter((e) => e.tipo === "Peso" && e.fecha === hoy)
+    .map((e) => [e.animalId, e.peso])
+    .sort((x, y) => x[0].localeCompare(y[0]));
+  expect(pesos).toEqual([
+    ["a1", "455.5"],
+    ["b1", "412.5"],
+  ]);
+  expect($("#toast")!.textContent).toBe("Registrado a 2 animales");
+});
+
+test("pesos: «siguiente» del teclado pasa al peso que sigue y en el último esconde el teclado", async () => {
+  await ir("registrar");
+  cambiar("#r-fpot", NORTE);
+  tocar("#r-marcar");
+  await siguiente(2);
+  marcarRadio("r-tipo", "Peso");
+  const enter = (el: Element) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+  const [p1, p2, p3] = [...document.querySelectorAll<HTMLInputElement>(".r-peso")];
+  p1.focus();
+  enter(p1);
+  expect(document.activeElement).toBe(p2);
+  enter(p2);
+  expect(document.activeElement).toBe(p3);
+  enter(p3);
+  expect(document.activeElement).not.toBe(p3);
+  // Revisar sin ningún peso (todos quitados del paso 2 por vacíos) pide escribir pesos.
+  cambiar("#r-peso-b1", "300", "input");
+  await siguiente(3);
+  tocar('[data-act="reg-quitar-uno"][data-id="b1"]');
+  await hastaQue(() => $(".registrar .empty h2"), "sin pesos");
+  expect($(".registrar .empty h2")!.textContent).toBe("Ningún peso escrito");
+  await siguiente(2);
+});
+
+test("guardar con un peso que quedó mal (desde Revisar) vuelve al paso 2 con el error", async () => {
+  await ir("registrar");
+  cambiar("#r-fpot", NORTE);
+  tocar("#r-marcar");
+  await siguiente(2);
+  marcarRadio("r-tipo", "Peso");
+  cambiar("#r-peso-b1", "300", "input");
+  await siguiente(3);
+  ui.registrar!.pesos.b2 = "abc"; // como si se hubiera escrito antes de un cambio
+  tocar('[data-act="reg-guardar"]');
+  await enPaso(2);
+  expect($("#r-peso-b2-error")!.textContent).toBe("Escribe solo números.");
+  expect(document.activeElement).toBe($("#r-peso-b2"));
+});

@@ -31,6 +31,11 @@ import {
   visibles,
   yaRegistrados,
   type BorradorLote,
+  ERROR_SIN_PESOS,
+  errorSinPesos,
+  pesoGuardado,
+  revisarPesos,
+  ultimosPesos,
 } from "../src/model/lote";
 import { MAX_REPETIR_DIAS } from "../src/model/constants";
 import { LIMITES } from "../src/backup/validar";
@@ -148,15 +153,16 @@ describe("elegir animales", () => {
 });
 
 describe("qué registrar (paso 2)", () => {
-  test("los tipos de esta versión: salud y notas, sin peso, cambio de potrero, monta ni parto", () => {
+  test("los tipos de esta versión: salud, peso y notas, sin cambio de potrero, monta ni parto", () => {
     expect([...TIPOS_LOTE]).toEqual([
       "Vacuna",
       "Inyección / medicina",
       "Desparasitación",
       "Tratamiento",
+      "Peso",
       "Nota",
     ]);
-    for (const t of ["Peso", "Cambio de potrero", "Servicio / monta", "Parto", ""])
+    for (const t of ["Cambio de potrero", "Servicio / monta", "Parto", ""])
       expect(esTipoLote(t)).toBe(false);
   });
   test("todo bien: sin errores", () => {
@@ -265,7 +271,7 @@ describe("armar el grupo", () => {
       expect(() => revisarLote(c)).toThrow("registro en grupo inválido");
     };
     mal((c) => (c.eventos = []));
-    mal((c) => (c.tipo = "Peso"));
+    mal((c) => (c.tipo = "Parto"));
     mal((c) => (c.fecha = "ayer"));
     mal((c) => (c.eventos[1].fecha = "2026-03-11"));
     mal((c) => (c.eventos[1].peso = "300"));
@@ -339,5 +345,119 @@ describe("deshacer el último grupo", () => {
     expect(esUltimoLote(l)).toBe(true);
     for (const malo of [null, 3, "x", {}, { ...l, eventos: null }, { ...l, creado: "1" }])
       expect(esUltimoLote(malo)).toBe(false);
+  });
+});
+
+describe("peso por animal", () => {
+  const conPesos = (pesos: Record<string, string>, o: Partial<BorradorLote> = {}) =>
+    listo({ tipo: "Peso", ids: ["a12", "a112", "a3"], pesos, ...o });
+  test("se lee con leerPeso: coma o punto, un decimal, con o sin «kg» y espacios", () => {
+    const p = revisarPesos(conPesos({ a12: "452,5", a112: " 452.5 kg ", a3: "380" }), HATO);
+    expect([...p.con]).toEqual([
+      ["a12", 4525],
+      ["a112", 4525],
+      ["a3", 3800],
+    ]);
+    expect(p.sin).toEqual([]);
+    expect(p.errores).toEqual([]);
+  });
+  test("se guarda como texto «452.5» o «452», igual que la hoja de registro (nunca «452.0»)", () => {
+    expect(pesoGuardado(4525)).toBe("452.5");
+    expect(pesoGuardado(4520)).toBe("452");
+    expect(pesoGuardado(1)).toBe("0.1");
+    expect(pesoGuardado(30000)).toBe("3000");
+    expect(pesoGuardado(4523)).toBe("452.3");
+  });
+  test("vacío se salta; mal escrito da su error en su campo; los rangos de leerPeso (0,1 a 3000)", () => {
+    const p = revisarPesos(conPesos({ a12: "  ", a112: "4,55", a3: "3000,1" }), HATO);
+    expect(p.sin).toEqual(["a12"]);
+    expect(p.con.size).toBe(0);
+    expect(p.errores).toEqual([
+      ["a112", "Escribe el peso con un solo decimal: por ejemplo, 452,5."],
+      ["a3", "El peso es demasiado grande (el máximo es 3000 kg)."],
+    ]);
+    const q = revisarPesos(conPesos({ a12: "0", a112: "1.200", a3: "abc" }), HATO);
+    expect(q.errores.map((e) => e[1])).toEqual([
+      "El peso tiene que ser mayor que cero.",
+      "Escribe el peso sin punto de miles: por ejemplo, 1200 o 452,5.",
+      "Escribe solo números.",
+    ]);
+    expect([...revisarPesos(conPesos({ a12: "0,1", a3: "3000" }), HATO).con]).toEqual([
+      ["a12", 1],
+      ["a3", 30000],
+    ]);
+  });
+  test("si todos quedan vacíos: «Escribe al menos un peso.»; con un error, manda el error", () => {
+    expect(errorSinPesos(revisarPesos(conPesos({}), HATO))).toBe(ERROR_SIN_PESOS);
+    expect(ERROR_SIN_PESOS).toBe("Escribe al menos un peso.");
+    expect(errorSinPesos(revisarPesos(conPesos({ a12: "x" }), HATO))).toBe("");
+    expect(errorSinPesos(revisarPesos(conPesos({ a12: "300" }), HATO))).toBe("");
+  });
+  test("los elegidos que ya no están en finca no cuentan, ni con peso", () => {
+    const p = revisarPesos(conPesos({ v1: "300", a12: "300" }, { ids: ["v1", "a12"] }), HATO);
+    expect([...p.con.keys()]).toEqual(["a12"]);
+  });
+  test("cada animal con su peso; solo los que tienen peso reciben registro; sin recordatorio", () => {
+    const b = conPesos(
+      { a12: "452,5", a3: "380" },
+      { detalle: "Báscula", recordatorio: "dias", dias: "30" },
+    );
+    expect(revisarDatos(b)).toEqual({});
+    expect(fechaRecordatorio(b)).toBeNull();
+    const l = armarLote(b, HATO, 9, ids);
+    expect(l.eventos.map((e) => [e.animalId, e.tipo, e.peso, e.detalle])).toEqual([
+      ["a12", "Peso", "452.5", "Báscula"],
+      ["a3", "Peso", "380", "Báscula"],
+    ]);
+    expect(l.recordatorios).toEqual([]);
+    expect(() => revisarLote(l)).not.toThrow();
+  });
+  test("con Peso no cuenta el recordatorio escondido, aunque tenga un error", () => {
+    expect(revisarDatos(conPesos({ a12: "300" }, { recordatorio: "dias", dias: "" }))).toEqual({});
+  });
+  test("con un peso mal escrito o sin ninguno, no se arma (lanza)", () => {
+    expect(() => armarLote(conPesos({ a12: "4,55" }), HATO, 1, ids)).toThrow("con errores");
+    expect(() => armarLote(conPesos({}), HATO, 1, ids)).toThrow("con errores");
+  });
+  test("revisarLote: el peso solo en Peso, leído y escrito como se guarda, y sin recordatorios", () => {
+    const l = armarLote(conPesos({ a12: "452,5", a3: "380" }), HATO, 1, ids);
+    const mal = (cambio: (c: typeof l) => void) => {
+      const c = structuredClone(l);
+      cambio(c);
+      expect(() => revisarLote(c)).toThrow("registro en grupo inválido");
+    };
+    mal((c) => (c.eventos[0].peso = ""));
+    mal((c) => (c.eventos[0].peso = "452,5"));
+    mal((c) => (c.eventos[0].peso = "452.50"));
+    mal((c) => (c.eventos[0].peso = "4000"));
+    mal((c) =>
+      c.recordatorios.push({
+        id: "r",
+        animalId: "a12",
+        fecha: "2026-04-01",
+        texto: "x",
+        hecho: false,
+        creado: 1,
+      }),
+    );
+  });
+  test("«Usar el último peso»: el más reciente que se puede leer, de una pasada; nunca se pone solo", () => {
+    const ev = (animalId: string, fecha: string, peso: string, creado = 1, tipo = "Peso") =>
+      ({ id: animalId + fecha + creado, animalId, tipo, fecha, peso, creado }) as Evento;
+    const u = ultimosPesos([
+      ev("a12", "2026-01-01", "400"),
+      ev("a12", "2026-02-01", "410.5"),
+      ev("a12", "2026-02-01", "412", 2), // mismo día, creado después: gana
+      ev("a12", "2026-03-01", "9000"), // la hoja deja hasta 9999: no se lee, se salta
+      ev("a3", "2026-01-01", ""),
+      ev("a3", "2026-01-05", "300", 1, "Nota"),
+      ev("a112", "2026-01-05", "abc"),
+    ]);
+    expect(u.get("a12")).toEqual({ decimas: 4120, fecha: "2026-02-01", creado: 2 });
+    expect(u.has("a3")).toBe(false);
+    expect(u.has("a112")).toBe(false);
+    // Un borrador nuevo no trae ningún peso puesto.
+    expect(conPesos({}).pesos).toEqual({});
+    expect(borradorLote("2026-03-10", ["a12"]).pesos).toEqual({});
   });
 });

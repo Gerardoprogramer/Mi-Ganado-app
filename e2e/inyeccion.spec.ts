@@ -269,6 +269,18 @@ for (const sinCSP of [false, true]) {
           await revisar(page, "registrar a varios · pregunta de deshacer", dialogos);
           await tocarEnHoja(page, "Deshacer");
           await expect(page.locator("#toast")).toHaveText(/^Se deshizo/);
+          // Peso: el nombre del animal en la etiqueta de su campo y en Revisar.
+          await ficha.getByRole("button", { name: /^Marcar / }).click();
+          await ficha.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+          await ficha.getByText("Peso", { exact: true }).click();
+          await revisar(page, "registrar a varios · pesos", dialogos);
+          await seVeTalCual(page, "registrar a varios · pesos", "Nombre", c("nombre"));
+          await ficha.locator(".r-peso").first().fill("300");
+          await ficha.getByRole("button", { name: "Siguiente: revisar" }).click();
+          await revisar(page, "registrar a varios · revisar pesos", dialogos);
+          await seVeTalCual(page, "registrar a varios · revisar pesos", "Nombre", c("nombre"));
+          await page.goto("./#");
+          await tocarEnHoja(page, "Salir");
         });
 
         await test.step("formulario de edición: cada valor dentro de su campo", async () => {

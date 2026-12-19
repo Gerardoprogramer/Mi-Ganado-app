@@ -3,17 +3,23 @@
 //   finca ya marcados): 1 elegir animales, 2 qué registrar, 3 revisar y guardar.
 // - Lo escrito vive en ui.registrar hasta guardar o salir (salir con cambios pregunta antes).
 // - En el paso 1, si el último grupo todavía se puede deshacer, una tarjeta lo ofrece.
+// - Con el tipo Peso, el paso 2 tiene un campo de peso por animal (armado como texto, de una pasada:
+//   con cientos de animales no se recorre la lista una vez por animal) y no ofrece recordatorio.
 // Todo texto del usuario pasa por esc().
 import { fmt } from "../lib/dates";
 import { esc } from "../lib/dom";
 import { plural } from "../lib/text";
 import { MAX_REPETIR_DIAS } from "../model/constants";
-import { byId, nombreA, nombrePotrero } from "../model/queries";
+import { nombreA, nombrePotrero } from "../model/queries";
+import { formatoPeso, pesoParaLector } from "../model/ventas";
 import { ordenarPotreros } from "../model/potreros";
 import {
   elegidosEnFinca,
   fechaRecordatorio,
+  PESO,
   planDeshacer,
+  revisarPesos,
+  ultimosPesos,
   razasEnFinca,
   SIN_POTRERO,
   TIPOS_LOTE,
@@ -229,8 +235,69 @@ export function sugerenciasLoteHTML(tipo: string) {
     : "";
 }
 
+/** Mapa de los animales por id, para no buscar en la lista una vez por animal. */
+const porId = () => new Map(S.animals.map((a) => [a.id, a]));
+
+/** «Arete 301 · Lucera»: cómo se llama el animal en su campo de peso y en Revisar. */
+const nombreLargo = (a: Animal) => nombreA(a) + (a.arete && a.nombre ? " · " + a.nombre : "");
+
+/** El campo de peso de un animal, con la sugerencia de su último peso (nunca puesta sola). */
+function campoPesoHTML(
+  a: Animal,
+  valor: string,
+  ultimo: { decimas: number; fecha: string } | undefined,
+) {
+  const e = esc(a.id);
+  return (
+    '<div class="peso-lote"><div class="fld"><label for="r-peso-' +
+    e +
+    '">' +
+    esc(nombreLargo(a)) +
+    ' <span class="unidad">(kg)</span></label><input id="r-peso-' +
+    e +
+    '" class="r-peso" data-id="' +
+    e +
+    '" inputmode="decimal" enterkeyhint="next" autocomplete="off" maxlength="12" value="' +
+    esc(valor) +
+    '"></div>' +
+    (ultimo
+      ? '<p class="sugerencia">Último: ' +
+        esc(formatoPeso(ultimo.decimas)) +
+        " (" +
+        esc(fmt(ultimo.fecha)) +
+        ') <button type="button" class="btn chico" data-act="reg-usar-peso" data-id="' +
+        e +
+        '" aria-label="Usar ' +
+        esc(pesoParaLector(ultimo.decimas)) +
+        " para " +
+        esc(nombreA(a)) +
+        '">Usar el último peso</button></p>'
+      : "") +
+    '<p class="error-campo" id="r-peso-' +
+    e +
+    '-error" hidden></p></div>'
+  );
+}
+/** Los campos de peso de los elegidos que siguen en finca. */
+export function pesosHTML(b: BorradorLote) {
+  const m = porId(),
+    ultimos = ultimosPesos(S.events);
+  let html = "";
+  for (const id of elegidosEnFinca(b, S.animals))
+    html += campoPesoHTML(m.get(id)!, b.pesos[id] ?? "", ultimos.get(id));
+  return (
+    '<h2 class="tit-pesos" id="r-pesos-tit">Peso de cada animal</h2>' +
+    '<p class="hoja-sub" id="r-pesos-ayuda">Deja vacío el de un animal que no pesaste: no se le registra.</p>' +
+    '<p class="error-campo" id="r-pesos-error" hidden></p>' +
+    '<div class="lista-pesos" role="group" aria-labelledby="r-pesos-tit">' +
+    html +
+    "</div>"
+  );
+}
+
 function paso2(b: BorradorLote) {
-  const n = elegidosEnFinca(b, S.animals).length;
+  const n = elegidosEnFinca(b, S.animals).length,
+    peso = b.tipo === PESO;
   return (
     '<p class="v-cuenta">' +
     plural(n, "animal elegido", "animales elegidos") +
@@ -256,7 +323,12 @@ function paso2(b: BorradorLote) {
     sugerenciasLoteHTML(b.tipo) +
     "</div></div>" +
     errorDe("r-det") +
-    '<fieldset class="cats modo"><legend>Recordatorio para cada animal</legend><div class="chips">' +
+    '<div id="r-pesosw"' +
+    (peso ? ">" + pesosHTML(b) : " hidden>") +
+    "</div>" +
+    '<div id="r-recw"' +
+    (peso ? " hidden" : "") +
+    '><fieldset class="cats modo"><legend>Recordatorio para cada animal</legend><div class="chips">' +
     radio("r-rec", "no", b.recordatorio, "Sin recordatorio") +
     radio("r-rec", "dias", b.recordatorio, "En unos días") +
     radio("r-rec", "fecha", b.recordatorio, "En una fecha") +
@@ -282,17 +354,27 @@ function paso2(b: BorradorLote) {
     esc(b.fechaRec) +
     '"></div>' +
     errorDe("r-fecharec") +
-    "</div>" +
+    "</div></div>" +
     siguienteHTML("Siguiente: revisar", 3)
   );
 }
 
-const filaRevisarHTML = (a: Animal) =>
+const filaRevisarHTML = (a: Animal, decimas?: number) =>
   '<div class="row"><span class="grow"><span class="tp">' +
   esc(nombreA(a)) +
   '</span><span class="dt">' +
+  (decimas !== undefined
+    ? '<b aria-hidden="true">' +
+      esc(formatoPeso(decimas)) +
+      '</b><span class="solo-lector">' +
+      esc(pesoParaLector(decimas)) +
+      "</span>" +
+      (a.arete && a.nombre ? " · " : "")
+    : "") +
   esc(
-    [a.arete && a.nombre ? a.nombre : "", nombrePotrero(a.potreroId)].filter(Boolean).join(" · "),
+    [a.arete && a.nombre ? a.nombre : "", decimas === undefined ? nombrePotrero(a.potreroId) : ""]
+      .filter(Boolean)
+      .join(" · "),
   ) +
   '</span></span><button type="button" class="btn chico" data-act="reg-quitar-uno" data-id="' +
   esc(a.id) +
@@ -301,17 +383,23 @@ const filaRevisarHTML = (a: Animal) =>
   '">Quitar</button></div>';
 
 function paso3(b: BorradorLote) {
-  const ids = elegidosEnFinca(b, S.animals);
+  const enFinca = elegidosEnFinca(b, S.animals);
+  const peso = b.tipo === PESO;
+  const p = peso ? revisarPesos(b, S.animals) : null;
+  const ids = p ? [...p.con.keys()] : enFinca;
   const n = ids.length;
   if (!n)
-    return (
-      '<div class="empty"><h2>Ningún animal elegido</h2><p>Vuelve al paso 1 y elige al menos uno.</p></div>' +
-      '<button type="button" class="btn primary block" data-act="reg-paso" data-v="1">Elegir animales</button>'
-    );
+    return enFinca.length && p
+      ? '<div class="empty"><h2>Ningún peso escrito</h2><p>Vuelve al paso 2 y escribe al menos uno.</p></div>' +
+          '<button type="button" class="btn primary block" data-act="reg-paso" data-v="2">Escribir pesos</button>'
+      : '<div class="empty"><h2>Ningún animal elegido</h2><p>Vuelve al paso 1 y elige al menos uno.</p></div>' +
+          '<button type="button" class="btn primary block" data-act="reg-paso" data-v="1">Elegir animales</button>';
   const detalle = b.detalle.trim(),
     fr = fechaRecordatorio(b),
     rep = yaRegistrados(ids, b.tipo, b.fecha, S.events),
-    fuera = b.ids.length - n;
+    fuera = b.ids.length - enFinca.length,
+    sinPeso = p ? p.sin.length : 0,
+    m = porId();
   return (
     '<div class="card panel resumen-lote"><dl>' +
     "<dt>Se registra</dt><dd>" +
@@ -320,17 +408,26 @@ function paso3(b: BorradorLote) {
     "</dd><dt>Fecha</dt><dd>" +
     esc(fmt(b.fecha)) +
     "</dd><dt>A cuántos</dt><dd>" +
-    plural(n, "animal", "animales") +
-    "</dd><dt>Recordatorio</dt><dd>" +
-    (fr
-      ? "El " +
-        esc(fmt(fr)) +
-        ", uno para cada animal" +
-        '<span class="dt">«' +
-        esc(textoRecordatorio(b.tipo, detalle)) +
-        "»</span>"
-      : "Sin recordatorio") +
-    "</dd></dl></div>" +
+    (peso ? plural(n, "peso", "pesos") + ", uno por animal" : plural(n, "animal", "animales")) +
+    "</dd>" +
+    (peso
+      ? ""
+      : "<dt>Recordatorio</dt><dd>" +
+        (fr
+          ? "El " +
+            esc(fmt(fr)) +
+            ", uno para cada animal" +
+            '<span class="dt">«' +
+            esc(textoRecordatorio(b.tipo, detalle)) +
+            "»</span>"
+          : "Sin recordatorio") +
+        "</dd>") +
+    "</dl></div>" +
+    (sinPeso
+      ? '<p class="aviso-fijo">' +
+        (sinPeso === 1 ? "1 sin peso, no se registra." : sinPeso + " sin peso, no se registran.") +
+        "</p>"
+      : "") +
     (rep
       ? '<p class="aviso-fijo">' +
         (rep === 1 ? "1 de estos animales ya tiene" : rep + " de estos animales ya tienen") +
@@ -347,17 +444,16 @@ function paso3(b: BorradorLote) {
           : fuera + " animales elegidos ya no están en la finca: no se les registra.") +
         "</p>"
       : "") +
-    '<details class="cumplidos lote-animales"><summary>Ver los ' +
+    // Con pesos la lista va abierta: es lo que hay que revisar.
+    '<details class="cumplidos lote-animales"' +
+    (peso ? " open" : "") +
+    "><summary>Ver los " +
     plural(n, "animal", "animales") +
     '</summary><div class="card lista-revisar">' +
-    ids
-      .map((id) => byId(id))
-      .filter((a): a is Animal => !!a)
-      .map(filaRevisarHTML)
-      .join("") +
+    ids.map((id) => filaRevisarHTML(m.get(id)!, p?.con.get(id))).join("") +
     "</div></details>" +
     '<button type="button" class="btn primary block" data-act="reg-guardar">Guardar ' +
-    plural(n, "registro", "registros") +
+    (peso ? plural(n, "peso", "pesos") : plural(n, "registro", "registros")) +
     "</button>"
   );
 }
