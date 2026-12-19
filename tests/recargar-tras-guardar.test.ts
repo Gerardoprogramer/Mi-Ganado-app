@@ -10,8 +10,8 @@ vi.mock("../src/photos/process", async (orig) => ({
   procesarFoto: async (f: Blob) => ({ full: f, thumb: new Blob(["mini"], { type: "image/jpeg" }) }),
 }));
 
-import { ir, montarApp, sinCuentas, tanda, tocar } from "./a11y-entorno";
-import { filas } from "./helpers";
+import { dibujada, ir, montarApp, sinCuentas, tocar } from "./a11y-entorno";
+import { filas, hastaQue } from "./helpers";
 import { S, ui } from "../src/state";
 import { initPhotoInputs } from "../src/photos/intake";
 import { restaurar } from "../src/backup/restore";
@@ -20,20 +20,16 @@ import { cerrarHojas } from "../src/ui/sheet";
 const MENSAJE = "El cambio quedó guardado, pero la pantalla no se pudo actualizar.";
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1) ?? null;
 const textoHoja = () => hoja()?.textContent ?? "";
-async function esperar(f: () => boolean, que: string) {
-  for (let i = 0; i < 200; i++) {
-    if (f()) return;
-    await new Promise((r) => setTimeout(r, 5));
-  }
-  throw new Error("No pasó: " + que);
-}
+const esperar = (f: () => boolean, que: string) => hastaQue(f, que);
 /**
  * Espera a que la app termine de cambiar a la pantalla `hash` (cambio de hash y render). Así lo que se
  * revisa después es el estado final, no lo que se alcanzó a ver antes de cambiar de pantalla.
  */
 async function despuesDeIrA(hash: RegExp) {
-  await esperar(() => hash.test(location.hash.slice(1)), "cambiar a " + hash);
-  for (let i = 0; i < 5; i++) await tanda();
+  await esperar(
+    () => hash.test(location.hash.slice(1)) && dibujada(location.hash),
+    "cambiar a " + hash + " y dibujarla",
+  );
 }
 /** Desde ahora, leer tablas enteras (lo que hace loadAll) falla. */
 const romperLectura = () =>
@@ -136,7 +132,7 @@ test("restaurar: si ya se restauró, no dice «No se pudo restaurar»", async ()
   await esperar(() => !!hoja()?.querySelector('[data-x="rep"]'), "hoja de restaurar");
   tocar('[data-x="rep"]', hoja()!);
   await fin;
-  await tanda();
+  await esperar(() => textoHoja().includes(MENSAJE), "avisar que quedó guardado");
   expect(textoHoja()).toContain(MENSAJE);
   expect(textoHoja()).not.toContain("No se pudo restaurar");
 });

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Con uno solo, singular: «1 animal y 1 foto», «1 registro». Con 0 o más de uno, plural.
 import { afterEach, beforeAll, expect, test } from "vitest";
-import { cargarEjemplo, ir, montarApp, tanda } from "./a11y-entorno";
+import { cargarEjemplo, ir, montarApp } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { S } from "../src/state";
 import { plural } from "../src/lib/text";
 import { hojaRestaurarHTML, preguntaRespaldoHTML } from "../src/backup/restore";
@@ -52,7 +53,10 @@ test("Respaldo: espacio usado con un animal y una foto", async () => {
     value: { estimate: async () => ({ usage: 0 }), persisted: async () => true },
   });
   await ir("ajustes");
-  for (let i = 0; i < 10; i++) await tanda();
+  await hastaQue(
+    () => /animal/.test(document.querySelector("#stor")?.textContent ?? ""),
+    "calcular el espacio usado",
+  );
   expect(document.querySelector("#stor")!.textContent).toMatch(/^1 animal, 1 foto\./);
   Reflect.deleteProperty(navigator, "storage");
 });

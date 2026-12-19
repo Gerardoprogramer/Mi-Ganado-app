@@ -57,7 +57,8 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json, resp
                         reportes-modelo (una prueba por regla) y reportes-pantalla;
                         respaldos-prueba.test.ts (los respaldos grandes de respaldos-prueba/, solo local con RESPALDOS_PRUEBA=1);
                         ciclo-completo.test.ts (datos de todo tipo: exportar, borrar todo, restaurar y comparar cada tabla fila por fila; combinar sin duplicar; el mismo archivo como .zip);
-                        a11y-entorno.ts (la app en jsdom con datos de ejemplo) y a11y.test.ts (axe-core en cada pantalla y hoja);
+                        a11y-entorno.ts (la app en jsdom con datos de ejemplo; `dibujada(hash)` y `marcaDibujo()` dicen si la pantalla ya se volvió a dibujar) y a11y.test.ts (axe-core en cada pantalla y hoja);
+                        helpers.ts (`filas`, y `hastaQue(condición, qué)`: espera con tope de 3 s y dice qué no pasó);
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, anotar un gasto, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
@@ -417,6 +418,8 @@ npm run preview   # sirve dist/ en http://localhost:4173, con service worker
 ```
 
 Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
+
+Esperas en Vitest: una prueba espera una condición real con `hastaQue` (la pantalla dibujada, la hoja abierta o cerrada, el dato en la base), nunca un número fijo de vueltas. Si la acción recarga datos, se espera también el dibujo (`marcaDibujo`/`dibujada`): `loadAll()` llena `S` tabla por tabla, y una recarga que sigue corriendo pisa los datos de la prueba siguiente. Una sola vuelta (`tanda`) queda solo para revisar que algo **no** pasó.
 
 Cobertura: el tope de 90 % (sentencias, ramas, funciones y líneas) es solo para la lógica de datos, `src/{db,backup,model,lib,photos}` en conjunto, y para `restore.ts`, `export.ts`, `intake.ts` e `idb.ts` por separado. Las pantallas no llevan tope: las cubren los e2e, que no cuentan en la cobertura de Vitest.
 

@@ -5,12 +5,12 @@ import {
   montarApp,
   ir,
   tocar,
-  tanda,
   fallasAxe,
   conVentasEjemplo,
   conAlquilerEjemplo,
 } from "./a11y-entorno";
 import { LOMA, NORTE } from "./alquiler-ejemplo";
+import { hastaQue, hojaAbierta } from "./helpers";
 
 beforeEach(montarApp);
 
@@ -40,30 +40,26 @@ test.each([
 ])("la hoja «%s» no tiene fallas", async (_, sel) => {
   await ir("animal-a1");
   tocar(sel);
-  await tanda();
-  expect(document.querySelector(".overlay")).not.toBeNull();
+  await hastaQue(hojaAbierta, "abrir la hoja");
   expect(await fallasAxe()).toEqual([]);
 });
 
 test("la hoja «Agregar potrero» no tiene fallas", async () => {
   await ir("potreros");
   tocar("[data-act=pot-nuevo]");
-  await tanda();
-  expect(document.querySelector(".overlay")).not.toBeNull();
+  await hastaQue(hojaAbierta, "abrir la hoja");
   expect(await fallasAxe()).toEqual([]);
 });
-
-const esperar = async () => {
-  for (let i = 0; i < 8; i++) await tanda();
-};
 
 test("la pantalla de un potrero propio, y con el error de nombre, no tiene fallas", async () => {
   await ir("potrero-" + NORTE);
   expect(await fallasAxe()).toEqual([]);
   (document.querySelector("#p-nom") as HTMLInputElement).value = "";
   (document.querySelector("#fp") as HTMLFormElement).requestSubmit();
-  await esperar();
-  expect(document.querySelector("#p-nom-error")!.hasAttribute("hidden")).toBe(false);
+  await hastaQue(
+    () => document.querySelector("#p-nom-error:not([hidden])"),
+    "marcar el nombre vacío",
+  );
   expect(await fallasAxe()).toEqual([]);
 });
 
@@ -74,7 +70,7 @@ test("la pantalla de un potrero alquilado con errores (tarifa, tipo) no tiene fa
     .querySelector('input[name="tipo"][value="alquilado"]')!
     .dispatchEvent(new Event("change", { bubbles: true }));
   (document.querySelector("#fp") as HTMLFormElement).requestSubmit();
-  await esperar();
+  await hastaQue(() => document.querySelector("#p-tarifa-error:not([hidden])"), "marcar la tarifa");
   expect(document.querySelector("#alq")!.hasAttribute("hidden")).toBe(false);
   expect(document.querySelector("#p-tarifa-error")!.hasAttribute("hidden")).toBe(false);
   expect(await fallasAxe()).toEqual([]);
@@ -107,8 +103,7 @@ describe("con alquileres", () => {
   ])("la hoja «%s» no tiene fallas", async (_, hash, sel) => {
     await ir(hash);
     tocar(sel);
-    await esperar();
-    expect(document.querySelector(".overlay")).not.toBeNull();
+    await hastaQue(hojaAbierta, "abrir la hoja");
     expect(await fallasAxe()).toEqual([]);
   });
 });
@@ -120,21 +115,23 @@ test.each([
 ])("la hoja «%s» no tiene fallas", async (_, sel) => {
   await ir("cuentas");
   tocar(sel);
-  await tanda();
-  expect(document.querySelector(".overlay")).not.toBeNull();
+  await hastaQue(hojaAbierta, "abrir la hoja");
   expect(await fallasAxe()).toEqual([]);
 });
 
 test("la hoja de gasto con errores (monto, categoría) y «Agregar categoría» abierto no tiene fallas", async () => {
   await ir("cuentas");
   tocar('[data-act=mov-nuevo][data-v="gasto"]');
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la hoja de gasto");
   (document.querySelector("#m-monto") as HTMLInputElement).value = "1500,50";
   document.querySelector<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await tanda();
+  await hastaQue(() => document.querySelector("#m-error:not([hidden])"), "marcar el monto");
   tocar('[data-x="cat-nueva"]');
   tocar('[data-x="cat-agregar"]');
-  await tanda();
+  await hastaQue(
+    () => document.querySelector("#m-cat-error:not([hidden])"),
+    "marcar el nombre vacío",
+  );
   expect(document.querySelector("#m-error")!.textContent).toContain("Sin céntimos");
   expect(await fallasAxe()).toEqual([]);
 });
@@ -157,17 +154,14 @@ test.each([
 ])("la hoja «%s» no tiene fallas", async (_, sel) => {
   await ir("categorias");
   tocar(sel);
-  await tanda();
-  expect(document.querySelector(".overlay")).not.toBeNull();
+  await hastaQue(hojaAbierta, "abrir la hoja");
   expect(await fallasAxe()).toEqual([]);
 });
 
 test("el visor de fotos no tiene fallas", async () => {
   await ir("animal-a1");
   tocar(".hero");
-  await tanda();
-  await tanda();
-  expect(document.querySelector(".lb")).not.toBeNull();
+  await hastaQue(() => document.querySelector(".lb"), "abrir el visor");
   expect(await fallasAxe()).toEqual([]);
 });
 
@@ -221,19 +215,17 @@ test.each([
 test("la venta con errores en el paso 1 y en el paso 2, y el paso 3 (revisar) no tienen fallas", async () => {
   await ir("venta");
   tocar('[data-act="venta-paso"][data-v="2"]');
-  await tanda();
-  expect(document.querySelector<HTMLElement>("#v-error")!.hidden).toBe(false);
+  await hastaQue(() => document.querySelector("#v-error:not([hidden])"), "avisar que falta elegir");
   expect(await fallasAxe()).toEqual([]);
   const casilla = document.querySelector<HTMLInputElement>(".v-elegir")!;
   casilla.click();
   tocar('[data-act="venta-paso"][data-v="2"]');
-  await tanda();
+  await hastaQue(() => document.querySelector(".v-peso"), "ir al paso 2");
   const peso = document.querySelector<HTMLInputElement>(".v-peso")!;
   peso.value = "1.200";
   peso.dispatchEvent(new Event("input", { bubbles: true }));
   tocar('[data-act="venta-paso"][data-v="3"]');
-  await tanda();
-  expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull();
+  await hastaQue(() => document.querySelector('[aria-invalid="true"]'), "marcar el peso");
   expect(await fallasAxe()).toEqual([]);
   peso.value = "452,5";
   peso.dispatchEvent(new Event("input", { bubbles: true }));
@@ -241,8 +233,7 @@ test("la venta con errores en el paso 1 y en el paso 2, y el paso 3 (revisar) no
   precio.value = "1215";
   precio.dispatchEvent(new Event("input", { bubbles: true }));
   tocar('[data-act="venta-paso"][data-v="3"]');
-  await tanda();
-  expect(document.querySelector("#v-comprador")).not.toBeNull();
+  await hastaQue(() => document.querySelector("#v-comprador"), "ir al paso 3");
   expect(await fallasAxe()).toEqual([]);
   const { ui } = await import("../src/state");
   ui.venta = null;
@@ -264,8 +255,7 @@ test("la confirmación de «Borrar venta» no tiene fallas", async () => {
   await conVentasEjemplo();
   await ir("ver-venta-venta1");
   tocar('[data-act="venta-borrar"]');
-  await tanda();
-  expect(document.querySelector(".overlay")).not.toBeNull();
+  await hastaQue(hojaAbierta, "abrir la hoja");
   expect(await fallasAxe()).toEqual([]);
 });
 

@@ -40,7 +40,7 @@ vi.mock("../src/backup/leer", async (orig) => {
   };
 });
 
-import { montarApp, sinCuentas, tanda } from "./a11y-entorno";
+import { montarApp, sinCuentas } from "./a11y-entorno";
 import { filas } from "./helpers";
 import { S } from "../src/state";
 import { put } from "../src/db/idb";
@@ -86,8 +86,8 @@ async function tocarBoton(texto: string) {
       ),
     "botón «" + texto + "»",
   );
+  // Lo que sigue a cada toque espera su propia condición (hojaCon o el fin de restaurar).
   b.click();
-  await tanda();
 }
 const toast = () => document.querySelector("#toast")!.textContent;
 const ids = async (t: "animals" | "photos" | "full" | "events" | "reminders") =>

@@ -25,8 +25,9 @@ vi.mock("../src/db/repo", async (orig) => {
   };
 });
 
-import { ir, montarApp, tanda } from "./a11y-entorno";
-import { filas } from "./helpers";
+import { ir, montarApp } from "./a11y-entorno";
+import { hayTrabajo } from "../src/lib/ocupado";
+import { filas, hastaQue } from "./helpers";
 import { ui } from "../src/state";
 import { today } from "../src/lib/dates";
 import { initPhotoInputs } from "../src/photos/intake";
@@ -48,11 +49,9 @@ async function elegir(campo: "inCam" | "inGal", files: File[]) {
   Object.defineProperty(input, "files", { configurable: true, value: files });
   input.dispatchEvent(new Event("change"));
   expect(input.value).toBe("");
-  for (let i = 0; i < 100; i++) {
-    await new Promise((r) => setTimeout(r, 5));
-    if (!(toast() ?? "").startsWith("Guardando") || hoja()) break;
-  }
-  await tanda();
+  // Termina cuando acaba el trabajo de las fotos (conTrabajo en intake.ts). Antes miraba el mensaje
+  // con un tope de vueltas y seguía en silencio si no terminaba.
+  await hastaQue(() => !hayTrabajo(), "terminar de guardar las fotos");
 }
 const fotosDe = async (id: string) => (await filas("photos")).filter((p) => p.animalId === id);
 

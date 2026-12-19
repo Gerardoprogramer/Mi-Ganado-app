@@ -5,19 +5,16 @@
 // si el historial cambió, el punto de Pendientes, «Pagos al día hasta», «y N más», y lo que no se
 // puede hacer con un potrero con pagos (con el porqué y qué hacer en cambio).
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { dibujada, ir, marcaDibujo, montarApp, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S } from "../src/state";
-import { filas } from "./helpers";
+import { filas, hastaQue, hojaAbierta } from "./helpers";
 import { put } from "../src/db/idb";
 import { CON_PAGOS_BORRAR, CON_PAGOS_PROPIO } from "../src/views/potrero";
 import { idDeNombre } from "../src/model/potreros";
 
 const NORTE = idDeNombre("Potrero norte");
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
-const esperar = async () => {
-  for (let i = 0; i < 10; i++) await tanda();
-};
 /** Hoy en la app (solo Date: los setTimeout siguen siendo de verdad). */
 const hoy = (y: number, m: number, d: number) =>
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(y, m - 1, d, 12) });
@@ -53,8 +50,15 @@ async function configurar(o: {
   $<HTMLInputElement>("#p-hasta")!.value = o.hasta ?? "";
   $<HTMLInputElement>("#p-aldia")!.value = o.alDia ?? "";
   $<HTMLFormElement>("#fp")!.requestSubmit();
-  await esperar();
+  await guardado();
 }
+/** Guardar el potrero termina: va a Potreros, marca un error en un campo o pregunta algo. */
+const guardado = () =>
+  hastaQue(
+    () => dibujada("#potreros") || errorVisible() || hojaAbierta(),
+    "guardar el potrero (Potreros, un error o una pregunta)",
+  );
+const errorVisible = () => $('#fp [id$="-error"]:not([hidden])');
 /** El texto que se ve (sin lo que es solo para el lector), con los espacios normalizados. */
 const visible = (el: Element) => {
   const c = el.cloneNode(true) as Element;
@@ -62,12 +66,20 @@ const visible = (el: Element) => {
   return (c.textContent ?? "").replace(/\s+/g, " ");
 };
 const texto = (sel: string) => visible($(sel)!);
-/** Toca el botón de la hoja de confirmar que está arriba. */
-const confirmar = async () => {
+/** Toca el botón de la hoja de confirmar que está arriba y espera a que pase `listo`. */
+const confirmar = async (listo: () => unknown, que: string) => {
   const hojas = document.querySelectorAll(".overlay");
   (hojas[hojas.length - 1].querySelector('[data-x="y"]') as HTMLElement).click();
-  await esperar();
+  await hastaQue(listo, que);
 };
+/** Pendientes → Pagar → Marcar pagado con lo que ofrece: hasta que el pago está guardado y la hoja cerrada. */
+async function pagarElVencido() {
+  tocar("[data-act=alq-pagar]");
+  await hastaQue(hojaAbierta, "abrir la hoja de pagar");
+  const r = marcaDibujo();
+  $<HTMLFormElement>(".sheet form")!.requestSubmit();
+  await hastaQue(() => !$(".overlay") && S.pagosAlquiler.length === 1 && r(), "guardar el pago");
+}
 
 test("configurar un potrero alquilado por días → Pendientes → Pagar con otro monto → el gasto en Cuentas", async () => {
   // Lucera (a1) entró al norte el 1 nov 2026 (e3). Por días, ₡15 000, día 31, desde el 1 nov:
@@ -103,15 +115,18 @@ test("configurar un potrero alquilado por días → Pendientes → Pagar con otr
   expect(texto('#tabs a[href="#pendientes"] .solo-lector')).toContain(", 1 pago de alquiler");
 
   pagar.click();
-  await esperar();
+  await hastaQue(hojaAbierta, "abrir la hoja de pagar");
   expect(texto(".sheet h3")).toBe("Pagar alquiler de Potrero norte");
   expect($<HTMLInputElement>(".sheet #pg-monto")!.value).toBe("14500");
   expect($<HTMLInputElement>(".sheet #pg-fecha")!.value).toBe("2026-12-03");
   expect(texto(".sheet .detalle-pago")).toContain("29 días");
   $<HTMLInputElement>(".sheet #pg-monto")!.value = "14.000";
   $<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await esperar();
-  expect($(".overlay")).toBeNull();
+  // Termina cuando Pendientes se vuelve a dibujar sin el botón Pagar.
+  await hastaQue(
+    () => !$(".overlay") && !$("[data-act=alq-pagar]"),
+    "pagar y redibujar Pendientes",
+  );
   const [pg] = await filas("pagosAlquiler");
   expect(pg).toMatchObject({
     id: "alq_" + NORTE + "_20261130",
@@ -154,33 +169,36 @@ test("presentes: antes del día de pago sale «estimado» con las cabezas de hoy
 test("cambiar el pago desde Cuentas cambia pago y gasto; borrarlo (con confirmación) lo deja pendiente", async () => {
   await configurar({ tarifa: "15000", dia: 31, modo: "prorrateo", desde: "2026-11-01" });
   await ir("pendientes");
-  tocar("[data-act=alq-pagar]");
-  await esperar();
-  $<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await esperar();
+  await pagarElVencido();
   const [pg] = await filas("pagosAlquiler");
   await ir("cuentas");
   tocar('[data-act=mov-edit][data-id="' + pg.id + '"]');
-  await esperar();
+  await hastaQue(hojaAbierta, "abrir la hoja del pago");
   expect(texto(".sheet h3")).toBe("Pago de alquiler: Potrero norte");
   $<HTMLInputElement>(".sheet #pg-monto")!.value = "13000";
   $<HTMLTextAreaElement>(".sheet #pg-det")!.value = "Recibo 45";
+  const r = marcaDibujo();
   $<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await esperar();
+  await hastaQue(
+    () => !$(".overlay") && S.pagosAlquiler[0]?.monto === 13000 && r(),
+    "guardar el cambio del pago",
+  );
   expect((await filas("pagosAlquiler"))[0]).toMatchObject({ monto: 13000, calculado: 14500 });
   expect((await filas("movimientos")).find((m) => m.id === pg.id)).toMatchObject({
     monto: 13000,
     detalle: "Recibo 45",
   });
   // Borrar.
+  await hastaQue(() => $('[data-act=mov-edit][data-id="' + pg.id + '"]'), "redibujar Cuentas");
   tocar('[data-act=mov-edit][data-id="' + pg.id + '"]');
-  await esperar();
+  await hastaQue(hojaAbierta, "abrir la hoja del pago");
   tocar('.sheet [data-x="del"]');
-  await tanda();
+  await hastaQue(() => document.querySelectorAll(".overlay").length === 2, "abrir la pregunta");
   expect(document.body.textContent).toContain(
     "¿Borrar este pago de alquiler? Se borra su gasto y el período vuelve a pendiente.",
   );
-  await confirmar();
+  const r2 = marcaDibujo();
+  await confirmar(() => !$(".overlay") && S.pagosAlquiler.length === 0 && r2(), "borrar el pago");
   expect(await filas("pagosAlquiler")).toEqual([]);
   expect((await filas("movimientos")).find((m) => m.id === pg.id)).toBeUndefined();
   await ir("pendientes");
@@ -190,10 +208,7 @@ test("cambiar el pago desde Cuentas cambia pago y gasto; borrarlo (con confirmac
 test("si el historial cambió después de pagar, Cuentas dice cuánto daría hoy sin cambiar nada", async () => {
   await configurar({ tarifa: "15000", dia: 31, modo: "prorrateo", desde: "2026-11-01" });
   await ir("pendientes");
-  tocar("[data-act=alq-pagar]");
-  await esperar();
-  $<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await esperar();
+  await pagarElVencido();
   await ir("cuentas");
   expect($(".aviso-daria")).toBeNull();
   // Se corrige la entrada de Lucera al 16 nov: 14 días → 15 000 × 14 / 30 = ₡7000.
@@ -214,7 +229,7 @@ test("un «desde» viejo con varios pagos vencidos ofrece «Pagos al día hasta�
   expect(texto("#p-aldia-error")).toContain("ya vencieron 6 pagos");
   expect((await filas("potreros")).find((p) => p.id === NORTE)!.tipo).toBe("propio");
   $<HTMLFormElement>("#fp")!.requestSubmit();
-  await esperar();
+  await hastaQue(() => dibujada("#potreros"), "guardar con «Pagos al día hasta»");
   expect((await filas("potreros")).find((p) => p.id === NORTE)).toMatchObject({
     tipo: "alquilado",
     alDiaHasta: "2026-11-30",
@@ -228,24 +243,24 @@ test("con muchos vencidos, Pendientes muestra los 3 más viejos y «y N más»",
   // Borra la fecha ofrecida: no los pagó fuera de la app.
   $<HTMLInputElement>("#p-aldia")!.value = "";
   $<HTMLFormElement>("#fp")!.requestSubmit();
-  await esperar();
+  await hastaQue(() => dibujada("#potreros"), "guardar sin «Pagos al día hasta»");
   await ir("pendientes");
   // 6 vencidos (30 jun … 30 nov) + el próximo: se ven 3 vencidos, «y 3 más» y el próximo.
   expect(document.querySelectorAll(".pago-alq")).toHaveLength(4);
   expect(texto("[data-act=alq-mas]")).toBe("y 3 pagos vencidos más de Potrero norte");
   expect(texto('#tabs a[href="#pendientes"] .solo-lector')).toContain(", 6 pagos de alquiler");
   tocar("[data-act=alq-mas]");
-  await esperar();
+  await hastaQue(
+    () => document.querySelectorAll(".pago-alq").length > 4,
+    "mostrar todos los vencidos",
+  );
   expect(document.querySelectorAll(".pago-alq")).toHaveLength(7);
 });
 
 test("con pagos: no se borra ni se une (dice por qué y qué hacer), y no vuelve a ser propio", async () => {
   await configurar({ tarifa: "15000", dia: 31, modo: "prorrateo", desde: "2026-11-01" });
   await ir("pendientes");
-  tocar("[data-act=alq-pagar]");
-  await esperar();
-  $<HTMLFormElement>(".sheet form")!.requestSubmit();
-  await esperar();
+  await pagarElVencido();
   await ir("potrero-" + NORTE);
   expect($("[data-act=pot-borrar]")).toBeNull();
   expect($("[data-act=pot-unir]")).toBeNull();
@@ -258,7 +273,7 @@ test("con pagos: no se borra ni se une (dice por qué y qué hacer), y no vuelve
   propio.checked = true;
   propio.dispatchEvent(new Event("change", { bubbles: true }));
   $<HTMLFormElement>("#fp")!.requestSubmit();
-  await esperar();
+  await hastaQue(errorVisible, "marcar el error de volver a propio");
   expect(texto("#p-tipo-error")).toBe(CON_PAGOS_PROPIO);
   expect(document.activeElement).toBe(propio);
   expect($("#p-tipo")!.getAttribute("aria-describedby")).toBe("p-tipo-error");
@@ -273,11 +288,15 @@ test("archivar un potrero con pagos vencidos avisa antes que dejan de salir en P
   await put("animals", a1);
   await ir("potrero-" + NORTE);
   tocar("[data-act=pot-archivar]");
-  await tanda();
+  await hastaQue(hojaAbierta, "abrir la pregunta de archivar");
   expect(visible(document.body)).toContain(
     "Tiene 1 pago vencido (₡14 500): al archivarlo dejan de salir en Pendientes. ¿Archivar de todos modos?",
   );
-  await confirmar();
+  const r = marcaDibujo();
+  await confirmar(
+    () => S.potreros.find((p) => p.id === NORTE)!.archivado && r(),
+    "archivar el potrero",
+  );
   expect((await filas("potreros")).find((p) => p.id === NORTE)!.archivado).toBe(true);
   await ir("pendientes");
   expect($(".pago-alq")).toBeNull();

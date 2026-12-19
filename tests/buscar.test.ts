@@ -2,7 +2,8 @@
 // Buscar un animal por arete con menos toques: el arete exacto va primero y «Buscar» del teclado abre
 // la ficha si queda uno solo.
 import { beforeEach, expect, test } from "vitest";
-import { ir, montarApp, tanda } from "./a11y-entorno";
+import { dibujada, ir, montarApp } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { S, ui } from "../src/state";
 import { filtrados } from "../src/views/list";
 import type { Animal } from "../src/model/types";
@@ -68,10 +69,8 @@ test("«Buscar» del teclado con un solo animal abre su ficha y esconde el tecla
   q.value = "112";
   q.dispatchEvent(new Event("input", { bubbles: true }));
   q.focus();
-  const cambio = new Promise((r) => window.addEventListener("hashchange", r, { once: true }));
   q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-  await cambio;
-  await tanda();
+  await hastaQue(() => dibujada("#animal-x112"), "abrir la ficha del único animal");
   expect(location.hash).toBe("#animal-x112");
   ui.q = "";
 });
@@ -84,7 +83,7 @@ test("con varios animales, «Buscar» solo esconde el teclado y se queda en la l
   q.focus();
   const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
   q.dispatchEvent(ev);
-  await tanda();
+  await hastaQue(() => document.activeElement !== q, "esconder el teclado");
   expect(ev.defaultPrevented).toBe(true);
   expect(location.hash).toBe("");
   expect(document.activeElement).not.toBe(q);

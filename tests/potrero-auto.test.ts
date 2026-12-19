@@ -3,12 +3,12 @@
 // (animal nuevo con potrero, o uno distinto al que tenía), con fecha de hoy, y nunca si no cambió.
 // Así el historial dice desde cuándo está cada animal en su potrero (lo usarán los alquileres).
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
-import { ir, montarApp, tanda } from "./a11y-entorno";
+import { dibujada, ir, montarApp } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S } from "../src/state";
 import { today } from "../src/lib/dates";
 import { potreroAlGuardar } from "../src/db/repo";
-import { filas } from "./helpers";
+import { filas, hastaQue } from "./helpers";
 import type { Animal, Evento } from "../src/model/types";
 
 beforeAll(montarApp);
@@ -24,7 +24,11 @@ async function guardar(campos: Record<string, string>) {
   for (const [id, v] of Object.entries(campos))
     document.querySelector<HTMLInputElement>("#" + id)!.value = v;
   document.querySelector<HTMLFormElement>("#fa")!.requestSubmit();
-  for (let i = 0; i < 8; i++) await tanda();
+  // Guardar termina en la ficha del animal, ya dibujada (con los datos recargados).
+  await hastaQue(
+    () => location.hash.startsWith("#animal-") && dibujada(location.hash),
+    "guardar y abrir la ficha",
+  );
 }
 const nuevo = async (potrero: string) => {
   await ir("nuevo");

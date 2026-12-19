@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Agregar una foto con menos toques: «Foto» abre la cámara directo, y la galería tiene su botón a la vista.
 import { beforeEach, expect, test, vi } from "vitest";
-import { ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { ir, montarApp, tocar } from "./a11y-entorno";
+import { hastaQue } from "./helpers";
 import { ui } from "../src/state";
 
 beforeEach(montarApp);
@@ -18,7 +19,7 @@ test("«Foto» abre la cámara sin hoja de por medio", async () => {
   const cam = espiar("inCam"),
     gal = espiar("inGal");
   tocar('[data-act="foto-cam"]');
-  await tanda();
+  await hastaQue(() => cam.f.mock.calls.length, "abrir la cámara");
   expect(cam.f).toHaveBeenCalledTimes(1);
   expect(gal.f).not.toHaveBeenCalled();
   expect(document.querySelector(".overlay")).toBeNull();
@@ -35,7 +36,7 @@ test("la galería es un botón visible en la sección Fotos", async () => {
   const cam = espiar("inCam"),
     gal = espiar("inGal");
   boton.click();
-  await tanda();
+  await hastaQue(() => gal.f.mock.calls.length, "abrir la galería");
   expect(gal.f).toHaveBeenCalledTimes(1);
   expect(cam.f).not.toHaveBeenCalled();
   expect(ui.target).toEqual({ type: "animal", id: "a1" });
@@ -52,7 +53,7 @@ test("sin fotos, tocar la portada vacía abre la cámara", async () => {
   expect(hero.textContent).toContain("Toca para tomar la primera foto");
   const cam = espiar("inCam");
   hero.click();
-  await tanda();
+  await hastaQue(() => cam.f.mock.calls.length, "abrir la cámara");
   expect(cam.f).toHaveBeenCalledTimes(1);
   cam.fin();
 });

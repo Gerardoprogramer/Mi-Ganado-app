@@ -5,12 +5,12 @@
 // («Aplicar a todos» sin pisar lo escrito, el peso sugerido, Enter al siguiente campo, errores
 // debajo de cada campo), guardar, verla en Cuentas, borrarla, y salir a medias con pregunta.
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { conVentasEjemplo, ir, montarApp, tanda, tocar } from "./a11y-entorno";
+import { conVentasEjemplo, dibujada, errorEnCampo, ir, montarApp, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S, ui, loadAll } from "../src/state";
 import { put } from "../src/db/idb";
 import { today } from "../src/lib/dates";
-import { filas } from "./helpers";
+import { filas, hastaQue } from "./helpers";
 import { ERROR_CENTIMOS } from "../src/model/cuentas";
 import { ERROR_MILES_PESO, gastoDeCompra } from "../src/model/ventas";
 import type { Animal } from "../src/model/types";
@@ -24,26 +24,36 @@ afterEach(() => {
 });
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
-const esperar = async () => {
-  for (let i = 0; i < 10; i++) await tanda();
-};
 const ultimaHoja = () => {
   const hs = document.querySelectorAll(".overlay");
   return hs[hs.length - 1] as HTMLElement | undefined;
 };
-const confirmar = async (si = true) => {
+/** Responde la pregunta de arriba y espera a que pase `listo`. */
+const confirmar = async (si: boolean, listo: () => unknown, que: string) => {
   (ultimaHoja()!.querySelector(si ? '[data-x="y"]' : '[data-x="n"]') as HTMLElement).click();
-  await esperar();
+  await hastaQue(listo, que);
 };
+/** Hay una hoja abierta (una pregunta o un aviso). */
+const conHoja = (que: string) => hastaQue(ultimaHoja, que);
+/** La venta está en el paso `n` (ya dibujado) o marcó un error. */
+const enPaso = (n: number) =>
+  hastaQue(
+    () => $(".top .sub")?.textContent?.startsWith("Paso " + n + " de 3") || errorEnCampo(),
+    "ir al paso " + n + " (o un error)",
+  );
 const escribir = (sel: string, v: string, ev: "input" | "change" = "input") => {
   const i = $<HTMLInputElement>(sel)!;
   i.value = v;
   i.dispatchEvent(new Event(ev, { bubbles: true }));
   return i;
 };
+/** Guarda el formulario de a1: termina en la ficha ya dibujada, con un error en un campo o con una pregunta. */
 const guardarFormulario = async () => {
   $<HTMLFormElement>("#fa")!.requestSubmit();
-  await esperar();
+  await hastaQue(
+    () => dibujada("#animal-a1") || errorEnCampo() || ultimaHoja(),
+    "guardar el animal (ficha, error o pregunta)",
+  );
 };
 const animal = (id: string, arete: string): Animal => ({
   ...S.animals[0],
@@ -140,16 +150,16 @@ test("formulario: pasar de comprado a nacido pide confirmación «Se borra el pr
   escribir("#f-origen", "nacido", "change");
   expect($("#compra")!.hidden).toBe(true);
   $<HTMLFormElement>("#fa")!.requestSubmit();
-  await esperar();
+  await conHoja("preguntar si se borra el precio de compra");
   expect(ultimaHoja()!.textContent).toContain(
     "Se borra el precio de compra ₡350\u00a0000. ¿Guardar de todos modos?",
   );
-  await confirmar(false);
+  await confirmar(false, () => !ultimaHoja(), "cerrar la pregunta");
   expect(location.hash).toBe("#editar-a1");
   expect((await filas("movimientos")).some((m) => m.id === "compra_a1")).toBe(true);
   $<HTMLFormElement>("#fa")!.requestSubmit();
-  await esperar();
-  await confirmar(true);
+  await conHoja("volver a preguntar");
+  await confirmar(true, () => dibujada("#animal-a1"), "guardar y abrir la ficha");
   expect(location.hash).toBe("#animal-a1");
   expect((await filas("movimientos")).some((m) => m.id === "compra_a1")).toBe(false);
   expect(S.animals.find((a) => a.id === "a1")!.origen).toBe("nacido");
@@ -198,7 +208,7 @@ test("un animal en una venta no se elimina: avisa que primero se borre la venta"
   await conVentasEjemplo();
   await ir("animal-a1");
   tocar('[data-act="del-animal"]');
-  await esperar();
+  await conHoja("avisar que hay que borrar la venta");
   expect(ultimaHoja()!.textContent).toContain("Para eliminarlo, borra primero la venta.");
   expect((await filas("animals")).some((a) => a.id === "a1")).toBe(true);
 });
@@ -208,11 +218,13 @@ test("eliminar un animal con precio de compra lo avisa en la confirmación", asy
   await loadAll();
   await ir("animal-a1");
   tocar('[data-act="del-animal"]');
-  await esperar();
+  await conHoja("preguntar antes de eliminar");
   expect(ultimaHoja()!.textContent).toContain(
     "También se borra su precio de compra (₡350\u00a0000).",
   );
-  await confirmar(true);
+  // Termina con recargarDatos() y go(""): hasta que la lista está dibujada (mirar S no basta:
+  // loadAll asigna tabla por tabla, y la recarga a medias pisaba S en la prueba siguiente).
+  await confirmar(true, () => dibujada(""), "eliminar el animal y volver a la lista");
   expect((await filas("movimientos")).some((m) => m.id === "compra_a1")).toBe(false);
 });
 
@@ -241,7 +253,7 @@ test("venta de 3 animales: elegir con búsqueda, aplicar a todos sin pisar, peso
   c.dispatchEvent(new Event("change", { bubbles: true }));
   expect($("#v-cuenta")!.textContent).toBe("3 animales elegidos");
   tocar('[data-act="venta-paso"][data-v="2"]');
-  await esperar();
+  await enPaso(2);
   expect($(".top .sub")!.textContent).toBe("Paso 2 de 3: Pesos y precios");
   // El de b2 se escribe a mano antes de aplicar el general.
   escribir("#v-precio-b2", "1300");
@@ -263,7 +275,7 @@ test("venta de 3 animales: elegir con búsqueda, aplicar a todos sin pisar, peso
   // Total de cada animal al escribir: 400,5 × 1200 = 480 600.
   expect($("#v-total-b1")!.textContent).toContain("480600 colones");
   tocar('[data-act="venta-paso"][data-v="3"]');
-  await esperar();
+  await enPaso(3);
   expect($(".top .sub")!.textContent).toBe("Paso 3 de 3: Revisar y guardar");
   // 312,5 × 1200 = 375 000; 400,5 × 1200 = 480 600; 380 × 1300 = 494 000.
   expect($(".lista-revisar .total")!.textContent).toContain("1349600 colones");
@@ -272,7 +284,10 @@ test("venta de 3 animales: elegir con búsqueda, aplicar a todos sin pisar, peso
   escribir("#v-comprador", "Don Juan");
   escribir("#v-notas", "Pagó al contado");
   tocar('[data-act="venta-guardar"]');
-  await esperar();
+  await hastaQue(
+    () => location.hash.startsWith("#ver-venta-") && dibujada(location.hash),
+    "guardar y abrir la venta",
+  );
   const [v] = await filas("ventas");
   expect(location.hash).toBe("#ver-venta-" + v.id);
   expect(v).toMatchObject({ fecha: "2026-03-09", comprador: "Don Juan", total: 1349600 });
@@ -304,15 +319,15 @@ test("venta de 3 animales: elegir con búsqueda, aplicar a todos sin pisar, peso
   expect(fila.textContent).toContain("3 animales · Don Juan");
   expect(fila.textContent).toContain("ingreso de 1349600 colones");
   fila.click();
-  await esperar();
+  await hastaQue(() => dibujada("#ver-venta-" + v.id), "abrir la venta");
   expect(location.hash).toBe("#ver-venta-" + v.id);
   // Borrar la venta: los 3 vuelven a la finca y se va su ingreso.
   tocar('[data-act="venta-borrar"]');
-  await esperar();
+  await conHoja("preguntar antes de borrar la venta");
   expect(ultimaHoja()!.textContent).toContain(
     "¿Borrar esta venta? Los 3 animales vuelven a la finca y se borra su ingreso de ₡1\u00a0349\u00a0600.",
   );
-  await confirmar(true);
+  await confirmar(true, () => dibujada("#cuentas"), "borrar la venta y volver a Cuentas");
   expect(location.hash).toBe("#cuentas");
   expect(await filas("ventas")).toEqual([]);
   for (const id of ["b1", "b2", "a1"])
@@ -326,7 +341,7 @@ test("paso 1 sin animales y paso 2 con errores: el error sale debajo, con foco e
   escribir("#v-peso-a1", "1.200");
   escribir("#v-precio-a1", "1200,5");
   tocar('[data-act="venta-paso"][data-v="3"]');
-  await esperar();
+  await enPaso(3);
   expect(ui.venta!.paso).toBe(2);
   expect($("#v-peso-a1-error")!.textContent).toBe(ERROR_MILES_PESO);
   expect($("#v-precio-a1-error")!.textContent).toBe(ERROR_CENTIMOS);
@@ -336,13 +351,13 @@ test("paso 1 sin animales y paso 2 con errores: el error sale debajo, con foco e
   expect($("#v-general-error")!.textContent).toBe("Escribe el precio por kilo.");
   // Volver al paso 1 y quitar el animal: «Siguiente» avisa que falta elegir.
   tocar('[data-act="venta-paso"][data-v="1"]');
-  await esperar();
+  await enPaso(1);
   const c = $<HTMLInputElement>('.v-elegir[data-id="a1"]')!;
   expect(c.checked).toBe(true);
   c.checked = false;
   c.dispatchEvent(new Event("change", { bubbles: true }));
   tocar('[data-act="venta-paso"][data-v="2"]');
-  await esperar();
+  await hastaQue(errorEnCampo, "avisar que falta elegir");
   expect(ui.venta!.paso).toBe(1);
   expect($("#v-error")!.textContent).toBe("Elige al menos un animal.");
 });
@@ -357,7 +372,7 @@ test("«Siguiente» del teclado lleva del precio general al peso, al precio y al
     c.dispatchEvent(new Event("change", { bubbles: true }));
   }
   tocar('[data-act="venta-paso"][data-v="2"]');
-  await esperar();
+  await enPaso(2);
   const orden = ["v-general", "v-peso-b1", "v-precio-b1", "v-peso-b2", "v-precio-b2"];
   $<HTMLInputElement>("#v-general")!.focus();
   for (const sig of orden.slice(1)) {
@@ -374,15 +389,15 @@ test("salir de una venta a medias pregunta; Cancelar se queda, Salir la descarta
   await ir("venta-a1");
   escribir("#v-peso-a1", "300");
   location.hash = "cuentas";
-  await esperar();
+  await conHoja("preguntar si sale sin guardar");
   expect(ultimaHoja()!.textContent).toContain("¿Salir sin guardar la venta?");
   expect(location.hash).toBe("#venta-a1");
-  await confirmar(false);
+  await confirmar(false, () => !ultimaHoja(), "cerrar la pregunta");
   expect(location.hash).toBe("#venta-a1");
   expect(ui.venta!.lineas.a1.peso).toBe("300");
   location.hash = "cuentas";
-  await esperar();
-  await confirmar(true);
+  await conHoja("volver a preguntar");
+  await confirmar(true, () => dibujada("#cuentas"), "salir a Cuentas");
   expect(location.hash).toBe("#cuentas");
   expect(ui.venta).toBeNull();
 });
@@ -390,7 +405,7 @@ test("salir de una venta a medias pregunta; Cancelar se queda, Salir la descarta
 test("salir de una venta sin haber escrito nada no pregunta", async () => {
   await ir("venta");
   location.hash = "cuentas";
-  await esperar();
+  await hastaQue(() => dibujada("#cuentas"), "ir a Cuentas sin preguntar");
   expect(ultimaHoja()).toBeUndefined();
   expect(ui.venta).toBeNull();
 });
@@ -409,11 +424,11 @@ test("si un animal deja de estar en la finca mientras se arma la venta, avisa y 
   escribir("#v-peso-a1", "300");
   escribir("#v-precio-a1", "1000");
   tocar('[data-act="venta-paso"][data-v="3"]');
-  await esperar();
+  await enPaso(3);
   // Otra pantalla (u otra ventana) la marcó muerta.
   await put("animals", { ...S.animals.find((a) => a.id === "a1")!, estado: "muerto" });
   tocar('[data-act="venta-guardar"]');
-  await esperar();
+  await conHoja("avisar que el animal ya no está disponible");
   expect(ultimaHoja()!.textContent).toContain("ya no está en la finca o ya está en otra venta");
   expect(await filas("ventas")).toEqual([]);
   expect(ui.venta).not.toBeNull();
@@ -428,7 +443,7 @@ test("el gasto de compra en Cuentas abre la ficha del animal", async () => {
   )!;
   expect(fila.textContent).toContain("1234");
   fila.click();
-  await esperar();
+  await hastaQue(() => dibujada("#animal-a1"), "abrir la ficha");
   expect(location.hash).toBe("#animal-a1");
   expect(ultimaHoja()).toBeUndefined();
 });

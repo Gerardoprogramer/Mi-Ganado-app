@@ -5,19 +5,13 @@
 import TEXTO from "./fixtures/respaldo-v1.json?raw";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { montarApp, sinCuentas } from "./a11y-entorno";
-import { filas } from "./helpers";
+import { filas, hastaQue } from "./helpers";
 import { S } from "../src/state";
 import { restaurar } from "../src/backup/restore";
 import { cerrarHojas } from "../src/ui/sheet";
 
 const hoja = () => [...document.querySelectorAll<HTMLElement>(".overlay .sheet")].at(-1) ?? null;
-async function esperar(f: () => boolean, que: string) {
-  for (let i = 0; i < 200; i++) {
-    if (f()) return;
-    await new Promise((r) => setTimeout(r, 5));
-  }
-  throw new Error("No pasó: " + que);
-}
+const esperar = (f: () => boolean, que: string) => hastaQue(f, que);
 /** ¿Terminó la promesa en ese rato? */
 const termina = (p: Promise<unknown>) =>
   Promise.race([p.then(() => true), new Promise((r) => setTimeout(() => r(false), 300))]);
