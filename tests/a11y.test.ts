@@ -24,6 +24,7 @@ test.each([
   ["Potreros", "potreros"],
   ["Cuentas (rango con movimientos)", "cuentas"],
   ["Categorías", "categorias"],
+  ["Reportes (resultado por mes)", "reportes"],
   ["un animal que no existe", "animal-zzz"],
 ])("%s no tiene fallas", async (_, hash) => {
   await ir(hash);
@@ -93,6 +94,7 @@ describe("con alquileres", () => {
     ["Potreros (con archivados)", "potreros"],
     ["Pendientes con pagos de alquiler", "pendientes"],
     ["Cuentas con gastos de alquiler", "cuentas"],
+    ["Reportes con alquileres", "reportes"],
   ])("%s no tiene fallas", async (_, hash) => {
     await ir(hash);
     expect(await fallasAxe()).toEqual([]);
@@ -178,6 +180,7 @@ test.each([
   ["un potrero", "potrero-" + NORTE],
   ["Cuentas", "cuentas"],
   ["Categorías", "categorias"],
+  ["Reportes", "reportes"],
 ])(
   "en %s todo lo que se toca es un botón, enlace o campo, y ninguno está dentro de otro",
   async (_, hash) => {
@@ -250,6 +253,7 @@ test.each([
   ["la ficha de un animal vendido en una venta, con compra", "animal-a1"],
   ["el formulario de un animal vendido en una venta (estado fijo, precio de compra)", "editar-a1"],
   ["Cuentas con la venta y la compra", "cuentas"],
+  ["Reportes con la venta y la ganancia por animal", "reportes"],
 ])("%s no tiene fallas", async (_, hash) => {
   await conVentasEjemplo();
   await ir(hash);

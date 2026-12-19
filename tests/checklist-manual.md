@@ -87,6 +87,27 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] VoiceOver: cada monto se oye «… colones», cada peso «… kilos»; los pasos se anuncian; el error de un campo se lee al tocarlo.
 - [ ] Texto más grande al máximo: los 3 pasos y la venta guardada se leen sin cortes; los botones siguen de al menos 44 px.
 
+## Reportes
+
+Datos (en un celular sin otras cuentas de enero a marzo de 2026; cada cifra se puede sacar con calculadora):
+
+1. Ingreso «Venta de leche» ₡50 000 del 20 feb 2026; gasto «Alimento y suplementos» ₡20 000 del 15 feb 2026.
+2. Animal 201 comprado en ₡300 000 (fecha de compra 10 ene 2025); 202 nacido en finca; 203 con «Cambio de potrero» a «El Alto» el 1 feb 2026.
+3. Venta del 10 mar 2026 (cambiar la fecha en el paso 3) a «Subasta Upala»: 201 con 400 kg a ₡1000; 202 con 350,5 kg a ₡1100.
+4. «El Alto» alquilado: cabezas presentes, ₡8000, día 1, desde el 1 feb 2026. Pagar el del 1 mar 2026 con fecha del pago 10 mar 2026.
+
+- [ ] Cuentas → Rango del 1 ene 2026 al 31 mar 2026 → «Reportes del período»: arriba el mismo rango; secciones Resultado por mes, Ventas, Alquileres y Ganancia por animal, en ese orden.
+- [ ] Resultado por mes: Enero «Sin movimientos» (sin ₡0); Febrero 50 000 − 20 000 = «Ganancia ₡30 000»; Marzo 785 550 − 8000 = «Ganancia ₡777 550».
+- [ ] Ventas: «2 animales · 750,5 kg · ₡1047 por kilo en promedio» (785 550 ÷ 750,5 = 1046,7) y ₡785 550 (400 × 1000 + 350,5 × 1100). Tocar la fila abre la venta; «‹» vuelve a Reportes, no a Cuentas.
+- [ ] Alquileres: El Alto «Pagado en el período ₡8000 (1 pago)»; próximo pago ₡8000, vence el 1 abr 2026 · 1 cabeza; «Cabezas hoy 1 cabeza». Archivarlo (sin animales en finca): sale con «(archivado)» y «Archivado: no se cobra» en este rango, y desaparece en un rango sin pagos (p. ej. abril).
+- [ ] Ganancia por animal: 201 «Ganancia ₡100 000» (400 000 − 300 000); 202 «Sin precio de compra» (nunca ₡0). Total «Animales con precio de compra (1): Ganancia ₡100 000», «1 animal sin precio de compra no entra en el total» y la nota «No incluye gastos generales…».
+- [ ] Cambiar el período en Reportes (p. ej. solo febrero): las secciones cambian; «‹» vuelve a Cuentas con ese mismo período.
+- [ ] «Este mes» no muestra Resultado por mes; «Este año» muestra de enero al mes de hoy, sin meses futuros. Un rango de más de 24 meses muestra los últimos 24 con el aviso.
+- [ ] Un período sin nada: «Nada que reportar en este período».
+- [ ] Antes del merge, en la vista previa de Netlify (otro dominio: empieza vacía y no toca los datos de la app publicada): restaurar un respaldo real de la finca y abrir Reportes con «Este año» y con un rango del año pasado; las cifras cuadran con Cuentas (la suma de los meses = el resumen del período).
+- [ ] VoiceOver: cada sección se anuncia como encabezado; los montos se oyen «… colones»; «Ganancia de 30000 colones», «estimado … colones» en el próximo pago por cabezas antes del día.
+- [ ] Texto más grande al máximo en el iPhone más angosto: nada se corta ni se sale por la derecha; los enlaces siguen de al menos 44 px.
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).
