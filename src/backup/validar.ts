@@ -9,6 +9,7 @@ import type {
   DatosV2,
   DatosV3,
   DatosV4,
+  DatosV5,
   Evento,
   EventoConTexto,
   FotoMeta,
@@ -17,10 +18,20 @@ import type {
   Potrero,
   Recordatorio,
   RespaldoV1,
+  Venta,
 } from "../model/types";
 import { TIPOS } from "../model/constants";
 import { CATEGORIAS_FIJAS, categoriaDe, MONTO_MAX, PREFIJO_FIJA } from "../model/cuentas";
 import { parse, ymd } from "../lib/dates";
+import {
+  animalEnDosVentas,
+  CAT_COMPRA,
+  CAT_VENTA,
+  idCompra,
+  idIngresoVenta,
+  montoLinea,
+  PESO_MAX,
+} from "../model/ventas";
 
 /** El archivo no es un respaldo válido. El mensaje dice qué campo falló (para la consola y las pruebas). */
 export class RespaldoInvalido extends Error {
@@ -32,7 +43,7 @@ export class VersionNueva extends RespaldoInvalido {
   override name = "VersionNueva";
 }
 /** Formato más nuevo que conoce esta copia de la app. */
-export const VERSION_MAX = 4;
+export const VERSION_MAX = 5;
 const revisarVersion = (v: unknown, esperada: number) => {
   if (typeof v === "number" && Number.isInteger(v) && v > VERSION_MAX)
     throw new VersionNueva("version: " + v + " (esta app conoce hasta " + VERSION_MAX + ")");
@@ -110,6 +121,7 @@ export const LIMITES = {
   potrero: { nombre: CORTO },
   categoria: { nombre: 60 },
   movimiento: { detalle: MEDIO },
+  venta: { comprador: CORTO, notas: MEDIO },
   recordatorio: { texto: MEDIO },
   foto: { nota: MEDIO },
 } as const;
@@ -122,9 +134,15 @@ export const FECHA_MIN = "1900-01-01",
 
 /**
  * Campos de un animal, en el orden en que la app los guarda. `potrero` es el campo del potrero ya
- * revisado: ["potrero", texto] en los respaldos v1 y v2, ["potreroId", id] desde el v3.
+ * revisado: ["potrero", texto] en los respaldos v1 y v2, ["potreroId", id] desde el v3. `origen`
+ * va al final desde el v5; en los de antes no está.
  */
-function filaAnimal(v: unknown, r: string, potrero: (o: Obj) => [string, string]) {
+function filaAnimal(
+  v: unknown,
+  r: string,
+  potrero: (o: Obj) => [string, string],
+  conOrigen = false,
+) {
   const o = objeto(v, r);
   const [kp, vp] = potrero(o);
   return {
@@ -144,6 +162,9 @@ function filaAnimal(v: unknown, r: string, potrero: (o: Obj) => [string, string]
     estadoFecha: fecha(o.estadoFecha, r + ".estadoFecha", true),
     estadoNota: texto(o.estadoNota, r + ".estadoNota", LIMITES.animal.estadoNota),
     notas: texto(o.notas, r + ".notas", LIMITES.animal.notas),
+    ...(conOrigen
+      ? { origen: opcion(o.origen, r + ".origen", ["", "comprado", "nacido"] as const) }
+      : {}),
   };
 }
 function filaEvento(v: unknown, r: string, potrero: (o: Obj) => [string, string]) {
@@ -208,12 +229,26 @@ function categoria(v: unknown, r: string): Categoria {
   };
 }
 const AUTOMATICAS = new Set(CATEGORIAS_FIJAS.filter((c) => c.automatica).map((c) => c.id));
+/** Entero seguro de `min` a `max` (ni texto, ni decimales, ni NaN). */
+const entero = (v: unknown, r: string, min: number, max: number) =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max
+    ? v
+    : fallo(r, "número inválido");
+/** Ids de los movimientos: los de compra y venta llevan un prefijo antes del id de 64. */
+const ID_MOVIMIENTO = /^[A-Za-z0-9_-]{1,80}$/;
 /**
  * Un movimiento: monto entero de 1 a 100 000 000 000 (Number.isSafeInteger: ni texto, ni decimales,
- * ni NaN), categoría que existe (fija o del archivo) y del mismo tipo. El v4 solo trae los anotados
- * a mano: origen "manual", sin animal ni referencia, y nunca en una categoría automática (las ventas).
+ * ni NaN), categoría que existe (fija o del archivo) y del mismo tipo. Los anotados a mano (origen
+ * "manual") van sin animal ni referencia y nunca en una categoría automática (las ventas). Desde el
+ * v5 hay dos más, que se revisan con `ligado`: "compra" (el precio de compra de un animal) y
+ * "venta" (el ingreso de una venta).
  */
-function movimiento(v: unknown, r: string, propias: Categoria[]): Movimiento {
+function movimiento(
+  v: unknown,
+  r: string,
+  propias: Categoria[],
+  ligado?: (m: Movimiento, r: string) => void,
+): Movimiento {
   const o = objeto(v, r);
   const tipo = opcion(o.tipo, r + ".tipo", ["gasto", "ingreso"] as const);
   const monto =
@@ -227,20 +262,77 @@ function movimiento(v: unknown, r: string, propias: Categoria[]): Movimiento {
   const c =
     categoriaDe(categoriaId, propias) ?? fallo(r + ".categoriaId", "la categoría no existe");
   if (c.tipo !== tipo) fallo(r + ".categoriaId", "la categoría es de otro tipo");
-  if (AUTOMATICAS.has(c.id)) fallo(r + ".categoriaId", "esa categoría la pone la app sola");
-  if (o.animalId !== "") fallo(r + ".animalId", "va vacío");
-  if (o.refId !== "") fallo(r + ".refId", "va vacío");
-  return {
-    id: id(o.id, r + ".id"),
+  const origen = ligado
+    ? opcion(o.origen, r + ".origen", ["manual", "compra", "venta"] as const)
+    : opcion(o.origen, r + ".origen", ["manual"] as const);
+  if (origen === "manual") {
+    if (AUTOMATICAS.has(c.id)) fallo(r + ".categoriaId", "esa categoría la pone la app sola");
+    if (o.animalId !== "") fallo(r + ".animalId", "va vacío");
+    if (o.refId !== "") fallo(r + ".refId", "va vacío");
+  }
+  const m: Movimiento = {
+    id:
+      typeof o.id === "string" && (ligado ? ID_MOVIMIENTO : ID).test(o.id)
+        ? o.id
+        : fallo(r + ".id", "id inválido"),
     creado: numero(o.creado, r + ".creado"),
     tipo,
     fecha: fecha(o.fecha, r + ".fecha"),
     monto,
     categoriaId,
     detalle: texto(o.detalle, r + ".detalle", LIMITES.movimiento.detalle),
-    animalId: "",
-    origen: opcion(o.origen, r + ".origen", ["manual"] as const),
-    refId: "",
+    animalId: origen === "manual" ? "" : (o.animalId as string),
+    origen,
+    refId: origen === "manual" ? "" : (o.refId as string),
+  };
+  if (origen !== "manual") ligado!(m, r);
+  return m;
+}
+/**
+ * Una venta: cada línea con peso (décimas, de 1 a 3000 kg) y precio por kilo enteros, y su monto
+ * igual a round(peso × precio) al colón; el total, la suma. Si no cuadra, el archivo está dañado: no
+ * se recalcula (no se sabe cuál de los números es el bueno). Sin animales repetidos en la venta.
+ */
+function venta(v: unknown, r: string): Venta {
+  const o = objeto(v, r);
+  const vid = id(o.id, r + ".id");
+  const ls = lista(o.lineas, r + ".lineas");
+  if (!ls.length) fallo(r + ".lineas", "venta sin animales");
+  if (ls.length > MAX_FILAS) fallo(r + ".lineas", "demasiadas filas");
+  const vistos = new Set<string>();
+  const lineas = ls.map((x, i) => {
+    const rl = r + ".lineas[" + i + "]",
+      l = objeto(x, rl);
+    const animalId = id(l.animalId, rl + ".animalId");
+    if (vistos.has(animalId)) fallo(rl + ".animalId", "el animal está dos veces en la venta");
+    vistos.add(animalId);
+    const pesoDecimas = entero(l.pesoDecimas, rl + ".pesoDecimas", 1, PESO_MAX);
+    const precioKilo = entero(l.precioKilo, rl + ".precioKilo", 1, MONTO_MAX);
+    const monto = entero(l.monto, rl + ".monto", 1, MONTO_MAX);
+    if (monto !== montoLinea(pesoDecimas, precioKilo))
+      fallo(rl + ".monto", "no es el peso por el precio");
+    return {
+      animalId,
+      arete: texto(l.arete, rl + ".arete", LIMITES.animal.arete),
+      nombre: texto(l.nombre, rl + ".nombre", LIMITES.animal.nombre),
+      pesoDecimas,
+      precioKilo,
+      monto,
+    };
+  });
+  const total = entero(o.total, r + ".total", 1, MONTO_MAX);
+  if (total !== lineas.reduce((n, l) => n + l.monto, 0))
+    fallo(r + ".total", "no es la suma de los animales");
+  if (o.movimientoId !== idIngresoVenta(vid)) fallo(r + ".movimientoId", "no es el de la venta");
+  return {
+    id: vid,
+    creado: numero(o.creado, r + ".creado"),
+    fecha: fecha(o.fecha, r + ".fecha"),
+    comprador: texto(o.comprador, r + ".comprador", LIMITES.venta.comprador),
+    notas: texto(o.notas, r + ".notas", LIMITES.venta.notas),
+    total,
+    movimientoId: idIngresoVenta(vid),
+    lineas,
   };
 }
 function recordatorio(v: unknown, r: string): Recordatorio {
@@ -345,8 +437,8 @@ export function validarDatosV3(v: unknown): DatosV3 {
   revisarVersion(o.version, 3);
   return cuerpoV3(o);
 }
-/** Lo que el v3 y el v4 tienen en común: todo menos las cuentas. */
-function cuerpoV3(o: Obj): DatosV3 {
+/** Lo que el v3, el v4 y el v5 tienen en común: todo menos las cuentas (y el origen, desde el v5). */
+function cuerpoV3(o: Obj, conOrigen = false): DatosV3 {
   const potreros = filas(o.potreros, "potreros", potrero),
     ids = new Set(potreros.map((p) => p.id));
   return {
@@ -357,7 +449,7 @@ function cuerpoV3(o: Obj): DatosV3 {
     animals: filas(
       o.animals,
       "animals",
-      (x, r) => filaAnimal(x, r, potreroId(r, ids)) as unknown as Animal,
+      (x, r) => filaAnimal(x, r, potreroId(r, ids), conOrigen) as unknown as Animal,
     ),
     events: filas(
       o.events,
@@ -386,8 +478,75 @@ export function validarDatosV4(v: unknown): DatosV4 {
   };
 }
 
-/** datos.json de un ZIP: v2 y v3 (respaldos de antes) o v4. */
-export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 {
+/**
+ * Revisa el datos.json de un respaldo v5: como el v4, más el origen de cada animal y las ventas.
+ * Compras, ventas e ingresos se apuntan entre sí y tienen que cuadrar (si no, DANADO):
+ * - el gasto de compra es `compra_<animalId>`, «Compra de animales», de un animal del archivo;
+ * - el ingreso de una venta es `venta_<ventaId>`, «Venta de animales», de una venta del archivo,
+ *   con su fecha y su total, y cada venta tiene el suyo;
+ * - un animal está en una sola línea de una sola venta.
+ */
+export function validarDatosV5(v: unknown): DatosV5 {
+  const o = objeto(v, "datos");
+  if (o.app !== "mi-ganado") fallo("app", "no es un respaldo de Mi Ganado");
+  revisarVersion(o.version, 5);
+  const base = cuerpoV3(o, true);
+  const animals = base.animals as Animal[];
+  const animalIds = new Set(animals.map((a) => a.id));
+  const categorias = filas(o.categorias, "categorias", categoria);
+  const ventas = filas(o.ventas, "ventas", venta);
+  const dos = animalEnDosVentas(ventas);
+  if (dos) fallo("ventas", "el animal " + dos.linea.animalId + " está en dos ventas");
+  const ventasPorId = new Map(ventas.map((x) => [x.id, x]));
+  const ligado = (m: Movimiento, r: string) => {
+    if (m.origen === "compra") {
+      if (m.tipo !== "gasto" || m.categoriaId !== CAT_COMPRA)
+        fallo(r + ".categoriaId", "una compra va en «Compra de animales»");
+      if (!ID.test(m.animalId) || !animalIds.has(m.animalId))
+        fallo(r + ".animalId", "el animal no está en el respaldo");
+      if (m.id !== idCompra(m.animalId)) fallo(r + ".id", "no es el de la compra del animal");
+      if (m.refId !== "") fallo(r + ".refId", "va vacío");
+    } else {
+      const x = ventasPorId.get(m.refId);
+      if (!x) fallo(r + ".refId", "la venta no está en el respaldo");
+      if (m.tipo !== "ingreso" || m.categoriaId !== CAT_VENTA)
+        fallo(r + ".categoriaId", "una venta va en «Venta de animales»");
+      if (m.id !== x!.movimientoId) fallo(r + ".id", "no es el ingreso de la venta");
+      if (m.monto !== x!.total) fallo(r + ".monto", "no es el total de la venta");
+      if (m.fecha !== x!.fecha) fallo(r + ".fecha", "no es la fecha de la venta");
+      if (m.animalId !== "") fallo(r + ".animalId", "va vacío");
+    }
+  };
+  const movimientos = filas(o.movimientos, "movimientos", (x, r) =>
+    movimiento(x, r, categorias, ligado),
+  );
+  const ids = new Set(movimientos.map((m) => m.id));
+  ventas.forEach((x, i) => {
+    if (!ids.has(x.movimientoId)) fallo("ventas[" + i + "]", "la venta no tiene su ingreso");
+  });
+  return {
+    app: "mi-ganado",
+    version: 5,
+    fecha: base.fecha,
+    potreros: base.potreros,
+    animals,
+    events: base.events,
+    reminders: base.reminders,
+    categorias,
+    movimientos,
+    ventas,
+    photos: base.photos,
+  };
+}
+
+/** datos.json de un ZIP: v2, v3 y v4 (respaldos de antes) o v5. */
+export function validarDatos(v: unknown): DatosV2 | DatosV3 | DatosV4 | DatosV5 {
   const version = (v as { version?: unknown } | null)?.version;
-  return version === 2 ? validarDatosV2(v) : version === 3 ? validarDatosV3(v) : validarDatosV4(v);
+  return version === 2
+    ? validarDatosV2(v)
+    : version === 3
+      ? validarDatosV3(v)
+      : version === 4
+        ? validarDatosV4(v)
+        : validarDatosV5(v);
 }

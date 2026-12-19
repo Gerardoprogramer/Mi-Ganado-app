@@ -3,6 +3,8 @@
 
 export type Sexo = "H" | "M";
 export type Estado = "finca" | "vendido" | "muerto";
+/** De dónde viene el animal (desde la versión 6 de la base): "" si no se dijo. */
+export type Origen = "" | "comprado" | "nacido";
 /** Fecha local "YYYY-MM-DD", o "" si no hay. */
 export type Fecha = string;
 
@@ -25,6 +27,11 @@ export interface Animal {
   estadoFecha: Fecha;
   estadoNota: string;
   notas: string;
+  /**
+   * Comprado o nacido en finca; "" si no se dijo (todos los de antes de la versión 6). El precio de
+   * compra no va aquí: es el gasto `compra_<id>` (ver model/ventas.ts).
+   */
+  origen: Origen;
 }
 
 /** Tabla `photos`: datos de la foto y miniatura de 360 px. */
@@ -96,16 +103,50 @@ export interface Movimiento {
   monto: number;
   categoriaId: string;
   detalle: string;
-  /** Animal ligado (compra o venta, desde las ventas); "" por ahora. */
+  /** Animal comprado (solo en el gasto de compra, `compra_<animalId>`); "" en los demás. */
   animalId: string;
-  /** De dónde salió: por ahora solo "manual" (las compras, ventas y alquileres llegan después). */
-  origen: "manual";
-  /** Venta o pago de alquiler que lo creó; "" por ahora. */
+  /**
+   * De dónde salió: "manual" (anotado en Cuentas), "compra" (el precio de compra de un animal, id
+   * `compra_<animalId>`) o "venta" (el ingreso de una venta, id `venta_<ventaId>`).
+   */
+  origen: OrigenMovimiento;
+  /** Venta que lo creó (solo en el ingreso de una venta); "" en los demás. */
   refId: string;
+}
+export type OrigenMovimiento = "manual" | "compra" | "venta";
+
+/** Un animal dentro de una venta. Peso en décimas de kg (452,5 kg = 4525); precios en colones enteros. */
+export interface LineaVenta {
+  animalId: string;
+  /** Arete y nombre al momento de vender: la venta se lee igual aunque después cambien. */
+  arete: string;
+  nombre: string;
+  pesoDecimas: number;
+  precioKilo: number;
+  /** Math.round(pesoDecimas × precioKilo / 10): el peso por el precio, al colón. */
+  monto: number;
+}
+/**
+ * Tabla `ventas` (desde la versión 6): una venta de uno o más animales. Al guardarla, cada animal
+ * queda vendido con la fecha de la venta y se crea su ingreso (`movimientoId`, «Venta de animales»).
+ */
+export interface Venta {
+  id: string;
+  creado: number;
+  fecha: Fecha;
+  comprador: string;
+  notas: string;
+  /** Suma de los montos de las líneas. */
+  total: number;
+  /** Id del ingreso: siempre `venta_<id>`. */
+  movimientoId: string;
+  lineas: LineaVenta[];
 }
 
 /** Animal como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2: el potrero era texto. */
-export type AnimalConTexto = Omit<Animal, "potreroId"> & { potrero: string };
+export type AnimalConTexto = Omit<Animal, "potreroId" | "origen"> & { potrero: string };
+/** Animal como se guardaba hasta la versión 5 de la base y en los respaldos v3 y v4: sin origen. */
+export type AnimalSinOrigen = Omit<Animal, "origen">;
 /** Registro como se guardaba hasta la versión 3 de la base y en los respaldos v1 y v2. */
 export type EventoConTexto = Omit<Evento, "potreroId"> & { potrero: string };
 
@@ -139,6 +180,7 @@ export interface Tablas {
   potreros: Potrero;
   categorias: Categoria;
   movimientos: Movimiento;
+  ventas: Venta;
 }
 export type Tabla = keyof Tablas;
 
@@ -186,7 +228,7 @@ export interface DatosV3 {
   version: 3;
   fecha: string;
   potreros: Potrero[];
-  animals: Animal[];
+  animals: AnimalSinOrigen[];
   events: Evento[];
   reminders: Recordatorio[];
   photos: FotoMeta[];
@@ -197,6 +239,13 @@ export interface DatosV4 extends Omit<DatosV3, "version"> {
   version: 4;
   categorias: Categoria[];
   movimientos: Movimiento[];
+}
+
+/** `datos.json` del respaldo v5: como el v4, con el origen de cada animal, las compras y las ventas. */
+export interface DatosV5 extends Omit<DatosV4, "version" | "animals"> {
+  version: 5;
+  animals: Animal[];
+  ventas: Venta[];
 }
 
 /** Fila de la tabla `etapa`: una foto del respaldo ya revisada y recodificada, esperando el paso final. */

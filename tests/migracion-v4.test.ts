@@ -18,6 +18,7 @@ import {
   escribir,
   leerTodo,
   revisarMigracionV4,
+  sinOrigenV6,
   TABLAS_V3,
 } from "./migracion-ayudas";
 
@@ -132,7 +133,7 @@ async function baseV3() {
 }
 const abrirApp = async () => {
   setDB(await openDB());
-  return leerTodo(db!, [...TABLAS_V3, "potreros"]);
+  return sinOrigenV6(await leerTodo(db!, [...TABLAS_V3, "potreros"]));
 };
 /** La base sigue en v3, sin tabla de potreros y con todo lo de antes. */
 async function sigueEnV3(antes: Record<string, unknown[]>) {
@@ -212,6 +213,7 @@ test("los datos sueltos siguen ahí y se siguen contando igual", async () => {
     events: ["ev-huerfano"],
     reminders: ["rem-huerfano"],
     movimientos: [],
+    ventasSinIngreso: [],
   });
 });
 

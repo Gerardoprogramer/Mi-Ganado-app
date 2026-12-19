@@ -1,5 +1,5 @@
-// Ayudas para probar las migraciones v3 → v4 (potreros como tabla) y v4 → v5 (cuentas): los esquemas
-// v3 y v4 congelados, escribir y leer la base sin el código de la app, y la regla de «no perder nada»
+// Ayudas para probar las migraciones v3 → v4 (potreros como tabla), v4 → v5 (cuentas) y v5 → v6
+// (ventas y origen de los animales): los esquemas v3, v4 y v5 congelados, escribir y leer la base sin el código de la app, y la regla de «no perder nada»
 // que se revisa tabla por tabla.
 import { expect } from "vitest";
 import { DB_NAME } from "../src/db/schema";
@@ -34,6 +34,31 @@ export function crearV4(d: IDBDatabase) {
   d.createObjectStore("potreros", { keyPath: "id" });
 }
 export const TABLAS_V4 = [...TABLAS_V3, "potreros"] as const;
+
+/** Esquema v5 tal como se publicó: el v4 más `categorias` y `movimientos` (índices fecha y animalId). Congelado. */
+export function crearV5(d: IDBDatabase) {
+  crearV4(d);
+  d.createObjectStore("categorias", { keyPath: "id" });
+  const m = d.createObjectStore("movimientos", { keyPath: "id" });
+  m.createIndex("fecha", "fecha");
+  m.createIndex("animalId", "animalId");
+}
+export const TABLAS_V5 = [...TABLAS_V4, "categorias", "movimientos"] as const;
+
+/**
+ * Las pruebas de las migraciones de antes (v4, v5) abren la app en la versión actual, y la v6 agrega
+ * `origen: ""` al final de cada animal que no lo tiene. Esto revisa ese campo (al final y vacío) y lo
+ * quita, para comparar lo demás como siempre.
+ */
+export function sinOrigenV6<T extends Record<string, Record<string, unknown>[]>>(despues: T): T {
+  for (const a of despues.animals ?? []) {
+    const ks = Object.keys(a);
+    expect(ks[ks.length - 1], "origen al final del animal " + String(a.id)).toBe("origen");
+    expect(a.origen, "origen del animal " + String(a.id)).toBe("");
+    delete a.origen;
+  }
+  return despues;
+}
 
 /** Abre (o crea) la base en una versión dada, sin el código de la app. */
 export const abrirCruda = (version: number, alCrear?: (d: IDBDatabase) => void) =>

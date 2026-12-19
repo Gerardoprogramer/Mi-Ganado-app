@@ -7,6 +7,46 @@ import { S } from "../state";
 import { IC, ph_svg } from "../ui/icons";
 import { remRow } from "./common";
 import { plural } from "../lib/text";
+import { compraDe, formatoPeso, pesoParaLector, ventaDe } from "../model/ventas";
+import { formatoMonto, montoParaLector } from "../model/cuentas";
+import { montoHTML } from "./cuentas";
+import { gananciaHTML } from "./venta";
+
+const ORIGEN = { comprado: "Comprado", nacido: "Nacido en finca" } as const;
+
+/**
+ * Compra y venta del animal: el precio de compra y, si está vendido en una venta, peso, precio por
+ * kilo, monto y la ganancia o pérdida (o «Sin precio de compra»: nunca un ₡0 inventado).
+ */
+function compraVentaHTML(id: string) {
+  const c = compraDe(id, S.movimientos),
+    v = ventaDe(id, S.ventas),
+    l = v?.lineas.find((x) => x.animalId === id);
+  if (!c && !l) return "";
+  const fila = (k: string, html: string) => "<dt>" + k + "</dt><dd>" + html + "</dd>";
+  return (
+    '<div class="sec"><h2>Compra y venta</h2></div><dl class="card dl compra-venta">' +
+    (c ? fila("Compra", montoHTML(c.monto) + " · " + esc(fmt(c.fecha))) : "") +
+    (v && l
+      ? fila("Venta", montoHTML(l.monto) + " · " + esc(fmt(v.fecha))) +
+        fila(
+          "Peso y precio",
+          '<span aria-hidden="true">' +
+            esc(formatoPeso(l.pesoDecimas) + " × " + formatoMonto(l.precioKilo) + " por kilo") +
+            '</span><span class="solo-lector">' +
+            esc(
+              pesoParaLector(l.pesoDecimas) + " a " + montoParaLector(l.precioKilo) + " por kilo",
+            ) +
+            "</span>",
+        ) +
+        fila("Resultado", gananciaHTML(l.monto, id)) +
+        '<dd class="dl-vacio"><a class="btn block" href="#ver-venta-' +
+        esc(v.id) +
+        '">Ver la venta</a></dd>'
+      : "") +
+    "</dl>"
+  );
+}
 
 export function viewAnimal(id: string | null) {
   const a = byId(id);
@@ -29,6 +69,7 @@ export function viewAnimal(id: string | null) {
     ["Nacimiento", a.nacimiento ? fmt(a.nacimiento) + " (" + edad(a.nacimiento) + ")" : ""],
     ["Madre", a.madre],
     ["Padre", a.padre],
+    ["Origen", a.origen ? ORIGEN[a.origen] : ""],
     ["Potrero", nombrePotrero(a.potreroId)],
     ["Último peso", peso ? peso.peso + " kg (" + fmt(peso.fecha) + ")" : ""],
     [
@@ -93,6 +134,9 @@ export function viewAnimal(id: string | null) {
     '">' +
     IC.edit +
     "Editar</button></div>" +
+    (a.estado === "finca"
+      ? '<a class="btn block vender" href="#venta-' + esc(a.id) + '">Vender este animal</a>'
+      : "") +
     (pend.length
       ? '<div class="sec"><h2>Pendientes</h2></div><div class="card">' +
         pend.map((r) => remRow(r)).join("") +
@@ -103,6 +147,7 @@ export function viewAnimal(id: string | null) {
       ? dd.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("")
       : '<dt class="dl-vacio">Sin datos todavía</dt>') +
     "</dl>" +
+    compraVentaHTML(a.id) +
     '<div class="sec"><h2>Fotos</h2><small>' +
     ph.length +
     (ph.length === 1 ? " foto" : " fotos") +

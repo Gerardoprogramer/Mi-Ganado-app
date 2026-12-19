@@ -1,10 +1,12 @@
 // Lectura de un archivo de respaldo: ZIP (v4, el que crea la app, o v2 y v3 de antes) o JSON (v1, respaldos de antes).
 // Los v1 y v2 traen el potrero como texto: se pasa a potreros igual que en la migración v4 de la base.
-// Los de antes del v4 no traen cuentas: llegan sin categorías ni movimientos.
+// Los de antes del v4 no traen cuentas: llegan sin categorías ni movimientos. Los de antes del v5 no
+// traen ventas ni el origen de los animales: llegan sin ventas y con origen "" (igual que la migración v6).
 // Todo se revisa antes de tocar la base. Las fotos del ZIP se leen de a una al restaurar,
 // sin cargar el archivo entero en memoria.
 import type {
   Animal,
+  AnimalSinOrigen,
   Categoria,
   Evento,
   FotoMeta,
@@ -12,6 +14,7 @@ import type {
   Potrero,
   Recordatorio,
   RespaldoV1,
+  Venta,
 } from "../model/types";
 import { desdeTexto } from "../model/potreros";
 import { abrirZip, ZipDeOtraApp, ZipIncompleto, ZipInvalido } from "./zip";
@@ -76,12 +79,14 @@ async function leyendo<T>(leer: () => Promise<T>): Promise<T> {
 
 /** Un respaldo ya revisado, de cualquier versión: los datos en memoria y las fotos que se leen de a una. */
 export interface Respaldo {
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   fecha: string;
   potreros: Potrero[];
   /** Categorías propias. Vacío en los respaldos de antes de las cuentas (v1 a v3). */
   categorias: Categoria[];
   movimientos: Movimiento[];
+  /** Vacío en los respaldos de antes de las ventas (v1 a v4). */
+  ventas: Venta[];
   animals: Animal[];
   events: Evento[];
   reminders: Recordatorio[];
@@ -127,15 +132,21 @@ export function leerRespaldo(text: string): RespaldoV1 {
   return validarRespaldo(data);
 }
 
+/** Animales de un respaldo de antes del v5: origen "" al final de cada uno, como la migración v6. */
+const conOrigen = (animals: AnimalSinOrigen[]): Animal[] =>
+  animals.map((a) => ({ ...a, origen: "" }));
 /** Respaldo v1 ya validado, con la misma forma que uno v2. */
 export function desdeV1(d: RespaldoV1): Respaldo {
   const datos = new Map(d.photos.map((p) => [p.id, p.data]));
+  const t = desdeTexto(d.animals, d.events);
   return {
     version: 1,
     fecha: d.fecha,
-    ...desdeTexto(d.animals, d.events),
+    ...t,
+    animals: conOrigen(t.animals),
     categorias: [],
     movimientos: [],
+    ventas: [],
     reminders: d.reminders,
     photos: d.photos.map(({ data: _, ...meta }) => meta),
     bytesFotos: d.photos.reduce((n, p) => n + Math.ceil(p.data.length * 0.75), 0),
@@ -146,7 +157,7 @@ export function desdeV1(d: RespaldoV1): Respaldo {
 const FOTO = /^fotos\/([A-Za-z0-9_-]{1,64})\.jpg$/;
 const DATOS = "datos.json";
 
-/** Respaldo v2, v3 o v4: ZIP con datos.json y una foto por archivo en fotos/<id>.jpg. */
+/** Respaldo v2, v3, v4 o v5: ZIP con datos.json y una foto por archivo en fotos/<id>.jpg. */
 async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
   let entradas;
   try {
@@ -187,15 +198,17 @@ async function leerZip(file: Pick<Blob, "size" | "slice">): Promise<Respaldo> {
     if (!fotos.has(p.id)) throw new RespaldoInvalido("falta el archivo de la foto " + p.id);
   if (fotos.size !== d.photos.length)
     throw new RespaldoInvalido("hay fotos en el ZIP que no están en datos.json");
+  const t = d.version === 2 ? desdeTexto(d.animals, d.events) : d;
   return {
     version: d.version,
     fecha: d.fecha,
-    ...(d.version === 2
-      ? desdeTexto(d.animals, d.events)
-      : { potreros: d.potreros, animals: d.animals, events: d.events }),
-    ...(d.version === 4
+    potreros: t.potreros,
+    animals: d.version === 5 ? d.animals : conOrigen(t.animals),
+    events: t.events,
+    ...(d.version === 4 || d.version === 5
       ? { categorias: d.categorias, movimientos: d.movimientos }
       : { categorias: [], movimientos: [] }),
+    ventas: d.version === 5 ? d.ventas : [],
     reminders: d.reminders,
     photos: d.photos,
     bytesFotos: d.photos.reduce((n, p) => n + fotos.get(p.id)!.tam, 0),

@@ -5,9 +5,10 @@
 // 3. Al final, una sola transacción mueve todo de `etapa` a las tablas reales (y, con
 //    "Reemplazar", vacía antes lo que había). Si algo falla, no cambia nada.
 // Si la app se cierra a mitad del paso 2, al abrir se vacía `etapa` y los datos quedan intactos.
-import type { Categoria, FilaEtapa, Potrero, RespaldoV1 } from "../model/types";
+import type { Categoria, FilaEtapa, Movimiento, Potrero, RespaldoV1, Venta } from "../model/types";
 import { combinarPotreros } from "../model/potreros";
 import { combinarCategorias } from "../model/cuentas";
+import { animalEnDosVentas, conVentas } from "../model/ventas";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
 import { diasDesde, fmt, today } from "../lib/dates";
@@ -58,6 +59,7 @@ const TABLAS_RESPALDO = [
   "potreros",
   "categorias",
   "movimientos",
+  "ventas",
 ] as const;
 /** Fotos por tanda al pasar a `etapa`: pocas, para no juntar muchas imágenes en memoria. */
 export const TANDA = 8;
@@ -106,8 +108,29 @@ export async function fotosAEtapa(
 }
 
 /**
+ * Al combinar, un animal no puede quedar en dos ventas distintas (una del celular y otra del archivo):
+ * el respaldo no se restaura y no cambia nada. `linea` dice cuál.
+ */
+export class VentasEnConflicto extends RespaldoInvalido {
+  override name = "VentasEnConflicto";
+  constructor(readonly linea: { animalId: string; arete: string; nombre: string }) {
+    super("el animal " + linea.animalId + " está en dos ventas distintas");
+  }
+}
+/** Las ventas que quedan al combinar: las del celular (salvo las que el archivo sobrescribe) y las del archivo. */
+export const ventasAlCombinar = (existentes: Venta[], delArchivo: Venta[]) => {
+  const ids = new Set(delArchivo.map((v) => v.id));
+  return [...existentes.filter((v) => !ids.has(v.id)), ...delArchivo];
+};
+/** Al combinar: el animal que quedaría en dos ventas distintas, o null. */
+export const conflictoVentas = (existentes: Venta[], delArchivo: Venta[]) =>
+  animalEnDosVentas(ventasAlCombinar(existentes, delArchivo))?.linea ?? null;
+
+/**
  * Paso 3: en una sola transacción, vacía las tablas si es "rep", guarda potreros, animales, registros,
- * recordatorios y cuentas, mueve las fotos de `etapa` a `photos` y `full`, y vacía `etapa`.
+ * recordatorios, cuentas y ventas, mueve las fotos de `etapa` a `photos` y `full`, y vacía `etapa`.
+ * Cada animal que queda en una venta queda vendido con la fecha de la venta (gana la venta); si al
+ * combinar un animal queda en dos ventas distintas, falla con VentasEnConflicto y no cambia nada.
  * Si en `etapa` no están todas las fotos del respaldo (otra ventana la vació), no cambia nada.
  * modo "mez" combina: put por id, así que un id repetido se sobrescribe. Los potreros se juntan por
  * nombre (combinarPotreros) y las categorías por nombre y tipo (combinarCategorias): las del celular se
@@ -126,31 +149,38 @@ export function etapaATablas(r: Respaldo, modo: string) {
         /* ya terminó */
       }
     };
-    const guardar = (potreros: Potrero[], categorias: Categoria[]) => {
+    const guardar = (potreros: Potrero[], categorias: Categoria[], ventas: Venta[]) => {
+      const final = ventasAlCombinar(ventas, r.ventas);
+      const dos = animalEnDosVentas(final);
+      if (dos) return fallo(new VentasEnConflicto(dos.linea));
       const c = combinarPotreros(potreros, r);
       for (const p of c.potreros) tx.objectStore("potreros").put(p);
-      for (const a of c.animals) tx.objectStore("animals").put(a);
+      for (const a of conVentas(c.animals, final)) tx.objectStore("animals").put(a);
       for (const e of c.events) tx.objectStore("events").put(e);
       for (const x of r.reminders) tx.objectStore("reminders").put(x);
       const k = combinarCategorias(categorias, r);
       for (const x of k.categorias) tx.objectStore("categorias").put(x);
       for (const m of k.movimientos) tx.objectStore("movimientos").put(m);
+      for (const v of r.ventas) tx.objectStore("ventas").put(v);
       moverFotos();
     };
     try {
       if (modo === "rep") {
         for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
-        guardar([], []);
+        guardar([], [], []);
       } else {
         const g = tx.objectStore("potreros").getAll();
         g.onsuccess = () => {
           const k = tx.objectStore("categorias").getAll();
           k.onsuccess = () => {
-            try {
-              guardar(g.result as Potrero[], k.result as Categoria[]);
-            } catch (e) {
-              fallo(e);
-            }
+            const v = tx.objectStore("ventas").getAll();
+            v.onsuccess = () => {
+              try {
+                guardar(g.result as Potrero[], k.result as Categoria[], v.result as Venta[]);
+              } catch (e) {
+                fallo(e);
+              }
+            };
           };
         };
       }
@@ -217,8 +247,15 @@ export async function aplicarRespaldo(
 export function bytesRespaldo(data: Respaldo | RespaldoV1) {
   const r = normalizar(data);
   const resto =
-    JSON.stringify([r.animals, r.events, r.reminders, r.photos, r.categorias, r.movimientos])
-      .length * 2;
+    JSON.stringify([
+      r.animals,
+      r.events,
+      r.reminders,
+      r.photos,
+      r.categorias,
+      r.movimientos,
+      r.ventas,
+    ]).length * 2;
   return Math.ceil(r.bytesFotos * 1.15 + resto);
 }
 /** Lo que ya hay en el celular, tabla por tabla (como `S`). */
@@ -253,17 +290,26 @@ export function hojaRestaurarHTML(data: { animals: unknown[]; photos: unknown[];
   /* oxlint-enable typescript/no-unnecessary-type-conversion */
 }
 
-/** Aviso aprobado para reemplazar con un respaldo de antes de las cuentas (v1 a v3). */
+/** Avisos aprobados para reemplazar con un respaldo de antes de las cuentas (v1 a v3) o de antes de las ventas (v4). */
 export const AVISO_ANTES_DE_CUENTAS =
-  "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos.";
+  "Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas.";
+export const AVISO_ANTES_DE_VENTAS =
+  "Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas y precios de compra.";
 /**
- * ¿Hay que avisar que reemplazar borra las cuentas? Solo si el archivo no las trae (versión vieja) y
- * el celular tiene movimientos o categorías propias: si no, no hay nada que perder.
+ * Qué se pierde al reemplazar con un respaldo de antes: el aviso, o null si no hay nada que perder.
+ * - v1 a v3 (sin cuentas): si el celular tiene gastos, ingresos, categorías propias o ventas.
+ * - v4 (sin ventas): si el celular tiene ventas o precios de compra.
  */
-export const pierdeCuentas = (
+export function avisoAlReemplazar(
   r: { version: number },
-  s: { movimientos: unknown[]; categorias: unknown[] },
-) => r.version < 4 && (s.movimientos.length > 0 || s.categorias.length > 0);
+  s: { movimientos: Pick<Movimiento, "origen">[]; categorias: unknown[]; ventas: unknown[] },
+) {
+  if (r.version < 4 && (s.movimientos.length || s.categorias.length || s.ventas.length))
+    return AVISO_ANTES_DE_CUENTAS;
+  if (r.version < 5 && (s.ventas.length || s.movimientos.some((m) => m.origen === "compra")))
+    return AVISO_ANTES_DE_VENTAS;
+  return null;
+}
 
 type Actuales = {
   animals: unknown[];
@@ -395,6 +441,12 @@ export function mensajeArchivo(e: unknown, tam: number) {
   return MENSAJES[m](tam) + " No se cambió nada. Código: " + m + ".";
 }
 
+/** Mensaje cuando al combinar un animal quedaría vendido en dos ventas distintas. */
+export const mensajeConflicto = (l: { arete: string; nombre: string; animalId: string }) =>
+  "El animal " +
+  (l.arete ? "con arete " + l.arete : l.nombre || l.animalId) +
+  " está vendido en dos ventas distintas: una en este celular y otra en el respaldo. Para combinar, borra primero una de las dos ventas. No se cambió nada. Código: DANADO.";
+
 export async function restaurar(file: File) {
   let r: Respaldo;
   toast("Revisando el archivo…", 30000);
@@ -427,6 +479,11 @@ export async function restaurar(file: File) {
   });
   if (modo === "no") return;
   if (modo === "mez") {
+    const dos = conflictoVentas(S.ventas, r.ventas);
+    if (dos) {
+      avisoError(mensajeConflicto(dos));
+      return;
+    }
     const n = contarReemplazos(r, S);
     if (
       n &&
@@ -438,11 +495,8 @@ export async function restaurar(file: File) {
     )
       return;
   }
-  if (
-    modo === "rep" &&
-    pierdeCuentas(r, S) &&
-    !(await confirmBox(AVISO_ANTES_DE_CUENTAS + " ¿Reemplazar de todos modos?", "Reemplazar", true))
-  )
+  const pierde = modo === "rep" ? avisoAlReemplazar(r, S) : null;
+  if (pierde && !(await confirmBox(pierde + " ¿Reemplazar de todos modos?", "Reemplazar", true)))
     return;
   if (modo === "rep" && convieneRespaldoAntes(S) && !(await ofrecerRespaldoAntes())) return;
   const falta = await faltaEspacio(bytesRespaldo(r));
@@ -467,7 +521,8 @@ export async function restaurar(file: File) {
     });
   } catch (e) {
     p.cerrar();
-    if (e instanceof ArchivoIlegible) {
+    if (e instanceof VentasEnConflicto) avisoError(mensajeConflicto(e.linea));
+    else if (e instanceof ArchivoIlegible) {
       console.warn("No se pudo leer el respaldo:", e);
       avisoError(mensajeArchivo(e, file.size));
     } else if (e instanceof RespaldoInvalido) {

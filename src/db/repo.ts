@@ -12,8 +12,17 @@ import type {
   Movimiento,
   Potrero,
   Recordatorio,
+  Venta,
 } from "../model/types";
 import { categoriaDe, MONTO_MAX, nombreCategoriaUsado, PREFIJO_FIJA } from "../model/cuentas";
+import {
+  idCompra,
+  idIngresoVenta,
+  ingresoDeVenta,
+  montoLinea,
+  PESO_MAX,
+  ventaDe,
+} from "../model/ventas";
 
 /** Foto ya procesada (completa y miniatura), lista para guardar. */
 export type FotoNueva = FotoProcesada & { fecha: string; nota?: string };
@@ -34,10 +43,19 @@ export function filasFotos(animalId: string, fotos: FotoNueva[]) {
     };
   });
 }
-/** Lo que se guarda junto con el animal: un potrero nuevo escrito en el formulario y su «Cambio de potrero». */
+/**
+ * Lo que se guarda junto con el animal: un potrero nuevo escrito en el formulario y su «Cambio de
+ * potrero», y el precio de compra (el gasto `compra_<id>`; `borrarCompra` lo quita).
+ */
 export interface ExtrasAnimal {
   potrero?: Potrero | null;
   evento?: Evento | null;
+  compra?: Movimiento | null;
+  borrarCompra?: boolean;
+}
+/** El animal está en una venta: su estado no se cambia a mano y no se borra (primero se borra la venta). */
+export class AnimalEnVenta extends Error {
+  override name = "AnimalEnVenta";
 }
 /**
  * Guarda un animal (nuevo o editado) con sus fotos nuevas, y el potrero y el cambio de potrero si hay,
@@ -47,9 +65,24 @@ export interface ExtrasAnimal {
 export async function guardarAnimal(a: Animal, fotos: FotoNueva[] = [], extras: ExtrasAnimal = {}) {
   const filas = filasFotos(a.id, fotos);
   const guardado: Animal = { ...a, portadaId: a.portadaId ?? filas[0]?.foto.id ?? null };
-  await enTransaccion(["animals", "photos", "full", "potreros", "events"], (w) => {
+  const v = ventaDe(a.id, S.ventas);
+  if (v && (a.estado !== "vendido" || a.estadoFecha !== v.fecha)) throw new AnimalEnVenta(a.id);
+  const c = extras.compra;
+  if (
+    c &&
+    (c.id !== idCompra(a.id) ||
+      c.animalId !== a.id ||
+      c.origen !== "compra" ||
+      !Number.isSafeInteger(c.monto) ||
+      c.monto < 1 ||
+      c.monto > MONTO_MAX)
+  )
+    throw new Error("gasto de compra inválido");
+  await enTransaccion(["animals", "photos", "full", "potreros", "events", "movimientos"], (w) => {
     if (extras.potrero) w.put("potreros", extras.potrero);
     if (extras.evento) w.put("events", extras.evento);
+    if (c) w.put("movimientos", c);
+    else if (extras.borrarCompra) w.del("movimientos", idCompra(a.id));
     w.put("animals", guardado);
     for (const f of filas) {
       w.put("photos", f.foto);
@@ -76,7 +109,7 @@ export function potreroAlGuardar(
   events: Evento[],
   hoy = today(),
   ahora = Date.now(),
-): { potreroId: string } & Required<ExtrasAnimal> {
+): { potreroId: string } & Required<Pick<ExtrasAnimal, "potrero" | "evento">> {
   const r = resolverPotrero(texto, potreros, ahora);
   if (!r.id || r.id === (antes?.potreroId ?? ""))
     return { potreroId: r.id, potrero: r.nuevo, evento: null };
@@ -94,21 +127,36 @@ export function potreroAlGuardar(
   return { potreroId: segun ?? r.id, potrero: r.nuevo, evento };
 }
 
-/** Borra un animal con sus fotos (miniatura y completa), registros y recordatorios, en una sola transacción. */
+/**
+ * Borra un animal con sus fotos (miniatura y completa), registros, recordatorios y su precio de
+ * compra (`compra_<id>`), en una sola transacción. Si está en una venta, falla con AnimalEnVenta y
+ * no cambia nada: primero se borra la venta. Los demás gastos e ingresos no se tocan.
+ */
 export function borrarAnimal(aid: string) {
   return new Promise<void>((res, rej) => {
     // Lo que se borra se busca en la base (índice animalId) dentro de la misma transacción, no en S:
     // así no queda nada huérfano aunque la copia en memoria esté desactualizada.
-    const tx = db!.transaction(["photos", "full", "events", "reminders", "animals"], "readwrite");
+    const tx = db!.transaction(
+      ["photos", "full", "events", "reminders", "animals", "ventas", "movimientos"],
+      "readwrite",
+    );
+    let motivo: unknown = null;
     tx.oncomplete = () => res();
-    tx.onabort = () => rej(tx.error ?? new Error("transacción cancelada"));
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
     const fallo = (e: unknown) => {
-      rej(e);
+      motivo = e;
       try {
         tx.abort();
       } catch {
         /* ya terminó */
       }
+    };
+    const v = tx.objectStore("ventas").openCursor();
+    v.onsuccess = () => {
+      const cur = v.result;
+      if (!cur) return;
+      if (ventaDe(aid, [cur.value as Venta])) return fallo(new AnimalEnVenta(aid));
+      cur.continue();
     };
     for (const n of ["photos", "events", "reminders"] as const) {
       const r = tx.objectStore(n).index("animalId").getAllKeys(aid);
@@ -124,6 +172,7 @@ export function borrarAnimal(aid: string) {
       };
     }
     try {
+      tx.objectStore("movimientos").delete(idCompra(aid));
       tx.objectStore("animals").delete(aid);
     } catch (e) {
       fallo(e);
@@ -140,6 +189,7 @@ const TODAS = [
   "potreros",
   "categorias",
   "movimientos",
+  "ventas",
   "meta",
 ] as const;
 export function borrarTodo() {
@@ -417,6 +467,138 @@ export function borrarCategoria(id: string) {
         return;
       }
       tx.objectStore("categorias").delete(id);
+    };
+  });
+}
+
+// Ventas: guardar y borrar son una sola transacción cada una (venta, animales e ingreso).
+
+/** Un animal de la venta ya no está en la finca (se vendió, murió o se borró mientras se armaba). */
+export class AnimalNoDisponible extends Error {
+  override name = "AnimalNoDisponible";
+  constructor(readonly animalId: string) {
+    super("animal no disponible: " + animalId);
+  }
+}
+/** Revisa que la venta cuadre como la exige el respaldo; si no, lanza (nada que no se pueda restaurar llega a la base). */
+export function revisarVenta(v: Venta) {
+  const mal = (que: string) => {
+    throw new Error("venta inválida: " + que);
+  };
+  if (!v.lineas.length) mal("sin animales");
+  if (v.movimientoId !== idIngresoVenta(v.id)) mal("movimientoId");
+  if (new Set(v.lineas.map((l) => l.animalId)).size !== v.lineas.length) mal("animal repetido");
+  for (const l of v.lineas) {
+    if (!Number.isSafeInteger(l.pesoDecimas) || l.pesoDecimas < 1 || l.pesoDecimas > PESO_MAX)
+      mal("peso");
+    if (!Number.isSafeInteger(l.precioKilo) || l.precioKilo < 1 || l.precioKilo > MONTO_MAX)
+      mal("precio");
+    if (l.monto !== montoLinea(l.pesoDecimas, l.precioKilo) || l.monto < 1 || l.monto > MONTO_MAX)
+      mal("monto");
+  }
+  if (v.total !== v.lineas.reduce((n, l) => n + l.monto, 0) || v.total > MONTO_MAX) mal("total");
+}
+/**
+ * Guarda una venta nueva en una sola transacción: la venta con sus animales, cada animal vendido con
+ * la fecha de la venta (detalle: el comprador) y el ingreso «Venta de animales». Los animales se leen
+ * en la base, dentro de la misma transacción: si alguno ya no está en finca o ya está en otra venta,
+ * falla con AnimalNoDisponible y no cambia nada.
+ */
+export function guardarVenta(v: Venta) {
+  return new Promise<void>((res, rej) => {
+    try {
+      revisarVenta(v);
+    } catch (e) {
+      rej(e);
+      return;
+    }
+    const tx = db!.transaction(["ventas", "animals", "movimientos"], "readwrite");
+    let motivo: unknown = null;
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const fallo = (e: unknown) => {
+      motivo = e;
+      try {
+        tx.abort();
+      } catch {
+        /* ya terminó */
+      }
+    };
+    const otras = tx.objectStore("ventas").getAll();
+    otras.onsuccess = () => {
+      const vs = (otras.result as Venta[]).filter((x) => x.id !== v.id);
+      for (const l of v.lineas) {
+        if (ventaDe(l.animalId, vs)) return fallo(new AnimalNoDisponible(l.animalId));
+        const g = tx.objectStore("animals").get(l.animalId);
+        g.onsuccess = () => {
+          try {
+            const a = g.result as Animal | undefined;
+            if (!a || a.estado !== "finca") return fallo(new AnimalNoDisponible(l.animalId));
+            tx.objectStore("animals").put({
+              ...a,
+              estado: "vendido",
+              estadoFecha: v.fecha,
+              estadoNota: v.comprador,
+            });
+          } catch (e) {
+            fallo(e);
+          }
+        };
+      }
+      try {
+        tx.objectStore("ventas").put(v);
+        tx.objectStore("movimientos").put(ingresoDeVenta(v));
+      } catch (e) {
+        fallo(e);
+      }
+    };
+  });
+}
+/**
+ * Borra una venta en una sola transacción: sus animales vuelven a la finca (sin fecha ni detalle de
+ * salida) y se borra su ingreso. Un animal que ya no existe se salta.
+ */
+export function borrarVenta(id: string) {
+  return new Promise<void>((res, rej) => {
+    const tx = db!.transaction(["ventas", "animals", "movimientos"], "readwrite");
+    let motivo: unknown = null;
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const fallo = (e: unknown) => {
+      motivo = e;
+      try {
+        tx.abort();
+      } catch {
+        /* ya terminó */
+      }
+    };
+    const g = tx.objectStore("ventas").get(id);
+    g.onsuccess = () => {
+      const v = g.result as Venta | undefined;
+      if (!v) return fallo(new Error("la venta no existe"));
+      for (const l of v.lineas) {
+        const ga = tx.objectStore("animals").get(l.animalId);
+        ga.onsuccess = () => {
+          try {
+            const a = ga.result as Animal | undefined;
+            if (a)
+              tx.objectStore("animals").put({
+                ...a,
+                estado: "finca",
+                estadoFecha: "",
+                estadoNota: "",
+              });
+          } catch (e) {
+            fallo(e);
+          }
+        };
+      }
+      try {
+        tx.objectStore("movimientos").delete(v.movimientoId);
+        tx.objectStore("ventas").delete(id);
+      } catch (e) {
+        fallo(e);
+      }
     };
   });
 }

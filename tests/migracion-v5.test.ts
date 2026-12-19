@@ -15,10 +15,13 @@ import {
   escribir,
   leerTodo,
   revisarSinCambios,
+  sinOrigenV6,
   TABLAS_V4,
 } from "./migracion-ayudas";
 
-const v1 = desdeV1(leerRespaldo(TEXTO));
+const r1 = desdeV1(leerRespaldo(TEXTO));
+// Los animales como eran en la v4 y la v5: sin origen (llegó con la v6).
+const v1 = { ...r1, animals: r1.animals.map(({ origen: _, ...a }) => a) };
 const data = leerRespaldo(TEXTO);
 const jpeg = (n: number) =>
   new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, n])], { type: "image/jpeg" });
@@ -93,7 +96,7 @@ async function baseV4() {
 }
 const abrirApp = async () => {
   setDB(await openDB());
-  return leerTodo(db!, [...TABLAS_V4, "categorias", "movimientos"]);
+  return sinOrigenV6(await leerTodo(db!, [...TABLAS_V4, "categorias", "movimientos"]));
 };
 
 beforeEach(() => {
@@ -106,14 +109,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("la v5 es la quinta migración", () => {
-  expect(DB_VERSION).toBe(5);
+test("la v5 es la quinta migración (después vienen otras)", () => {
+  expect(DB_VERSION).toBeGreaterThanOrEqual(5);
 });
 
 test("v4 con datos raros y huérfanos pasa a v5 sin perder nada (fila por fila, campos en el mismo orden)", async () => {
   const antes = await baseV4();
   const despues = await abrirApp();
-  expect(db!.version).toBe(5);
+  expect(db!.version).toBe(DB_VERSION);
   await revisarSinCambios(antes, despues, TABLAS_V4);
   expect(despues.categorias).toEqual([]);
   expect(despues.movimientos).toEqual([]);
@@ -132,6 +135,7 @@ test("los datos sueltos siguen ahí y se siguen contando igual", async () => {
     events: ["ev-huerfano"],
     reminders: ["rem-huerfano"],
     movimientos: [],
+    ventasSinIngreso: [],
   });
 });
 
@@ -155,6 +159,6 @@ test("si la migración falla a mitad, la base queda en v4 tal como estaba; al vo
   await revisarSinCambios(antes, await leerTodo(d, TABLAS_V4), TABLAS_V4);
   d.close();
   const despues = await abrirApp();
-  expect(db!.version).toBe(5);
+  expect(db!.version).toBe(DB_VERSION);
   await revisarSinCambios(antes, despues, TABLAS_V4);
 });

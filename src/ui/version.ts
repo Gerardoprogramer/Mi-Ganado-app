@@ -1,6 +1,6 @@
 // Aviso «Hay una versión nueva» con el botón Actualizar. No sale (y se quita si ya estaba) mientras
 // hay un respaldo o una restauración en curso, una hoja abierta (registro, recordatorio, progreso,
-// preguntas), el visor de fotos o el formulario de animal: ahí se podría perder lo que se está haciendo.
+// preguntas), el visor de fotos, el formulario de animal o una venta a medias: ahí se podría perder lo que se está haciendo.
 import { hayTrabajo, alCambiar } from "../lib/ocupado";
 import type { Actualizador } from "../pwa";
 
@@ -15,7 +15,7 @@ export interface Pantalla {
 }
 
 export function puedeAvisar(p: Pantalla) {
-  return !p.trabajo && p.hojas === 0 && !p.visor && !/^(nuevo$|editar-)/.test(p.ruta);
+  return !p.trabajo && p.hojas === 0 && !p.visor && !/^(nuevo$|editar-|venta$|venta-)/.test(p.ruta);
 }
 export function pantallaActual(): Pantalla {
   return {

@@ -13,7 +13,7 @@ import {
   totales,
   type Periodo,
 } from "../model/cuentas";
-import { nombreCategoria } from "../model/queries";
+import { byId, nombreA, nombreCategoria } from "../model/queries";
 import type { Movimiento, TipoMovimiento } from "../model/types";
 import { RANGO_FECHA } from "./form";
 import { S, ui } from "../state";
@@ -111,23 +111,44 @@ export function resumenHTML(ingresos: number, gastos: number) {
 }
 
 const PALABRA: Record<TipoMovimiento, string> = { gasto: "Gasto", ingreso: "Ingreso" };
-/** Fila de un movimiento: categoría, fecha y detalle; el monto a la derecha. Tocarla lo edita. */
-export const movimientoHTML = (m: Movimiento) =>
-  '<button type="button" class="row mov" data-act="mov-edit" data-id="' +
-  esc(m.id) +
-  '"><span class="grow"><span class="tp">' +
-  esc(nombreCategoria(m.categoriaId)) +
-  '</span><span class="dt">' +
-  PALABRA[m.tipo] +
-  " · " +
-  esc(fmt(m.fecha)) +
-  "</span>" +
-  (m.detalle ? '<span class="tx">' + esc(cortar(m.detalle, 80)) + "</span>" : "") +
-  '</span><span class="monto ' +
-  m.tipo +
-  '">' +
-  montoHTML(m.monto, PALABRA[m.tipo].toLowerCase() + " de ") +
-  "</span></button>";
+/** Qué dice debajo de un movimiento: el detalle o, en ventas y compras, de qué animales es. */
+function detalleMovimiento(m: Movimiento) {
+  if (m.origen === "venta") {
+    const v = S.ventas.find((x) => x.id === m.refId);
+    return v
+      ? [plural(v.lineas.length, "animal", "animales"), v.comprador].filter(Boolean).join(" · ")
+      : m.detalle;
+  }
+  if (m.origen === "compra") {
+    const a = byId(m.animalId);
+    return a ? nombreA(a) : m.detalle;
+  }
+  return m.detalle;
+}
+/**
+ * Fila de un movimiento: categoría, fecha y detalle; el monto a la derecha. Tocarla lo edita; la de
+ * una venta abre la venta y la de una compra, la ficha del animal.
+ */
+export const movimientoHTML = (m: Movimiento) => {
+  const det = detalleMovimiento(m);
+  return (
+    '<button type="button" class="row mov" data-act="mov-edit" data-id="' +
+    esc(m.id) +
+    '"><span class="grow"><span class="tp">' +
+    esc(nombreCategoria(m.categoriaId)) +
+    '</span><span class="dt">' +
+    PALABRA[m.tipo] +
+    " · " +
+    esc(fmt(m.fecha)) +
+    "</span>" +
+    (det ? '<span class="tx">' + esc(cortar(det, 80)) + "</span>" : "") +
+    '</span><span class="monto ' +
+    m.tipo +
+    '">' +
+    montoHTML(m.monto, PALABRA[m.tipo].toLowerCase() + " de ") +
+    "</span></button>"
+  );
+};
 
 /** Totales por categoría de un tipo, de mayor a menor. */
 function porCategoriaHTML(tit: string, cs: { categoriaId: string; total: number; n: number }[]) {
@@ -163,7 +184,7 @@ export function viewCuentas(hoy = today()) {
     '</div></div><a class="btn top-btn" href="#categorias">Categorías</a></header>' +
     periodoHTML(p) +
     (l ? resumenHTML(t.ingresos, t.gastos) : "") +
-    '<div class="btns cuentas-btns"><button type="button" class="btn primary" data-act="mov-nuevo" data-v="gasto">+ Gasto</button><button type="button" class="btn primary" data-act="mov-nuevo" data-v="ingreso">+ Ingreso</button></div>' +
+    '<div class="btns cuentas-btns"><button type="button" class="btn primary" data-act="mov-nuevo" data-v="gasto">+ Gasto</button><button type="button" class="btn primary" data-act="mov-nuevo" data-v="ingreso">+ Ingreso</button></div><a class="btn block vender" href="#venta">Vender animales</a>' +
     (!l
       ? ""
       : ms.length

@@ -33,6 +33,7 @@ const animal = (id: string): Animal => ({
   estadoFecha: "",
   estadoNota: "",
   notas: "",
+  origen: "",
 });
 const foto = () => ({
   full: new Blob(["f"], { type: "image/jpeg" }),

@@ -5,6 +5,8 @@ import { RAZAS, MAX_EDAD_MESES } from "../model/constants";
 import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
 import { byId, nombrePotrero } from "../model/queries";
 import { ordenarPotreros } from "../model/potreros";
+import { compraDe, ventaDe } from "../model/ventas";
+import { fmt, today } from "../lib/dates";
 import { S, ui } from "../state";
 import { IC } from "../ui/icons";
 import { viewAnimal } from "./animal";
@@ -52,8 +54,10 @@ export function viewForm(id: string | null) {
     soltarBorrador();
     ui.draft = { forId: id || null, photos: [] };
   }
-  const v: Partial<Animal> = a || { estado: "finca", sexo: "H" };
+  const v: Partial<Animal> = a || { estado: "finca", sexo: "H", origen: "" };
   const pots = ordenarPotreros(S.potreros).map((p) => p.nombre);
+  const venta = a ? ventaDe(a.id, S.ventas) : undefined,
+    compra = a ? compraDe(a.id, S.movimientos) : undefined;
   return (
     '<header class="top"><button class="back" data-act="go" data-v="' +
     (a ? "animal-" + esc(a.id) : "") +
@@ -120,6 +124,51 @@ export function viewForm(id: string | null) {
     '" placeholder="Ej. Potrero norte"><datalist id="pots">' +
     pots.map((p) => '<option value="' + esc(p) + '">').join("") +
     "</datalist></div>" +
+    origenHTML(v.origen ?? "", compra?.monto ?? null, compra?.fecha ?? today()) +
+    (venta
+      ? '<div class="fld"><span class="flb">Estado</span><p class="nota-venta" id="f-venta">Vendido en la venta del ' +
+        esc(fmt(venta.fecha)) +
+        '. Para devolverlo a la finca, borra la venta.</p><a class="btn" href="#ver-venta-' +
+        esc(venta.id) +
+        '">Ver la venta</a></div>'
+      : estadoHTML(v)) +
+    '<div class="fld"><label for="f-notas">Notas</label><textarea id="f-notas" name="notas"' +
+    tope("notas") +
+    ' placeholder="Cualquier cosa que quieras recordar">' +
+    esc(v.notas) +
+    "</textarea></div>" +
+    '<button class="btn primary block" type="submit">Guardar</button></form>'
+  );
+}
+
+/**
+ * Origen (comprado o nacido en finca) y, si es comprado, el precio de compra (opcional, colones
+ * enteros) y su fecha (hoy por omisión). El precio es el gasto compra_<id>: no va en el animal.
+ */
+function origenHTML(origen: string, precio: number | null, fecha: string) {
+  const op = (val: string, txt: string) =>
+    '<option value="' + val + '"' + (origen === val ? " selected" : "") + ">" + txt + "</option>";
+  return (
+    '<div class="fld"><label for="f-origen">Origen</label><select id="f-origen" name="origen">' +
+    op("", "Sin indicar") +
+    op("nacido", "Nacido en finca") +
+    op("comprado", "Comprado") +
+    '</select></div><div id="compra"' +
+    (origen === "comprado" ? "" : " hidden") +
+    '><div class="fld"><label for="f-precio">Precio de compra (₡, opcional)</label><input id="f-precio" name="precioCompra" inputmode="numeric" autocomplete="off" maxlength="20" value="' +
+    (precio === null ? "" : esc(precio)) +
+    '" placeholder="Ej. 350000"></div><p class="error-campo" id="f-precio-error" hidden></p>' +
+    '<div class="fld"><label for="f-fcompra">Fecha de compra</label><input id="f-fcompra" type="date" name="fechaCompra"' +
+    RANGO_FECHA +
+    ' value="' +
+    esc(fecha) +
+    '"></div></div>'
+  );
+}
+
+/** Estado (en finca, vendido, muerto) con la fecha y el detalle de la salida. */
+function estadoHTML(v: Partial<Animal>) {
+  return (
     '<div class="fld"><label for="f-est">Estado</label><select id="f-est" name="estado"><option value="finca" ' +
     (v.estado === "finca" ? "selected" : "") +
     '>En finca</option><option value="vendido" ' +
@@ -137,12 +186,6 @@ export function viewForm(id: string | null) {
     tope("estadoNota") +
     ' value="' +
     esc(v.estadoNota) +
-    '" placeholder="Comprador, precio, causa…"></div></div></div>' +
-    '<div class="fld"><label for="f-notas">Notas</label><textarea id="f-notas" name="notas"' +
-    tope("notas") +
-    ' placeholder="Cualquier cosa que quieras recordar">' +
-    esc(v.notas) +
-    "</textarea></div>" +
-    '<button class="btn primary block" type="submit">Guardar</button></form>'
+    '" placeholder="Comprador, precio, causa…"></div></div></div>'
   );
 }

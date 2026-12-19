@@ -23,6 +23,7 @@ const animal = (o: Partial<Animal> = {}): Animal => ({
   estadoFecha: "",
   estadoNota: "",
   notas: "",
+  origen: "",
   ...o,
 });
 const foto = (n: string): FotoNueva => ({

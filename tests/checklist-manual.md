@@ -57,6 +57,20 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] Categorías: archivar una la saca de la hoja, pero sus movimientos siguen con su nombre; una usada no se puede borrar; una sin usar sí.
 - [ ] Respaldo dice «El respaldo incluye tus cuentas: guárdalo en un lugar privado» (también junto a «Guardar / compartir archivo»).
 
+## Compra y venta
+
+- [ ] Formulario: «Origen» → «Comprado» muestra «Precio de compra» y «Fecha de compra» (hoy). Guardar con 350.000: Cuentas tiene el gasto «Compra de animales» en esa fecha; tocarlo abre la ficha. Cambiar el precio no mueve la fecha; cambiar la fecha mueve el gasto; vaciar el precio lo borra.
+- [ ] Pasar de «Comprado» a «Nacido en finca» con precio pregunta «Se borra el precio de compra ₡X…». Cancelar no cambia nada.
+- [ ] Cuentas → «Vender animales»: paso 1 busca por arete y solo lista animales en finca; «Siguiente» sin elegir dice «Elige al menos un animal».
+- [ ] Paso 2 con el teclado decimal del iPhone: la coma («452,5») funciona; «siguiente» del teclado pasa del peso al precio y al animal siguiente. «Aplicar a todos» no pisa un precio escrito a mano. «Usar este peso» pone el último peso registrado (no se pone solo). Errores: «452,55» → «Solo un decimal»; «1.500» en el peso → sin punto de miles.
+- [ ] Paso 3: total por animal y del lote; fecha de hoy; comprador y notas. Guardar → «Venta guardada» y la venta con «Ganancia ₡…» o «Sin precio de compra» por animal.
+- [ ] Ficha de un animal vendido: «Compra y venta» con la ganancia; sin «Vender este animal». Editar: estado bloqueado con «Vendido en la venta del X…». Eliminar el animal: dice que hay que borrar la venta primero.
+- [ ] «Vender este animal» en la ficha abre el paso 2 con ese animal; «‹» vuelve al paso 1 para agregar más.
+- [ ] Salir a medias (pestaña o «‹» del navegador) pregunta «¿Salir sin guardar la venta?»; el aviso de versión nueva no sale en la venta.
+- [ ] Borrar venta (con confirmación): los animales vuelven a la finca y el ingreso se va de Cuentas.
+- [ ] VoiceOver: cada monto se oye «… colones», cada peso «… kilos»; los pasos se anuncian; el error de un campo se lee al tocarlo.
+- [ ] Texto más grande al máximo: los 3 pasos y la venta guardada se leen sin cortes; los botones siguen de al menos 44 px.
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña.
@@ -69,7 +83,10 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 - [ ] «Reemplazar todo» con datos y sin respaldo de hoy pregunta «¿Guardar primero un respaldo?»; «Guardar respaldo primero» deja guardar el archivo y después reemplaza.
 - [ ] Restaurar un respaldo `.zip` de antes (`tests/fixtures/respaldo-v2.zip`) y un `.json` de antes (`tests/fixtures/respaldo-v1.json`): los potreros salen en la pantalla Potreros.
 - [ ] Combinar dos veces el mismo respaldo viejo: los potreros no se repiten.
-- [ ] Con gastos anotados, «Reemplazar todo» con un respaldo de antes de las cuentas (`respaldo-v3.zip` o anterior) avisa «Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos e ingresos». Cancelar no cambia nada.
+- [ ] Con gastos anotados, «Reemplazar todo» con un respaldo de antes de las cuentas (`respaldo-v3.zip` o anterior) avisa «Este respaldo es de antes de las cuentas: si reemplazas, se borran tus gastos, ingresos y ventas». Cancelar no cambia nada.
+- [ ] Con una venta guardada, «Reemplazar todo» con `respaldo-v4.zip` avisa «Este respaldo es de antes de las ventas: si reemplazas, se borran tus ventas y precios de compra».
+- [ ] Restaurar `tests/fixtures/respaldo-v5.zip`: Cuentas tiene la venta del 10 dic 2026 (₡1 043 918, comprador con `<b>` visible como texto) y la compra de ₡350 000.
+- [ ] Combinar dos veces el mismo `respaldo-v5.zip`: la venta no se repite y sus animales siguen vendidos.
 - [ ] Restaurar `tests/fixtures/respaldo-v4.zip`: Cuentas muestra los gastos e ingresos de noviembre y diciembre de 2026 (Rango) y la categoría archivada «Venta de queso».
 - [ ] Combinar un respaldo con una categoría del mismo nombre que una del celular: no se repite.
 - [ ] Cerrar la app a mitad de una restauración grande: al abrir, los datos están como antes.
@@ -101,7 +118,7 @@ y los intentos de inyección. No reemplaza esta lista: Playwright no es Safari d
 4. Toca **Actualizar**: recarga una vez y quedas en la versión nueva, con los mismos datos.
 5. Con otra versión nueva publicada, empieza un respaldo (o una restauración, o abre «Nuevo registro» y escribe a medias): el aviso no debe salir hasta que termines o cierres la hoja.
 6. Nunca debe recargarse sola, aunque la dejes abierta mucho rato.
-7. Cuando la versión nueva cambia la base (por ejemplo la 5, cuentas: todo sigue igual y Cuentas abre vacía; o la 4, potreros): con datos de la versión de antes, al actualizar cada animal sigue en su potrero, las fotos se ven y la pantalla Potreros lista los de antes. Si tarda más de 2 s sale «Actualizando Mi Ganado»; con otra pestaña de Safari abierta en la versión vieja sale «Cierra las otras ventanas de Mi Ganado» y sigue sola al cerrarla.
+7. Cuando la versión nueva cambia la base (por ejemplo la 6, ventas: todo sigue igual, cada animal con «Origen» sin indicar; la 5, cuentas: todo sigue igual y Cuentas abre vacía; o la 4, potreros): con datos de la versión de antes, al actualizar cada animal sigue en su potrero, las fotos se ven y la pantalla Potreros lista los de antes. Si tarda más de 2 s sale «Actualizando Mi Ganado»; con otra pestaña de Safari abierta en la versión vieja sale «Cierra las otras ventanas de Mi Ganado» y sigue sola al cerrarla.
 
 ### Señal mala
 

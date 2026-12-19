@@ -10,8 +10,10 @@ import type {
   Movimiento,
   Potrero,
   Recordatorio,
+  Venta,
 } from "./model/types";
 import type { Periodo } from "./model/cuentas";
+import type { BorradorVenta } from "./model/ventas";
 
 /** Copia en memoria de la base. */
 export const S = {
@@ -23,6 +25,7 @@ export const S = {
   /** Categorías propias (las fijas están en model/cuentas.ts). */
   categorias: [] as Categoria[],
   movimientos: [] as Movimiento[],
+  ventas: [] as Venta[],
   /** Fecha ISO del último respaldo, o null. */
   lastBackup: null as string | null,
 };
@@ -47,6 +50,8 @@ export const ui = {
   target: null as DestinoFoto | null,
   /** Período de la pantalla Cuentas. */
   periodo: { tipo: "mes" } as Periodo,
+  /** Venta que se está armando en #venta, hasta guardarla o salir. */
+  venta: null as BorradorVenta | null,
   /** Respaldo preparado y listo para compartir o descargar. */
   bk: null as File | null,
 };
@@ -59,6 +64,7 @@ export async function loadAll() {
   S.potreros = await getAll("potreros");
   S.categorias = await getAll("categorias");
   S.movimientos = await getAll("movimientos");
+  S.ventas = await getAll("ventas");
   const m = await getOne("meta", "lastBackup");
   S.lastBackup = m && m.k === "lastBackup" ? m.v : null;
   podarMiniaturas(new Set(S.photos.map((p) => p.id)));
