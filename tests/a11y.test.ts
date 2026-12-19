@@ -268,3 +268,14 @@ test("la confirmación de «Borrar venta» no tiene fallas", async () => {
   expect(document.querySelector(".overlay")).not.toBeNull();
   expect(await fallasAxe()).toEqual([]);
 });
+
+test("hay un solo «main» (la región principal que salta VoiceOver), con el título de la pantalla", async () => {
+  // Lighthouse (landmark-one-main) lo pedía: #app era un div. axe con solo las reglas WCAG no lo mira.
+  for (const hash of ["", "pendientes", "cuentas", "reportes", "ajustes", "animal-a1"]) {
+    await ir(hash);
+    const mains = document.querySelectorAll("main, [role=main]");
+    expect(mains, hash).toHaveLength(1);
+    expect(mains[0].id).toBe("app");
+    expect(mains[0].querySelector("h1"), hash).not.toBeNull();
+  }
+});

@@ -1032,3 +1032,14 @@ describe("alquileres para el respaldo", () => {
     expect(r.movimientos.map((m) => m.origen)).toEqual(["manual"]);
   });
 });
+
+describe("prorrateo: un monto que cae justo en ,5", () => {
+  test("sube al colón siguiente (como Math.round con montos positivos)", () => {
+    // Abril 2025 con día 31: del 31 mar al 30 abr = 30 días. Entra el 15 abr: del 15 al 29 = 15 días.
+    // 10 001 × 15 / 30 = 5000,5 → ₡5001. Un ,5 exacto se representa sin error en coma flotante.
+    const x = entra("a", "2025-04-15");
+    const r = cobro(alq({ tarifa: 10001, desde: "2025-03-31" }), "2025-04-30", [x.a], [x.e]);
+    expect(r.detalle.map((d) => [d.dias, d.monto])).toEqual([[15, 5001]]);
+    expect(r.monto).toBe(5001);
+  });
+});
