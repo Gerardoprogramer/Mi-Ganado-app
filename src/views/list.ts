@@ -77,6 +77,9 @@ export function viewList() {
     (S.potreros.length || S.animals.length
       ? '<a class="btn top-btn" href="#potreros">Potreros</a>'
       : "") +
+    (S.animals.some((a) => a.estado === "finca")
+      ? '<a class="btn top-btn" href="#registrar">Registrar a varios</a>'
+      : "") +
     "</header>" +
     avisoPestanaHTML(entornoActual(), S.animals.length > 0) +
     nag() +

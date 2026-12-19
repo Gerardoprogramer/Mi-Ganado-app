@@ -13,8 +13,10 @@ import type {
   PagoAlquiler,
   Potrero,
   Recordatorio,
+  UltimoLote,
   Venta,
 } from "../model/types";
+import { esUltimoLote, mismaFila, revisarLote } from "../model/lote";
 import {
   ALQUILER_MIN,
   CAT_ALQUILER,
@@ -745,6 +747,97 @@ export function borrarVenta(id: string) {
       try {
         tx.objectStore("movimientos").delete(v.movimientoId);
         tx.objectStore("ventas").delete(id);
+      } catch (e) {
+        fallo(e);
+      }
+    };
+  });
+}
+
+// Registrar a varios: el grupo entero en una sola transacción, y deshacer el último.
+
+/**
+ * Guarda un «Registrar a varios»: un registro (y su recordatorio, si lleva) por animal, y el grupo en
+ * meta "ultimoLote" para poder deshacerlo. Los animales se leen en la base, dentro de la misma
+ * transacción: si alguno ya no está en finca (se vendió, murió o se borró mientras se armaba), falla
+ * con AnimalNoDisponible y no cambia nada. Guardar dos veces el mismo grupo escribe las mismas filas.
+ */
+export function guardarLote(l: UltimoLote) {
+  return new Promise<void>((res, rej) => {
+    try {
+      revisarLote(l);
+    } catch (e) {
+      rej(e);
+      return;
+    }
+    const tx = db!.transaction(["animals", "events", "reminders", "meta"], "readwrite");
+    let motivo: unknown = null;
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const fallo = (e: unknown) => {
+      motivo = e;
+      try {
+        tx.abort();
+      } catch {
+        /* ya terminó */
+      }
+    };
+    try {
+      for (const e of l.eventos) {
+        const g = tx.objectStore("animals").get(e.animalId);
+        g.onsuccess = () => {
+          const a = g.result as Animal | undefined;
+          if (!a || a.estado !== "finca") fallo(new AnimalNoDisponible(e.animalId));
+        };
+        tx.objectStore("events").put(e);
+      }
+      for (const r of l.recordatorios) tx.objectStore("reminders").put(r);
+      tx.objectStore("meta").put({ k: "ultimoLote", v: l });
+    } catch (e) {
+      fallo(e);
+    }
+  });
+}
+/**
+ * Deshace el último «Registrar a varios», en una sola transacción: borra sus registros que siguen tal
+ * como se guardaron y sus recordatorios sin hacer y sin cambios (lo cambiado después se queda), y quita
+ * el grupo de meta. Lo revisa en la base, no en memoria. Devuelve cuántos registros y recordatorios borró.
+ */
+export function deshacerLote() {
+  return new Promise<{ eventos: number; recordatorios: number }>((res, rej) => {
+    const tx = db!.transaction(["events", "reminders", "meta"], "readwrite");
+    const n = { eventos: 0, recordatorios: 0 };
+    let motivo: unknown = null;
+    tx.oncomplete = () => res(n);
+    tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
+    const fallo = (e: unknown) => {
+      motivo = e;
+      try {
+        tx.abort();
+      } catch {
+        /* ya terminó */
+      }
+    };
+    const m = tx.objectStore("meta").get("ultimoLote");
+    m.onsuccess = () => {
+      try {
+        const fila = m.result as { k: string; v: unknown } | undefined;
+        if (!fila || !esUltimoLote(fila.v)) return fallo(new Error("no hay grupo que deshacer"));
+        const l = fila.v;
+        const borrarSiIgual = (tabla: "events" | "reminders", x: Evento | Recordatorio) => {
+          const g = tx.objectStore(tabla).get(x.id);
+          g.onsuccess = () => {
+            const ahora = g.result as Evento | Recordatorio | undefined;
+            // Un recordatorio marcado hecho ya no es igual (se guardó sin hacer): se queda.
+            if (!ahora || !mismaFila(ahora, x)) return;
+            tx.objectStore(tabla).delete(x.id);
+            if (tabla === "events") n.eventos++;
+            else n.recordatorios++;
+          };
+        };
+        for (const e of l.eventos) borrarSiIgual("events", e);
+        for (const r of l.recordatorios) borrarSiIgual("reminders", r);
+        tx.objectStore("meta").delete("ultimoLote");
       } catch (e) {
         fallo(e);
       }

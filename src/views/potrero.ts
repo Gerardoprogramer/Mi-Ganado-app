@@ -7,6 +7,7 @@ import { plural } from "../lib/text";
 import { LIMITES } from "../backup/validar";
 import { ALQUILER_MIN, esAlquilado } from "../model/alquiler";
 import { ordenarPotreros } from "../model/potreros";
+import { enFincaDe } from "../model/lote";
 import type { PagoAlquiler, Potrero } from "../model/types";
 import { S } from "../state";
 import { montoHTML } from "./cuentas";
@@ -220,10 +221,23 @@ export function viewPotrero(id: string) {
     '</h1><div class="sub">' +
     descripcionPotrero(p) +
     "</div></div></header>" +
+    registrarATodosHTML(p) +
     formPotreroHTML(p) +
     pagosHTML(pagos) +
     accionesHTML(p, pagos.length > 0)
   );
+}
+
+/** «Registrar a todos» con los animales en finca del potrero ya marcados (si tiene). */
+function registrarATodosHTML(p: Potrero) {
+  const n = enFincaDe(p.id, S.animals).length;
+  return n
+    ? '<a class="btn block registrar-todos" href="#registrar-' +
+        esc(p.id) +
+        '">Registrar a todos (' +
+        plural(n, "animal en finca", "animales en finca") +
+        ")</a>"
+    : "";
 }
 
 /** «Propio», «Alquilado · ₡12 000 por cabeza al mes», «… · archivado». Sin datos del usuario sin escapar. */

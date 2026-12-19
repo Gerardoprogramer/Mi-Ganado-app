@@ -2,7 +2,7 @@ import { soltarBorrador } from "./photos/urls";
 import { $ } from "./lib/dom";
 import { db, falloBase } from "./db/idb";
 import { avisoBaseHTML } from "./views/aviso";
-import { ui, onRender } from "./state";
+import { S, ui, onRender } from "./state";
 import { currentId } from "./nav";
 import { tabs, type Pestana } from "./views/tabs";
 import { viewList, renderList } from "./views/list";
@@ -17,6 +17,9 @@ import { viewCategorias } from "./views/categorias";
 import { viewReportes } from "./views/reportes";
 import { noSePuedeVenderHTML, viewVenta, viewVerVenta } from "./views/venta";
 import { borradorConDatos, borradorVenta } from "./model/ventas";
+import { borradorLote, borradorLoteConDatos, enFincaDe } from "./model/lote";
+import { potreroNoEstaHTML, viewRegistrar } from "./views/registrar";
+import { volverRegistrar } from "./acciones-registrar";
 import { byId } from "./model/queries";
 import { today } from "./lib/dates";
 import { confirmBox } from "./ui/sheet";
@@ -54,8 +57,26 @@ function pantallaVenta(h: string) {
   }
   return viewVenta(ui.venta, ventaVolver);
 }
+/** ¿Es la pantalla de «Registrar a varios» (#registrar o #registrar-<potreroId>)? */
+export const esRutaRegistrar = (h: string) => h === "registrar" || h.startsWith("registrar-");
+/** Ruta en la que empezó el registro en grupo que se está armando, y a dónde vuelve «‹» desde el paso 1. */
+let registrarDesde: string | null = null,
+  registrarVolver = "";
+/** Pantalla de «Registrar a varios»: arma el borrador al entrar (con los animales del potrero de #registrar-<id>). */
+function pantallaRegistrar(h: string) {
+  if (registrarDesde !== h || !ui.registrar) {
+    if (h.startsWith("registrar-")) {
+      const id = h.slice(10);
+      if (!S.potreros.some((p) => p.id === id)) return potreroNoEstaHTML();
+      ui.registrar = borradorLote(today(), enFincaDe(id, S.animals), id);
+    } else ui.registrar = borradorLote(today());
+    registrarDesde = h;
+  }
+  return viewRegistrar(ui.registrar, registrarVolver);
+}
 // Rutas: "" hato, #pendientes, #cuentas, #categorias, #reportes, #ajustes (Respaldo), #potreros, #potrero-<id>, #nuevo, #animal-<id>, #editar-<id>,
-// #venta y #venta-<animalId> (armar una venta), #ver-venta-<id> (una venta guardada).
+// #venta y #venta-<animalId> (armar una venta), #ver-venta-<id> (una venta guardada),
+// #registrar y #registrar-<potreroId> (registrar a varios).
 export function render(keep?: boolean) {
   olvidarIndiceFotos();
   const h = location.hash.slice(1);
@@ -97,6 +118,8 @@ export function render(keep?: boolean) {
     app.innerHTML = viewPotrero(h.slice(8));
   } else if (esRutaVenta(h)) {
     app.innerHTML = pantallaVenta(h);
+  } else if (esRutaRegistrar(h)) {
+    app.innerHTML = pantallaRegistrar(h);
   } else if (h.startsWith("ver-venta-")) {
     app.innerHTML = viewVerVenta(h.slice(10));
   } else if (h === "nuevo") {
@@ -151,6 +174,24 @@ export function initRouter() {
         return;
       }
       ui.venta = null;
+    }
+    if (esRutaRegistrar(lastHash) && !esRutaRegistrar(nuevo)) {
+      // Salir de un registro en grupo a medias: igual que la venta.
+      if (borradorLoteConDatos(ui.registrar)) {
+        history.replaceState(null, "", "#" + lastHash);
+        void confirmBox("¿Salir sin guardar los registros?", "Salir", true).then((ok) => {
+          if (!ok) return;
+          ui.registrar = null;
+          location.hash = nuevo;
+        });
+        return;
+      }
+      ui.registrar = null;
+    }
+    if (esRutaRegistrar(nuevo) && !esRutaRegistrar(lastHash)) {
+      registrarVolver = lastHash;
+      volverRegistrar(lastHash);
+      if (nuevo !== registrarDesde) ui.registrar = null;
     }
     if (esRutaVenta(nuevo) && !esRutaVenta(lastHash)) {
       ventaVolver = lastHash;

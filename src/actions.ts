@@ -15,6 +15,7 @@ import { compraDe, gastoDeCompra, ventaDe } from "./model/ventas";
 import { formatoMonto, leerMonto } from "./model/cuentas";
 import { fmt } from "./lib/dates";
 import { accionVenta, initVentaEntradas, marcarError } from "./acciones-venta";
+import { accionRegistrar, initRegistrarEntradas } from "./acciones-registrar";
 import { contarHuerfanos, limpiarHuerfanos, totalHuerfanos } from "./db/huerfanos";
 import { S, ui, recargarDatos, requestRender } from "./state";
 import { byId } from "./model/queries";
@@ -286,10 +287,12 @@ export function initActions() {
         break;
       default:
         if (esAccionPotrero(act)) await accionPotrero(act, t);
+        else if (act?.startsWith("reg-")) await accionRegistrar(act, t);
         else await accionVenta(act, t);
     }
   });
   initVentaEntradas();
+  initRegistrarEntradas();
   initPotreroEntradas();
   document.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;

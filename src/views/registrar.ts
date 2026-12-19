@@ -1,0 +1,377 @@
+// «Registrar a varios», en pantalla completa:
+// - #registrar (desde la lista del hato) o #registrar-<potreroId> (desde un potrero, con sus animales en
+//   finca ya marcados): 1 elegir animales, 2 qué registrar, 3 revisar y guardar.
+// - Lo escrito vive en ui.registrar hasta guardar o salir (salir con cambios pregunta antes).
+// - En el paso 1, si el último grupo todavía se puede deshacer, una tarjeta lo ofrece.
+// Todo texto del usuario pasa por esc().
+import { fmt } from "../lib/dates";
+import { esc } from "../lib/dom";
+import { plural } from "../lib/text";
+import { MAX_REPETIR_DIAS } from "../model/constants";
+import { byId, nombreA, nombrePotrero } from "../model/queries";
+import { ordenarPotreros } from "../model/potreros";
+import {
+  elegidosEnFinca,
+  fechaRecordatorio,
+  planDeshacer,
+  razasEnFinca,
+  SIN_POTRERO,
+  TIPOS_LOTE,
+  textoRecordatorio,
+  visibles,
+  yaRegistrados,
+  type BorradorLote,
+  type PlanDeshacer,
+} from "../model/lote";
+import type { Animal, UltimoLote } from "../model/types";
+import { LIMITES } from "../backup/validar";
+import { detallesUsados, REPETIR } from "../sheets/event";
+import { S } from "../state";
+import { RANGO_FECHA } from "./form";
+
+const PASOS = ["Elegir animales", "Qué registrar", "Revisar y guardar"];
+
+const cabecera = (paso: number, volver: string) =>
+  '<header class="top"><button class="back" data-act="' +
+  (paso > 1 ? 'reg-paso" data-v="' + (paso - 1) : 'go" data-v="' + esc(volver)) +
+  '" aria-label="' +
+  (paso > 1 ? "Volver al paso anterior" : "Volver") +
+  '">‹</button><div class="grow"><h1>Registrar a varios</h1><div class="sub">Paso ' +
+  paso +
+  " de 3: " +
+  PASOS[paso - 1] +
+  "</div></div></header>";
+
+/** «20 animales elegidos», y cuántos no se ven con la búsqueda o el filtro de ahora. */
+export function cuentaLote(b: BorradorLote) {
+  const n = b.ids.length;
+  if (!n) return "Ningún animal elegido";
+  const vistos = new Set(visibles(S.animals, b.q, b.filtro).map((a) => a.id));
+  const ocultos = b.ids.filter((id) => !vistos.has(id)).length;
+  return (
+    plural(n, "animal elegido", "animales elegidos") +
+    (ocultos ? " (" + ocultos + " no se " + (ocultos === 1 ? "ve" : "ven") + " aquí)" : "")
+  );
+}
+
+/** Fila con casilla para elegir un animal. */
+export const filaElegirHTML = (a: Animal, si: boolean) =>
+  '<label class="row elegir"><input type="checkbox" class="r-elegir" data-id="' +
+  esc(a.id) +
+  '"' +
+  (si ? " checked" : "") +
+  '><span class="grow"><span class="tp">' +
+  esc(nombreA(a)) +
+  '</span><span class="dt">' +
+  esc(
+    [a.arete && a.nombre ? a.nombre : "", a.raza.trim(), nombrePotrero(a.potreroId)]
+      .filter(Boolean)
+      .join(" · "),
+  ) +
+  "</span></span></label>";
+
+/** La lista del paso 1 y el botón de marcar los que se ven (cambian con la búsqueda y los filtros). */
+export function listaLoteHTML(b: BorradorLote) {
+  const l = visibles(S.animals, b.q, b.filtro);
+  const elegidos = new Set(b.ids);
+  return l.length
+    ? l.map((a) => filaElegirHTML(a, elegidos.has(a.id))).join("")
+    : '<p class="vacio-elegir">' +
+        (S.animals.some((a) => a.estado === "finca")
+          ? "Ningún animal en finca coincide con la búsqueda o el filtro."
+          : "No hay animales en la finca.") +
+        "</p>";
+}
+export function marcarVisiblesTexto(b: BorradorLote) {
+  const n = visibles(S.animals, b.q, b.filtro).length;
+  return n === 1 ? "Marcar el que se ve" : "Marcar los " + n + " que se ven";
+}
+
+const opcion = (v: string, actual: string, texto: string) =>
+  '<option value="' +
+  esc(v) +
+  '"' +
+  (v === actual ? " selected" : "") +
+  ">" +
+  esc(texto) +
+  "</option>";
+
+function filtrosHTML(b: BorradorLote) {
+  const enFinca = S.animals.filter((a) => a.estado === "finca");
+  const usados = new Set(enFinca.map((a) => a.potreroId));
+  const potreros = ordenarPotreros(S.potreros.filter((p) => usados.has(p.id)));
+  const razas = razasEnFinca(S.animals);
+  return (
+    '<div class="filtros-lote" role="group" aria-label="Filtrar">' +
+    '<div class="fld"><label for="r-fpot">Potrero</label><select id="r-fpot">' +
+    opcion("", b.filtro.potrero, "Todos") +
+    potreros.map((p) => opcion(p.id, b.filtro.potrero, p.nombre)).join("") +
+    (usados.has("") ? opcion(SIN_POTRERO, b.filtro.potrero, "Sin potrero") : "") +
+    "</select></div>" +
+    '<div class="fld"><label for="r-fsexo">Sexo</label><select id="r-fsexo">' +
+    opcion("", b.filtro.sexo, "Todos") +
+    opcion("H", b.filtro.sexo, "Hembras") +
+    opcion("M", b.filtro.sexo, "Machos") +
+    "</select></div>" +
+    (razas.length
+      ? '<div class="fld"><label for="r-fraza">Raza</label><select id="r-fraza">' +
+        opcion("", b.filtro.raza, "Todas") +
+        razas.map((r) => opcion(r.clave, b.filtro.raza, r.nombre)).join("") +
+        "</select></div>"
+      : "") +
+    "</div>"
+  );
+}
+
+/** «Vacuna · 10 mar 2026 · 20 animales» del último grupo. */
+const descripcionLote = (l: UltimoLote, n: number) =>
+  esc(l.tipo) + " del " + esc(fmt(l.fecha)) + ", a " + plural(n, "animal", "animales");
+
+function deshacerHTML(p: PlanDeshacer | null, l: UltimoLote | null) {
+  if (!p || !l) return "";
+  return (
+    '<div class="card panel ultimo-lote"><h2>Último registro en grupo</h2><p>' +
+    descripcionLote(l, p.eventos.length) +
+    (p.recordatorios.length
+      ? ", con " + plural(p.recordatorios.length, "recordatorio", "recordatorios")
+      : "") +
+    '.</p><button type="button" class="btn block" data-act="reg-deshacer">Deshacer ese registro en grupo</button></div>'
+  );
+}
+
+/** Texto de la confirmación de «Deshacer». */
+export function confirmarDeshacer(p: PlanDeshacer, l: UltimoLote) {
+  return (
+    "¿Deshacer el registro en grupo? Se " +
+    (p.eventos.length === 1 ? "borra 1 registro" : "borran " + p.eventos.length + " registros") +
+    " de " +
+    l.tipo +
+    " del " +
+    fmt(l.fecha) +
+    (p.recordatorios.length
+      ? " y " + plural(p.recordatorios.length, "recordatorio", "recordatorios")
+      : "") +
+    "." +
+    (p.editados
+      ? " " +
+        (p.editados === 1
+          ? "1 registro que cambiaste después se queda."
+          : p.editados + " registros que cambiaste después se quedan.")
+      : "") +
+    (p.recordatoriosQuedan
+      ? " " +
+        (p.recordatoriosQuedan === 1
+          ? "1 recordatorio hecho o cambiado se queda."
+          : p.recordatoriosQuedan + " recordatorios hechos o cambiados se quedan.")
+      : "")
+  );
+}
+
+const siguienteHTML = (texto: string, v: number) =>
+  '<button type="button" class="btn primary block siguiente" data-act="reg-paso" data-v="' +
+  v +
+  '">' +
+  texto +
+  "</button>";
+
+function paso1(b: BorradorLote) {
+  const n = visibles(S.animals, b.q, b.filtro).length;
+  return (
+    deshacerHTML(planDeshacer(S.ultimoLote, S.events, S.reminders), S.ultimoLote) +
+    '<div class="fld"><label for="r-q">Buscar por arete o nombre</label><input id="r-q" type="search" autocomplete="off" enterkeyhint="search" value="' +
+    esc(b.q) +
+    '"></div>' +
+    filtrosHTML(b) +
+    '<div class="cuentas-btns"><button type="button" class="btn" id="r-marcar" data-act="reg-marcar"' +
+    (n ? "" : " disabled") +
+    ">" +
+    marcarVisiblesTexto(b) +
+    '</button><button type="button" class="btn" data-act="reg-quitar">Quitar todos</button></div>' +
+    '<p class="v-cuenta" id="r-cuenta" aria-live="polite">' +
+    cuentaLote(b) +
+    '</p><p class="error-campo" id="r-error" hidden></p>' +
+    siguienteHTML("Siguiente: qué registrar", 2) +
+    '<div class="card lista-elegir" id="r-lista" role="group" aria-label="Animales en finca">' +
+    listaLoteHTML(b) +
+    "</div>" +
+    (n > 6 ? siguienteHTML("Siguiente: qué registrar", 2) : "")
+  );
+}
+
+const radio = (name: string, value: string, actual: string, texto: string) =>
+  '<label class="chip"><input type="radio" name="' +
+  name +
+  '" value="' +
+  esc(value) +
+  '"' +
+  (actual === value ? " checked" : "") +
+  ">" +
+  esc(texto) +
+  "</label>";
+
+const errorDe = (id: string) => '<p class="error-campo" id="' + id + '-error" hidden></p>';
+
+/** Botones de «Usados antes» del tipo elegido. */
+export function sugerenciasLoteHTML(tipo: string) {
+  const ds = detallesUsados(tipo, S.events);
+  return ds.length
+    ? '<span class="quick-tit">Usados antes:</span>' +
+        ds
+          .map(
+            (d) =>
+              '<button type="button" data-act="reg-sug" data-v="' +
+              esc(d) +
+              '">' +
+              esc(d) +
+              "</button>",
+          )
+          .join("")
+    : "";
+}
+
+function paso2(b: BorradorLote) {
+  const n = elegidosEnFinca(b, S.animals).length;
+  return (
+    '<p class="v-cuenta">' +
+    plural(n, "animal elegido", "animales elegidos") +
+    "</p>" +
+    '<fieldset class="cats tipos-lote"><legend>Qué registrar</legend><div class="chips">' +
+    TIPOS_LOTE.map((t) => radio("r-tipo", t, b.tipo, t)).join("") +
+    "</div></fieldset>" +
+    '<div class="fld"><label for="r-fecha">Fecha</label><input id="r-fecha" type="date"' +
+    RANGO_FECHA +
+    ' value="' +
+    esc(b.fecha) +
+    '"></div>' +
+    errorDe("r-fecha") +
+    '<div class="fld"><label for="r-det">' +
+    (b.tipo === "Nota" ? "Nota" : "Detalle (opcional)") +
+    '</label><textarea id="r-det" maxlength="' +
+    LIMITES.evento.detalle +
+    '" placeholder="Producto, dosis, observaciones…">' +
+    esc(b.detalle) +
+    '</textarea><div class="quick" id="r-sug" role="group" aria-label="Usados antes"' +
+    (detallesUsados(b.tipo, S.events).length ? "" : " hidden") +
+    ">" +
+    sugerenciasLoteHTML(b.tipo) +
+    "</div></div>" +
+    errorDe("r-det") +
+    '<fieldset class="cats modo"><legend>Recordatorio para cada animal</legend><div class="chips">' +
+    radio("r-rec", "no", b.recordatorio, "Sin recordatorio") +
+    radio("r-rec", "dias", b.recordatorio, "En unos días") +
+    radio("r-rec", "fecha", b.recordatorio, "En una fecha") +
+    "</div></fieldset>" +
+    '<div id="r-diasw"' +
+    (b.recordatorio === "dias" ? "" : " hidden") +
+    '><div class="fld"><label for="r-dias">En cuántos días</label><input id="r-dias" type="number" inputmode="numeric" min="1" max="' +
+    MAX_REPETIR_DIAS +
+    '" value="' +
+    esc(b.dias) +
+    '"><div class="quick" role="group" aria-label="Repetir en">' +
+    REPETIR.map(
+      ([t, d]) => '<button type="button" data-act="reg-rep" data-v="' + d + '">' + t + "</button>",
+    ).join("") +
+    "</div></div>" +
+    errorDe("r-dias") +
+    "</div>" +
+    '<div id="r-fecharecw"' +
+    (b.recordatorio === "fecha" ? "" : " hidden") +
+    '><div class="fld"><label for="r-fecharec">Fecha del recordatorio</label><input id="r-fecharec" type="date"' +
+    RANGO_FECHA +
+    ' value="' +
+    esc(b.fechaRec) +
+    '"></div>' +
+    errorDe("r-fecharec") +
+    "</div>" +
+    siguienteHTML("Siguiente: revisar", 3)
+  );
+}
+
+const filaRevisarHTML = (a: Animal) =>
+  '<div class="row"><span class="grow"><span class="tp">' +
+  esc(nombreA(a)) +
+  '</span><span class="dt">' +
+  esc(
+    [a.arete && a.nombre ? a.nombre : "", nombrePotrero(a.potreroId)].filter(Boolean).join(" · "),
+  ) +
+  '</span></span><button type="button" class="btn chico" data-act="reg-quitar-uno" data-id="' +
+  esc(a.id) +
+  '" aria-label="Quitar ' +
+  esc(nombreA(a)) +
+  '">Quitar</button></div>';
+
+function paso3(b: BorradorLote) {
+  const ids = elegidosEnFinca(b, S.animals);
+  const n = ids.length;
+  if (!n)
+    return (
+      '<div class="empty"><h2>Ningún animal elegido</h2><p>Vuelve al paso 1 y elige al menos uno.</p></div>' +
+      '<button type="button" class="btn primary block" data-act="reg-paso" data-v="1">Elegir animales</button>'
+    );
+  const detalle = b.detalle.trim(),
+    fr = fechaRecordatorio(b),
+    rep = yaRegistrados(ids, b.tipo, b.fecha, S.events),
+    fuera = b.ids.length - n;
+  return (
+    '<div class="card panel resumen-lote"><dl>' +
+    "<dt>Se registra</dt><dd>" +
+    esc(b.tipo) +
+    (detalle ? '<span class="dt">' + esc(detalle) + "</span>" : "") +
+    "</dd><dt>Fecha</dt><dd>" +
+    esc(fmt(b.fecha)) +
+    "</dd><dt>A cuántos</dt><dd>" +
+    plural(n, "animal", "animales") +
+    "</dd><dt>Recordatorio</dt><dd>" +
+    (fr
+      ? "El " +
+        esc(fmt(fr)) +
+        ", uno para cada animal" +
+        '<span class="dt">«' +
+        esc(textoRecordatorio(b.tipo, detalle)) +
+        "»</span>"
+      : "Sin recordatorio") +
+    "</dd></dl></div>" +
+    (rep
+      ? '<p class="aviso-fijo">' +
+        (rep === 1 ? "1 de estos animales ya tiene" : rep + " de estos animales ya tienen") +
+        " un registro de " +
+        esc(b.tipo) +
+        " el " +
+        esc(fmt(b.fecha)) +
+        ".</p>"
+      : "") +
+    (fuera
+      ? '<p class="aviso-fijo">' +
+        (fuera === 1
+          ? "1 animal elegido ya no está en la finca: no se le registra."
+          : fuera + " animales elegidos ya no están en la finca: no se les registra.") +
+        "</p>"
+      : "") +
+    '<details class="cumplidos lote-animales"><summary>Ver los ' +
+    plural(n, "animal", "animales") +
+    '</summary><div class="card lista-revisar">' +
+    ids
+      .map((id) => byId(id))
+      .filter((a): a is Animal => !!a)
+      .map(filaRevisarHTML)
+      .join("") +
+    "</div></details>" +
+    '<button type="button" class="btn primary block" data-act="reg-guardar">Guardar ' +
+    plural(n, "registro", "registros") +
+    "</button>"
+  );
+}
+
+/** Pantalla #registrar en el paso del borrador. `volver`: a dónde lleva «‹» en el paso 1. */
+export function viewRegistrar(b: BorradorLote, volver: string) {
+  return (
+    cabecera(b.paso, volver) +
+    '<div class="registrar">' +
+    (b.paso === 1 ? paso1(b) : b.paso === 2 ? paso2(b) : paso3(b)) +
+    "</div>"
+  );
+}
+
+/** Pantalla de #registrar-<id> cuando ese potrero ya no existe. */
+export const potreroNoEstaHTML = () =>
+  '<header class="top"><button class="back" data-act="go" data-v="potreros" aria-label="Volver">‹</button><h1>Registrar a varios</h1></header><div class="empty"><h2>Potrero no encontrado</h2><p>Puede que se haya borrado o unido con otro.</p></div>';

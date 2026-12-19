@@ -150,7 +150,7 @@ export const conflictoVentas = (existentes: Venta[], delArchivo: Venta[]) =>
  */
 export function etapaATablas(r: Respaldo, modo: string) {
   return new Promise<{ saltados: number }>((res, rej) => {
-    const tx = db!.transaction([...TABLAS_RESPALDO, "etapa"], "readwrite");
+    const tx = db!.transaction([...TABLAS_RESPALDO, "etapa", "meta"], "readwrite");
     let saltados = 0;
     tx.oncomplete = () => res({ saltados });
     tx.onabort = () => rej(tx.error ?? new Error("transacción cancelada"));
@@ -186,6 +186,8 @@ export function etapaATablas(r: Respaldo, modo: string) {
       moverFotos();
     };
     try {
+      // El último «Registrar a varios» no va en el respaldo: después de restaurar no se ofrece deshacerlo.
+      tx.objectStore("meta").delete("ultimoLote");
       if (modo === "rep") {
         for (const n of TABLAS_RESPALDO) tx.objectStore(n).clear();
         guardar([], [], [], []);
