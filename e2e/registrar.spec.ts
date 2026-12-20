@@ -2,7 +2,9 @@
 // (desde la pantalla del potrero, ya marcados) con un recordatorio en una fecha; ver los 3 registros
 // en las fichas y los 3 recordatorios en Pendientes; que siga igual al volver a abrir la app; desde la
 // lista, elegir con filtros y quitar a uno en Revisar; deshacer el último grupo; y con la letra al
-// máximo en 320 px, que nada se salga de la pantalla en ningún paso.
+// máximo en 320 px, que nada se salga de la pantalla en ningún paso. Y mover un potrero entero a uno
+// alquilado por cabezas presentes: Revisar dice de dónde salen y a dónde entran, Pendientes cuenta
+// las cabezas nuevas, y deshacer las devuelve.
 // «Hoy» es el 10 de marzo de 2026 (ayudas.ts).
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -10,6 +12,7 @@ import {
   abrirFicha,
   agregarAnimal,
   hoja,
+  irALista,
   mensaje,
   pestana,
   registrar,
@@ -308,6 +311,114 @@ test("pesar a 5 animales de un potrero con pesos distintos: uno vacío se salta,
       expect(r!.y, "el campo que sigue queda a la vista").toBeGreaterThanOrEqual(0);
       expect(r!.y + r!.height).toBeLessThanOrEqual(568);
     }
+    await page.goto("./#");
+    await tocarEnHoja(page, "Salir");
+  });
+
+  expect(errores, "Errores en la página").toEqual([]);
+});
+
+test("mover los 3 de Norte a La Loma (alquilada por cabezas): Revisar, Pendientes con las cabezas y deshacer", async ({
+  page,
+}) => {
+  const errores = await abrirApp(page);
+  const app = page.locator("#app");
+  const sub = app.locator(".top .sub");
+  // El próximo pago de La Loma (vence el 5 abr): «estimado», con las cabezas de hoy.
+  const proximo = page
+    .locator(".pago-alq")
+    .filter({ hasText: "La Loma" })
+    .filter({ hasText: "estimado" });
+
+  await test.step("tres animales en Norte y uno en La Loma", async () => {
+    for (const a of ["601", "602", "603"])
+      await agregarAnimal(page, { arete: a, potrero: "Norte" });
+    await agregarAnimal(page, { arete: "604", potrero: "La Loma" });
+  });
+
+  await test.step("La Loma alquilada: ₡10 000 por cabeza, día 5, cabezas presentes; Pendientes, 1 cabeza", async () => {
+    await irALista(page);
+    await page.getByRole("link", { name: "Potreros" }).click();
+    await app.locator('[data-v^="potrero-"]').filter({ hasText: "La Loma" }).click();
+    const fp = page.locator("#fp");
+    await fp.getByRole("radio", { name: "Alquilado", exact: true }).check();
+    await fp.getByLabel("Tarifa por cabeza al mes (₡)").fill("10.000");
+    await fp.getByLabel("Día de pago").selectOption("5");
+    await fp.getByRole("radio", { name: /^Cabezas presentes/ }).check();
+    await fp.getByLabel("Alquilado desde").fill("2026-02-05");
+    await fp.getByRole("button", { name: "Guardar" }).click();
+    await expect(page).toHaveURL(/#potreros$/);
+    await pestana(page, "Pendientes");
+    await expect(proximo).toContainText("1 cabeza (estimado: las de hoy)");
+  });
+
+  await test.step("Norte → «Registrar a todos» → Cambio de potrero a La Loma", async () => {
+    await page.goto("./#potreros");
+    await app.locator('[data-v^="potrero-"]').filter({ hasText: "Norte" }).click();
+    await app.getByRole("link", { name: "Registrar a todos (3 animales en finca)" }).click();
+    await expect(sub).toHaveText("Paso 1 de 3: Elegir animales");
+    await app.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+    await app.getByText("Cambio de potrero", { exact: true }).click();
+    // Sin recordatorio: esa parte no sale.
+    await expect(app.getByText("Recordatorio para cada animal")).toBeHidden();
+    await app.getByLabel("A qué potrero van").selectOption({ label: "La Loma (alquilado)" });
+    await app.getByRole("button", { name: "Siguiente: revisar" }).click();
+    await expect(sub).toHaveText("Paso 3 de 3: Revisar y guardar");
+    await expect(app.locator(".efecto-cambio p")).toHaveText(
+      "Salen de Norte (propio): 3 → Entran a La Loma (alquilado, cabezas presentes)",
+    );
+    await app.getByRole("button", { name: "Guardar 3 cambios de potrero" }).click();
+    await expect(mensaje(page)).toHaveText("Cambio de potrero de 3 animales a La Loma");
+    await expect(titulo(page)).toHaveText("Norte");
+  });
+
+  await test.step("Pendientes: La Loma cuenta 4 cabezas; cada ficha dice La Loma", async () => {
+    await pestana(page, "Pendientes");
+    await expect(proximo).toContainText("4 cabezas (estimado: las de hoy)");
+    await abrirFicha(page, "602", "Arete 602");
+    await expect(app).toContainText("→ La Loma");
+  });
+
+  await test.step("deshacer: vuelven a Norte y La Loma cuenta 1 cabeza otra vez", async () => {
+    await irALista(page);
+    await app.getByRole("link", { name: "Registrar a varios" }).click();
+    await expect(app.locator(".ultimo-lote")).toContainText(
+      "Cambio de potrero a La Loma del 10 mar 2026, a 3 animales.",
+    );
+    await app.getByRole("button", { name: "Deshacer ese registro en grupo" }).click();
+    await expect(hoja(page)).toContainText(
+      "Se borran 3 cambios a La Loma del 10 mar 2026 y esos animales vuelven al potrero que dice su historial.",
+    );
+    await tocarEnHoja(page, "Deshacer");
+    await expect(mensaje(page)).toHaveText(
+      "Se deshizo: 3 cambios de potrero borrados, cada animal volvió a su potrero",
+    );
+    await pestana(page, "Pendientes");
+    await expect(proximo).toContainText("1 cabeza (estimado: las de hoy)");
+    await page.goto("./#potreros");
+    await expect(app.locator('[data-v^="potrero-"]').filter({ hasText: "Norte" })).toContainText(
+      "3",
+    );
+  });
+
+  await test.step("320 px con la letra al máximo: el paso 2 y Revisar caben en la pantalla", async () => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await app.locator('[data-v^="potrero-"]').filter({ hasText: "Norte" }).click();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "53px";
+    });
+    await app.getByRole("link", { name: /^Registrar a todos/ }).click();
+    await expect(sub).toHaveText("Paso 1 de 3: Elegir animales");
+    await app.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
+    await app.getByText("Cambio de potrero", { exact: true }).click();
+    await app.getByLabel("A qué potrero van").selectOption({ label: "Escribir otro potrero" });
+    await app.getByLabel("Nombre del potrero").fill("la loma");
+    await cabeEnPantalla(page, "paso 2 con el potrero escrito");
+    await app.getByRole("button", { name: "Siguiente: revisar" }).click();
+    await expect(app.locator(".efecto-cambio p")).toHaveText(
+      "Salen de Norte (propio): 3 → Entran a La Loma (alquilado, cabezas presentes)",
+    );
+    await cabeEnPantalla(page, "Revisar el cambio de potrero");
     await page.goto("./#");
     await tocarEnHoja(page, "Salir");
   });

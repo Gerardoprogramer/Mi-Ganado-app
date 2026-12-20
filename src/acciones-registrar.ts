@@ -5,6 +5,7 @@ import { $ } from "./lib/dom";
 import { plural, uid } from "./lib/text";
 import {
   armarLote,
+  CAMBIO,
   elegir,
   elegidosEnFinca,
   esTipoLote,
@@ -12,15 +13,17 @@ import {
   marcarTodos,
   PESO,
   planDeshacer,
+  POTRERO_ESCRITO,
   quitarTodos,
   revisarDatos,
   revisarPesos,
   sinErrores,
+  sinRecordatorio,
   visibles,
   type ErroresLote,
   type ModoRecordatorio,
 } from "./model/lote";
-import { byId, nombreA } from "./model/queries";
+import { byId, nombreA, nombrePotrero } from "./model/queries";
 import { pesoParaCampo, ultimoPeso } from "./model/ventas";
 import { AnimalNoDisponible, deshacerLote, guardarLote } from "./db/repo";
 import { S, ui, recargarDatos, requestRender } from "./state";
@@ -84,6 +87,8 @@ function marcarErrores(e: ErroresLote) {
     ["detalle", "r-det"],
     ["dias", "r-dias"],
     ["fechaRec", "r-fecharec"],
+    ["destino", "r-destino"],
+    ["potreroTexto", "r-potnuevo"],
   ];
   let primero: HTMLElement | null = null;
   for (const [k, id] of campos) {
@@ -236,7 +241,11 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
       }
       guardando = true;
       try {
-        const l = armarLote(b, S.animals, Date.now(), uid);
+        const l = armarLote(b, S.animals, Date.now(), uid, {
+          events: S.events,
+          potreros: S.potreros,
+          pagos: S.pagosAlquiler,
+        });
         try {
           await guardarLote(l);
         } catch (x) {
@@ -254,9 +263,15 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
           r = l.recordatorios.length;
         if (await recargarDatos())
           toast(
-            "Registrado a " +
-              plural(n, "animal", "animales") +
-              (r ? ", con " + plural(r, "recordatorio", "recordatorios") : ""),
+            l.tipo === CAMBIO
+              ? "Cambio de potrero de " +
+                  plural(n, "animal", "animales") +
+                  (l.eventos[0].potreroId
+                    ? " a " + nombrePotrero(l.eventos[0].potreroId)
+                    : " a «Sin potrero»")
+              : "Registrado a " +
+                  plural(n, "animal", "animales") +
+                  (r ? ", con " + plural(r, "recordatorio", "recordatorios") : ""),
           );
         go(volverA);
       } catch (x) {
@@ -281,7 +296,10 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
       if (await recargarDatos())
         toast(
           "Se deshizo: " +
-            plural(n.eventos, "registro borrado", "registros borrados") +
+            (l.tipo === CAMBIO
+              ? plural(n.eventos, "cambio de potrero borrado", "cambios de potrero borrados") +
+                ", cada animal volvió a su potrero"
+              : plural(n.eventos, "registro borrado", "registros borrados")) +
             (n.recordatorios
               ? " y " + plural(n.recordatorios, "recordatorio", "recordatorios")
               : ""),
@@ -312,6 +330,10 @@ export function initRegistrarEntradas() {
       b.tocado = true;
       limpiarError(el);
       limpiarSinPesos();
+    } else if (el.id === "r-potnuevo") {
+      b.potreroTexto = el.value;
+      b.tocado = true;
+      limpiarError(el);
     } else if (el.id === "r-dias") {
       b.dias = el.value;
       b.tocado = true;
@@ -349,14 +371,23 @@ export function initRegistrarEntradas() {
       }
       if (lab) lab.textContent = b.tipo === "Nota" ? "Nota" : "Detalle (opcional)";
       // Peso: los campos de peso en vez del recordatorio. Lo escrito en cada uno sigue en ui.registrar.
+      // Cambio de potrero: a qué potrero van, también sin recordatorio.
       const pw = $("#r-pesosw"),
-        rw = $("#r-recw");
+        rw = $("#r-recw"),
+        dw = $("#r-potw");
       if (pw && rw) {
         const peso = b.tipo === PESO;
         if (peso && !pw.firstChild) pw.innerHTML = pesosHTML(b);
         pw.hidden = !peso;
-        rw.hidden = peso;
+        rw.hidden = sinRecordatorio(b.tipo);
       }
+      if (dw) dw.hidden = b.tipo !== CAMBIO;
+    } else if (el.id === "r-destino") {
+      b.destino = el.value;
+      b.tocado = true;
+      limpiarError(el);
+      const w = $("#r-escritow");
+      if (w) w.hidden = b.destino !== POTRERO_ESCRITO;
     } else if (el.name === "r-rec") {
       b.recordatorio = el.value as ModoRecordatorio;
       b.tocado = true;

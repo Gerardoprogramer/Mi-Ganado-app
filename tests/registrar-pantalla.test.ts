@@ -4,8 +4,11 @@
 // el contador; los errores de cada paso; Revisar (qué, fecha, a cuántos, recordatorio, repetidos,
 // quitar a uno); guardar N registros y N recordatorios; el animal que dejó de estar en finca; la
 // tarjeta de deshacer; salir a medias con pregunta; axe en cada paso y el texto del usuario escapado.
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+// Cambio de potrero: a qué potrero van, Revisar con de dónde salen y a dónde entran, los que se saltan,
+// los avisos del alquiler, guardar, deshacer con la cuenta, y el nombre del potrero escapado.
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  conAlquilerEjemplo,
   dibujada,
   errorEnCampo,
   fallasAxe,
@@ -15,10 +18,11 @@ import {
   tocar,
 } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
-import { S, ui } from "../src/state";
+import { loadAll, S, ui } from "../src/state";
 import { put } from "../src/db/idb";
 import { idDeNombre } from "../src/model/potreros";
-import { filas, hastaQue } from "./helpers";
+import { fijarDia, filas, hastaQue } from "./helpers";
+import { LOMA } from "./alquiler-ejemplo";
 import type { Animal } from "../src/model/types";
 
 const NORTE = idDeNombre("Potrero norte"),
@@ -539,4 +543,196 @@ test("guardar con un peso que quedó mal (desde Revisar) vuelve al paso 2 con el
   await enPaso(2);
   expect($("#r-peso-b2-error")!.textContent).toBe("Escribe solo números.");
   expect(document.activeElement).toBe($("#r-peso-b2"));
+});
+
+describe("cambio de potrero en grupo", () => {
+  beforeEach(async () => {
+    // Hoy, 15 dic 2026. «Potrero norte» alquilado por días, con el período del 31 oct al 30 nov pagado;
+    // «Finca <i>La Loma</i>» alquilado, archivado, hasta el 5 mar 2026.
+    fijarDia(2026, 12, 15);
+    await conAlquilerEjemplo();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("mover a los de Potrero sur a Potrero norte (alquilado): Revisar, avisos, guardar y deshacer", async () => {
+    await ir("potrero-" + SUR);
+    tocar(".registrar-todos");
+    await hastaQue(() => dibujada("#registrar-" + SUR), "abrir Registrar a varios");
+    const elegidos = [...ui.registrar!.ids].sort();
+    expect(elegidos).toEqual(expect.arrayContaining(["b3", "b5"]));
+    await siguiente(2);
+    marcarRadio("r-tipo", "Cambio de potrero");
+    expect($("#r-potw")!.hidden).toBe(false);
+    expect($("#r-recw")!.hidden).toBe(true);
+    // Sin elegir el potrero no sigue: el error va debajo del campo.
+    tocar('[data-act="reg-paso"][data-v="3"]');
+    await hastaQue(errorEnCampo, "marcar el potrero");
+    expect($("#r-destino-error")!.textContent).toBe("Elige a qué potrero van.");
+    expect($("#r-destino")!.getAttribute("aria-describedby")).toBe("r-destino-error");
+    expect(await fallasAxe()).toEqual([]);
+    cambiar("#r-destino", NORTE);
+    expect($("#r-destino-error")!.hidden).toBe(true);
+    // El 15 nov cae en el período ya pagado de Potrero norte.
+    cambiar("#r-fecha", "2026-11-15", "input");
+    await siguiente(3);
+    expect($(".resumen-lote")!.textContent).toContain("Van aPotrero norte (alquilado, por días)");
+    expect($(".efecto-cambio p")!.textContent).toBe(
+      "Salen de Potrero sur (propio): " +
+        elegidos.length +
+        " → Entran a Potrero norte (alquilado, por días)",
+    );
+    expect($(".registrar")!.textContent).toContain(
+      "La fecha cae en un período ya pagado de Potrero norte: lo pagado no cambia. En Cuentas, ese pago dirá «Con el historial de hoy daría…».",
+    );
+    expect($('[data-act="reg-guardar"]')!.textContent).toBe(
+      "Guardar " + elegidos.length + " cambios de potrero",
+    );
+    expect(await fallasAxe()).toEqual([]);
+    tocar('[data-act="reg-guardar"]');
+    await hastaQue(() => dibujada("#potrero-" + SUR), "guardar y volver al potrero");
+    expect($("#toast")!.textContent).toBe(
+      "Cambio de potrero de " + elegidos.length + " animales a Potrero norte",
+    );
+    const animales = await filas("animals");
+    for (const id of elegidos) expect(animales.find((a) => a.id === id)!.potreroId).toBe(NORTE);
+    const cambios = (await filas("events")).filter(
+      (e) => e.tipo === "Cambio de potrero" && e.fecha === "2026-11-15",
+    );
+    expect(cambios.map((e) => e.animalId).sort()).toEqual(elegidos);
+    // Deshacer: la tarjeta lo dice y la pregunta lleva la cuenta.
+    await ir("registrar");
+    expect($(".ultimo-lote")!.textContent).toContain(
+      "Cambio de potrero a Potrero norte del 15 nov 2026, a " + elegidos.length + " animales.",
+    );
+    tocar('[data-act="reg-deshacer"]');
+    await hastaQue(ultimaHoja, "pregunta de deshacer");
+    expect(ultimaHoja()!.textContent).toContain(
+      "¿Deshacer el cambio de potrero en grupo? Se borran " +
+        elegidos.length +
+        " cambios a Potrero norte del 15 nov 2026 y esos animales vuelven al potrero que dice su historial.",
+    );
+    const r = marcaDibujo();
+    (ultimaHoja()!.querySelector('[data-x="y"]') as HTMLElement).click();
+    await hastaQue(() => !ultimaHoja() && S.ultimoLote === null && r(), "deshacer");
+    expect($("#toast")!.textContent).toBe(
+      "Se deshizo: " +
+        elegidos.length +
+        " cambios de potrero borrados, cada animal volvió a su potrero",
+    );
+    const despues = await filas("animals");
+    for (const id of elegidos) expect(despues.find((a) => a.id === id)!.potreroId).toBe(SUR);
+  });
+
+  test("la confirmación de deshacer cuenta los cambios editados después, que se quedan", async () => {
+    await ir("registrar");
+    for (const id of ["b3", "b4"]) {
+      const c = $<HTMLInputElement>('.r-elegir[data-id="' + id + '"]')!;
+      c.checked = true;
+      c.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await siguiente(2);
+    marcarRadio("r-tipo", "Cambio de potrero");
+    cambiar("#r-destino", NORTE);
+    await siguiente(3);
+    tocar('[data-act="reg-guardar"]');
+    await hastaQue(() => S.ultimoLote !== null, "guardar");
+    const ev = S.ultimoLote!.eventos.find((e) => e.animalId === "b4")!;
+    await put("events", { ...ev, detalle: "Por la quebrada" });
+    await loadAll();
+    await ir("registrar");
+    tocar('[data-act="reg-deshacer"]');
+    await hastaQue(ultimaHoja, "pregunta de deshacer");
+    expect(ultimaHoja()!.textContent).toContain(
+      "Se borra 1 cambio a Potrero norte del 15 dic 2026 y ese animal vuelve",
+    );
+    expect(ultimaHoja()!.textContent).toContain(
+      "1 cambio que editaste después se queda, y ese animal sigue donde dice su historial.",
+    );
+  });
+
+  test("los que ya están en el destino se saltan y Revisar los lista aparte; si todos, nadie cambia", async () => {
+    await ir("registrar");
+    tocar("#r-marcar");
+    await siguiente(2);
+    marcarRadio("r-tipo", "Cambio de potrero");
+    // Escrito con otras mayúsculas: usa «Potrero norte».
+    cambiar("#r-destino", "~escrito");
+    expect($("#r-escritow")!.hidden).toBe(false);
+    cambiar("#r-potnuevo", "potrero NORTE", "input");
+    await siguiente(3);
+    const enNorte = S.animals.filter((a) => a.estado === "finca" && a.potreroId === NORTE).length;
+    expect(enNorte).toBeGreaterThan(0);
+    expect($(".lote-saltan summary")!.textContent).toBe(
+      enNorte + " ya estaban en Potrero norte el 15 dic 2026: no se registran",
+    );
+    expect($(".registrar")!.textContent).not.toContain("es un potrero nuevo");
+    expect(await fallasAxe()).toEqual([]);
+    // Solo los que ya están ahí: nadie cambia.
+    await siguiente(2);
+    await siguiente(1);
+    tocar('[data-act="reg-quitar"]');
+    for (const a of S.animals.filter((x) => x.estado === "finca" && x.potreroId === NORTE)) {
+      const c = $<HTMLInputElement>('.r-elegir[data-id="' + a.id + '"]')!;
+      c.checked = true;
+      c.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await siguiente(2);
+    await siguiente(3);
+    expect($(".registrar .empty h2")!.textContent).toBe("Nadie cambia de potrero");
+    expect($('[data-act="reg-guardar"]')).toBeNull();
+    expect(await fallasAxe()).toEqual([]);
+  });
+
+  test("destino archivado y fuera del alquiler: avisa sin impedir, y el nombre va escapado", async () => {
+    await ir("registrar");
+    const c = $<HTMLInputElement>('.r-elegir[data-id="b4"]')!;
+    c.checked = true;
+    c.dispatchEvent(new Event("change", { bubbles: true }));
+    await siguiente(2);
+    marcarRadio("r-tipo", "Cambio de potrero");
+    // Un archivado no sale en la lista: se escribe.
+    expect($('#r-destino option[value="' + LOMA + '"]')).toBeNull();
+    cambiar("#r-destino", "~escrito");
+    cambiar("#r-potnuevo", "finca <i>la loma</i>", "input");
+    await siguiente(3);
+    const texto = $(".registrar")!.textContent;
+    expect(texto).toContain("Finca <i>La Loma</i> estaba archivado: vuelve a usarse.");
+    expect(texto).toContain(
+      "La fecha es después de que termina el alquiler de Finca <i>La Loma</i> (hasta el 5 mar 2026): esos días no se cobran.",
+    );
+    expect($(".efecto-cambio p")!.textContent).toBe(
+      "Salen de Sin potrero: 1 → Entran a Finca <i>La Loma</i> (alquilado, cabezas presentes)",
+    );
+    expect(document.querySelector(".registrar i")).toBeNull();
+    expect(await fallasAxe()).toEqual([]);
+    tocar('[data-act="reg-guardar"]');
+    await hastaQue(() => S.ultimoLote !== null, "guardar");
+    expect((await filas("potreros")).find((p) => p.id === LOMA)!.archivado).toBe(false);
+  });
+
+  test("escribir un potrero nuevo: se crea al guardar, uno solo", async () => {
+    await ir("registrar");
+    const c = $<HTMLInputElement>('.r-elegir[data-id="b4"]')!;
+    c.checked = true;
+    c.dispatchEvent(new Event("change", { bubbles: true }));
+    await siguiente(2);
+    marcarRadio("r-tipo", "Cambio de potrero");
+    cambiar("#r-destino", "~escrito");
+    // Vacío no sigue.
+    tocar('[data-act="reg-paso"][data-v="3"]');
+    await hastaQue(errorEnCampo, "marcar el nombre");
+    expect($("#r-potnuevo-error")!.textContent).toBe("Escribe el nombre del potrero.");
+    expect(await fallasAxe()).toEqual([]);
+    cambiar("#r-potnuevo", "Potrero <b>Nuevo</b>", "input");
+    await siguiente(3);
+    expect($(".registrar")!.textContent).toContain(
+      "Potrero <b>Nuevo</b> es un potrero nuevo: se crea al guardar.",
+    );
+    expect(document.querySelector(".registrar b")).toBeNull();
+    tocar('[data-act="reg-guardar"]');
+    await hastaQue(() => S.ultimoLote !== null, "guardar");
+    const nuevos = (await filas("potreros")).filter((p) => p.nombre === "Potrero <b>Nuevo</b>");
+    expect(nuevos).toHaveLength(1);
+    expect((await filas("animals")).find((a) => a.id === "b4")!.potreroId).toBe(nuevos[0].id);
+  });
 });

@@ -761,6 +761,9 @@ export function borrarVenta(id: string) {
  * meta "ultimoLote" para poder deshacerlo. Los animales se leen en la base, dentro de la misma
  * transacción: si alguno ya no está en finca (se vendió, murió o se borró mientras se armaba), falla
  * con AnimalNoDisponible y no cambia nada. Guardar dos veces el mismo grupo escribe las mismas filas.
+ * Un cambio de potrero guarda también el potrero de destino si es nuevo o estaba archivado, y pone en
+ * cada animal el potrero que dice su historial ya con el cambio (leído en la base, como sincronizarPotrero):
+ * si tenía un cambio con fecha posterior, sigue en ese.
  */
 export function guardarLote(l: UltimoLote) {
   return new Promise<void>((res, rej) => {
@@ -770,7 +773,8 @@ export function guardarLote(l: UltimoLote) {
       rej(e);
       return;
     }
-    const tx = db!.transaction(["animals", "events", "reminders", "meta"], "readwrite");
+    const cambio = l.tipo === CAMBIO_POTRERO;
+    const tx = db!.transaction(["animals", "events", "reminders", "meta", "potreros"], "readwrite");
     let motivo: unknown = null;
     tx.oncomplete = () => res();
     tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
@@ -783,11 +787,13 @@ export function guardarLote(l: UltimoLote) {
       }
     };
     try {
+      if (l.potrero) tx.objectStore("potreros").put(l.potrero);
       for (const e of l.eventos) {
         const g = tx.objectStore("animals").get(e.animalId);
         g.onsuccess = () => {
           const a = g.result as Animal | undefined;
-          if (!a || a.estado !== "finca") fallo(new AnimalNoDisponible(e.animalId));
+          if (!a || a.estado !== "finca") return fallo(new AnimalNoDisponible(e.animalId));
+          if (cambio) potreroSegunBase(tx, a, e.id, e);
         };
         tx.objectStore("events").put(e);
       }
@@ -799,13 +805,34 @@ export function guardarLote(l: UltimoLote) {
   });
 }
 /**
+ * Pone en el animal el potrero de su historial en la base, sin el registro `sin` y con `con` si hay
+ * (dentro de la transacción `tx`). Si no queda ningún cambio de potrero, el potrero `siNo`, o el que tiene.
+ */
+function potreroSegunBase(
+  tx: IDBTransaction,
+  a: Animal,
+  sin: string,
+  con: Evento | null,
+  siNo: string = a.potreroId,
+) {
+  const r = tx.objectStore("events").index("animalId").getAll(a.id);
+  r.onsuccess = () => {
+    const evs = (r.result as Evento[]).filter((x) => x.id !== sin);
+    if (con) evs.push(con);
+    const p = potreroSegunHistorial(a.id, evs) ?? siNo;
+    if (p !== a.potreroId) tx.objectStore("animals").put({ ...a, potreroId: p });
+  };
+}
+/**
  * Deshace el último «Registrar a varios», en una sola transacción: borra sus registros que siguen tal
  * como se guardaron y sus recordatorios sin hacer y sin cambios (lo cambiado después se queda), y quita
  * el grupo de meta. Lo revisa en la base, no en memoria. Devuelve cuántos registros y recordatorios borró.
+ * En un cambio de potrero, cada animal al que se le borró el cambio vuelve al potrero que dice su
+ * historial; si ya no le queda ningún cambio, al que tenía antes del grupo.
  */
 export function deshacerLote() {
   return new Promise<{ eventos: number; recordatorios: number }>((res, rej) => {
-    const tx = db!.transaction(["events", "reminders", "meta"], "readwrite");
+    const tx = db!.transaction(["events", "reminders", "meta", "animals"], "readwrite");
     const n = { eventos: 0, recordatorios: 0 };
     let motivo: unknown = null;
     tx.oncomplete = () => res(n);
@@ -824,6 +851,13 @@ export function deshacerLote() {
         const fila = m.result as { k: string; v: unknown } | undefined;
         if (!fila || !esUltimoLote(fila.v)) return fallo(new Error("no hay grupo que deshacer"));
         const l = fila.v;
+        const devolverPotrero = (animalId: string, sin: string) => {
+          const g = tx.objectStore("animals").get(animalId);
+          g.onsuccess = () => {
+            const a = g.result as Animal | undefined;
+            if (a) potreroSegunBase(tx, a, sin, null, l.potrerosAntes?.[animalId] ?? a.potreroId);
+          };
+        };
         const borrarSiIgual = (tabla: "events" | "reminders", x: Evento | Recordatorio) => {
           const g = tx.objectStore(tabla).get(x.id);
           g.onsuccess = () => {
@@ -833,6 +867,7 @@ export function deshacerLote() {
             tx.objectStore(tabla).delete(x.id);
             if (tabla === "events") n.eventos++;
             else n.recordatorios++;
+            if (tabla === "events" && l.tipo === CAMBIO_POTRERO) devolverPotrero(x.animalId, x.id);
           };
         };
         for (const e of l.eventos) borrarSiIgual("events", e);

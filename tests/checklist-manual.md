@@ -144,6 +144,24 @@ Datos: 5 animales en finca en el potrero «Corral» (501 a 505). Al 501, desde s
 - [ ] Texto más grande al máximo en el iPhone más angosto: cada «Arete 501 (kg)» se lee entero (sin cortes), el campo y «Usar el último peso» caben, y con el teclado abierto el campo donde se escribe se ve.
 - [ ] VoiceOver: cada campo se lee «Arete 501 (kg)», campo de texto; el botón, «Usar 412,5 kilos para Arete 501»; al tocarlo anuncia «Peso puesto: 412,5 kilos»; en Revisar cada fila dice «412,5 kilos».
 
+### Cambio de potrero a varios
+
+Datos: 3 animales en finca en «Norte» (601, 602, 603, creados hoy con ese potrero) y 1 en «La Loma» (604). La Loma alquilada: ₡10 000 por cabeza al mes, día de pago 5, «Cabezas presentes», desde el 5 del mes pasado. Pendientes → el próximo pago de La Loma dice «1 cabeza (estimado: las de hoy)» y ₡10 000.
+
+- [ ] Potreros → Norte → «Registrar a todos (3 animales en finca)» → Siguiente → «Cambio de potrero»: desaparece «Recordatorio para cada animal» y sale «A qué potrero van». «Siguiente: revisar» sin elegir: «Elige a qué potrero van.» debajo del campo.
+- [ ] La lista trae los potreros sin archivar («La Loma (alquilado)»), «Sin potrero» y «Escribir otro potrero». Con «Escribir otro potrero» sale «Nombre del potrero»; vacío: «Escribe el nombre del potrero.».
+- [ ] Elegir «La Loma (alquilado)», fecha de hoy → Revisar: «Van a La Loma (alquilado, cabezas presentes)», «3 animales» y «Qué cambia: Salen de Norte (propio): 3 → Entran a La Loma (alquilado, cabezas presentes)». «Guardar 3 cambios de potrero» → «Cambio de potrero de 3 animales a La Loma» y vuelve a Norte (0 animales en finca).
+- [ ] Pendientes: el próximo pago de La Loma dice «4 cabezas (estimado: las de hoy)» y ₡40 000 (4 × 10 000). Cada ficha (601 a 603) dice Potrero «La Loma» y en el historial «Cambio de potrero → La Loma» de hoy.
+- [ ] Otra vez con los 4 (Lista → Registrar a varios → marcar 601 a 604) → Cambio de potrero → «Escribir otro potrero» → «la loma» (en minúscula): Revisar dice «4 ya estaban en La Loma el (hoy): no se registran» y «Nadie cambia de potrero»; no hay botón de guardar. No se crea otro potrero «la loma».
+- [ ] Con otros animales en Norte (agrega dos), a La Loma con fecha antes de su «desde» (por ejemplo el 1 del mes pasado): Revisar avisa «La fecha es antes de que empiece el alquiler de La Loma (desde el …): esos días no se cobran.», pero deja guardar.
+- [ ] Pagar en Pendientes el pago vencido de La Loma; después mover a alguien a La Loma con una fecha dentro de ese período pagado: Revisar avisa «La fecha cae en un período ya pagado de La Loma: lo pagado no cambia…». Guardar: el pago no cambia y en Cuentas ese gasto dice «Con el historial de hoy daría ₡X (pagaste ₡Y)».
+- [ ] Un animal con un cambio de potrero de una fecha posterior (desde su ficha, a «Sur» la semana que viene): en el grupo con fecha de hoy, Revisar avisa «1 de estos animales tiene un cambio de potrero con fecha después del …: sigue en el potrero de ese cambio.» Al guardar, su ficha sigue diciendo «Sur».
+- [ ] Un potrero archivado (sin animales): «Escribir otro potrero» con su nombre → Revisar: «… estaba archivado: vuelve a usarse.»; al guardar ya no sale entre los archivados.
+- [ ] Deshacer: Lista → Registrar a varios → la tarjeta dice «Cambio de potrero a La Loma del (hoy), a 3 animales.» → «Deshacer ese registro en grupo» → «¿Deshacer el cambio de potrero en grupo? Se borran 3 cambios a La Loma del … y esos animales vuelven al potrero que dice su historial.» → «Deshacer»: los 3 vuelven a Norte y Pendientes otra vez «1 cabeza». Si antes se edita uno de esos cambios en su ficha, ese se queda y la pregunta lo dice.
+- [ ] Doble toque rápido en «Guardar N cambios de potrero»: un solo cambio por animal y, si el potrero era nuevo, un solo potrero.
+- [ ] Texto más grande al máximo en el iPhone más angosto: el paso 2 con «Nombre del potrero» y Revisar con «Qué cambia» y los avisos caben sin salirse por la derecha.
+- [ ] VoiceOver: «A qué potrero van», botón emergente; el error se lee con su campo; en Revisar, «Qué cambia» es un encabezado.
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).
