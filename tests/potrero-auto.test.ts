@@ -2,16 +2,21 @@
 // «Cambio de potrero» automático desde el formulario de animal: se registra solo si el potrero cambió
 // (animal nuevo con potrero, o uno distinto al que tenía), con fecha de hoy, y nunca si no cambió.
 // Así el historial dice desde cuándo está cada animal en su potrero (lo usarán los alquileres).
-import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { dibujada, ir, montarApp } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S } from "../src/state";
 import { today } from "../src/lib/dates";
 import { potreroAlGuardar } from "../src/db/repo";
-import { filas, hastaQue } from "./helpers";
+import { fijarDia, filas, hastaQue } from "./helpers";
 import type { Animal, Evento } from "../src/model/types";
 
 beforeAll(montarApp);
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 beforeEach(montarApp);
 afterEach(() => cerrarHojas());
 

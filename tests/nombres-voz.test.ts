@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 // Lo que VoiceOver lee de cada control: nombres claros, estado de filtros y pestañas, números con
 // contexto, íconos callados.
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { montarApp, ir } from "./a11y-entorno";
-import { hastaQue } from "./helpers";
+import { fijarDia, hastaQue } from "./helpers";
 import { progresoHTML, montarProgreso } from "../src/ui/progreso";
 import INDEX from "../index.html?raw";
 
-beforeEach(montarApp);
+// Los recordatorios del ejemplo tienen fechas fijas (r1 vence el 20 dic 2026): con el reloj real,
+// el conteo y los grupos de Pendientes cambiaban solos ese día. El 15 dic, r3 y r4 están vencidos
+// y r1 cae en «Próximos 7 días».
+beforeEach(async () => {
+  fijarDia(2026, 12, 15);
+  await montarApp();
+});
+afterEach(() => vi.useRealTimers());
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Nombre accesible sencillo: aria-label, o el texto (con lo solo-lector incluido). */
 const nombre = (el: HTMLElement) =>

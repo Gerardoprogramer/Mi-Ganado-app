@@ -20,7 +20,7 @@ import { combinarCategorias } from "../model/cuentas";
 import { animalEnDosVentas, conVentas } from "../model/ventas";
 import { conTrabajo } from "../lib/ocupado";
 import { db, enTransaccion } from "../db/idb";
-import { diasDesde, fmt, today } from "../lib/dates";
+import { diasDesde, fmt, today, ymd } from "../lib/dates";
 import { $, esc, closestFrom } from "../lib/dom";
 import { plural } from "../lib/text";
 import { procesarFoto } from "../photos/process";
@@ -306,7 +306,10 @@ export function hojaRestaurarHTML(data: { animals: unknown[]; photos: unknown[];
   // String() y Number() sobran según los tipos, pero el dato viene de un archivo: si algo raro pasara
   // la validación, la hoja muestra «NaN» en vez de romperse (tests/restaurar-hoja.test.ts).
   /* oxlint-disable typescript/no-unnecessary-type-conversion */
-  const f = String(data.fecha || "").slice(0, 10),
+  // La fecha del archivo es un instante UTC (toISOString): el día se toma en la hora del celular.
+  // Cortar el texto daba el día UTC, uno de más para un respaldo hecho de 18:00 a 23:59 en Costa Rica.
+  const t = Date.parse(String(data.fecha || "")),
+    f = Number.isFinite(t) ? ymd(new Date(t)) : "",
     cuando = /^\d{4}-\d{2}-\d{2}$/.test(f) ? " Respaldo del " + fmt(f) + "." : "";
   return (
     '<h3>Restaurar respaldo</h3><p class="hoja-sub">' +

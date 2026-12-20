@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Lo que la app deja escribir tiene que poder restaurarse después: los topes de los campos (largo de
 // los textos, fechas y números) no pueden pasar los del validador del respaldo (backup/validar.ts).
-import { beforeAll, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { montarApp } from "./a11y-entorno";
 import { viewForm } from "../src/views/form";
 import { eventSheetHTML } from "../src/sheets/event";
@@ -10,8 +10,14 @@ import { editFotoHTML } from "../src/ui/lightbox";
 import { validarRespaldo } from "../src/backup/validar";
 import { addDays, addMonths, today } from "../src/lib/dates";
 import type { AnimalConTexto, EventoConTexto, Foto, Recordatorio } from "../src/model/types";
+import { fijarDia } from "./helpers";
 
 beforeAll(montarApp);
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 
 const caja = (html: string) => {
   const d = document.createElement("div");

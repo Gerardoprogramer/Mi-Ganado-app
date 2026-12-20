@@ -8,12 +8,17 @@ import { ir, marcaDibujo, montarApp, tocar } from "./a11y-entorno";
 import { cerrarHojas } from "../src/ui/sheet";
 import { S, ui } from "../src/state";
 import { today } from "../src/lib/dates";
-import { filas, hastaQue, hojas } from "./helpers";
+import { fijarDia, filas, hastaQue, hojas } from "./helpers";
 import { ERROR_CENTIMOS } from "../src/model/cuentas";
 import { FALTA_CATEGORIA, CATEGORIA_REPETIDA } from "../src/sheets/movimiento";
 import { AVISO_CUENTAS } from "../src/views/ajustes";
 
 beforeAll(montarApp);
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 beforeEach(montarApp);
 afterEach(() => {
   cerrarHojas();

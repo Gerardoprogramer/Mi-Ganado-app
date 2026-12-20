@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { db, setDB, openDB } from "../src/db/idb";
 import type { Tabla, Tablas } from "../src/model/types";
@@ -41,3 +42,13 @@ export async function hastaQue(cond: () => unknown, que: string, ms = 3000): Pro
 export const hojaAbierta = () => document.querySelector(".overlay .sheet");
 /** Cuántas hojas hay abiertas. */
 export const hojas = () => document.querySelectorAll(".overlay").length;
+
+/**
+ * Congela la fecha del sistema a mediodía local del día dado (mes de 1 a 12). Solo Date: los
+ * temporizadores siguen de verdad y hastaQue mide con performance.now(). Una prueba que depende de
+ * «hoy» lo fija en vez de usar el reloj real: con datos de fechas fijas, el reloj real la rompe el
+ * día que llega esa fecha, y cerca de medianoche «hoy» puede cambiar a mitad de la prueba.
+ * Se suelta con vi.useRealTimers().
+ */
+export const fijarDia = (anio: number, mes: number, dia: number) =>
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(anio, mes - 1, dia, 12) });
