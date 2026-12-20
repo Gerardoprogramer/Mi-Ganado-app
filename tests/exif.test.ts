@@ -1,10 +1,16 @@
 // Fecha de la toma desde el EXIF de un JPEG. El lector es a mano y acotado: con archivos truncados,
 // basura o valores falsos devuelve null y nunca lanza. Sin fecha, se usa lastModified.
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BYTES_EXIF, fechaDeTexto, fechaExif, fechaExifDeBytes } from "../src/photos/exif";
 import { fechaDe } from "../src/photos/intake";
 import { today } from "../src/lib/dates";
+import { fijarDia } from "./helpers";
 
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 const HOY = "2026-12-16";
 
 interface Entrada {

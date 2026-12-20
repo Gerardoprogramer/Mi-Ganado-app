@@ -10,12 +10,17 @@ import { cerrarHojas } from "../src/ui/sheet";
 import { S, ui, loadAll } from "../src/state";
 import { put } from "../src/db/idb";
 import { today } from "../src/lib/dates";
-import { filas, hastaQue } from "./helpers";
+import { fijarDia, filas, hastaQue } from "./helpers";
 import { ERROR_CENTIMOS } from "../src/model/cuentas";
 import { ERROR_MILES_PESO, gastoDeCompra } from "../src/model/ventas";
 import type { Animal } from "../src/model/types";
 
 beforeAll(montarApp);
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 beforeEach(montarApp);
 afterEach(() => {
   ui.venta = null;

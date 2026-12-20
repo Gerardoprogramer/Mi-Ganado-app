@@ -1,9 +1,10 @@
 // Consultas sobre la copia en memoria (S): fotos en orden, portada, nombre en pantalla y pendientes.
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { S } from "../src/state";
 import { byId, coverOf, nombreA, pendientes, photosOf, urgentes } from "../src/model/queries";
 import { addDays, today } from "../src/lib/dates";
 import type { Animal, Foto, Recordatorio } from "../src/model/types";
+import { fijarDia } from "./helpers";
 
 const animal = (o: Partial<Animal>): Animal => ({
   id: "a",
@@ -43,6 +44,11 @@ const rec = (id: string, animalId: string, fecha: string, hecho = false): Record
   creado: 1,
 });
 
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   S.animals = [];
   S.photos = [];

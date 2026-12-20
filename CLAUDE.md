@@ -64,7 +64,8 @@ tests/                  Vitest + fake-indexeddb; fixtures/respaldo-v1.json, resp
                         respaldos-prueba.test.ts (los respaldos grandes de respaldos-prueba/, solo local con RESPALDOS_PRUEBA=1);
                         ciclo-completo.test.ts (datos de todo tipo: exportar, borrar todo, restaurar y comparar cada tabla fila por fila; combinar sin duplicar; el mismo archivo como .zip);
                         a11y-entorno.ts (la app en jsdom con datos de ejemplo; `dibujada(hash)` y `marcaDibujo()` dicen si la pantalla ya se volvió a dibujar) y a11y.test.ts (axe-core en cada pantalla y hoja);
-                        helpers.ts (`filas`, y `hastaQue(condición, qué)`: espera con tope de 3 s y dice qué no pasó);
+                        helpers.ts (`filas`, `hastaQue(condición, qué)`: espera con tope de 3 s y dice qué no pasó, y `fijarDia`: «hoy» fijo);
+                        zona-horaria.ts (globalSetup: TZ de Costa Rica) y zona-horaria.test.ts (falla si no es UTC−6);
                         contraste, estilos y letra revisan el CSS como texto (contraste WCAG, 44 px, 16 px en campos, topes de letra)
 e2e/                    Playwright: la app compilada en pantalla de iPhone y de Android. ayudas.ts (abrir con fecha fija, llenar,
                         registrar, anotar un gasto, respaldar), vigilar.ts (cargas de inyección y qué cuenta como «se ejecutó»), fixtures/ (JPEG reales);
@@ -427,6 +428,13 @@ npm run preview   # sirve dist/ en http://localhost:4173, con service worker
 Netlify corre `npm run build` y publica `dist/` (ver `netlify.toml`).
 
 Esperas en Vitest: una prueba espera una condición real con `hastaQue` (la pantalla dibujada, la hoja abierta o cerrada, el dato en la base), nunca un número fijo de vueltas. Si la acción recarga datos, se espera también el dibujo (`marcaDibujo`/`dibujada`): `loadAll()` llena `S` tabla por tabla, y una recarga que sigue corriendo pisa los datos de la prueba siguiente. Una sola vuelta (`tanda`) queda solo para revisar que algo **no** pasó.
+
+Fechas y reloj (regla):
+
+- La app usa siempre la fecha local del celular: `today()` y `ymd()` de `lib/dates.ts` (`getFullYear`, `getMonth`, `getDate`). Un instante guardado como ISO (la `fecha` del respaldo, `lastBackup`) se pasa a día local con `ymd(new Date(iso))` o `diasDesde`, nunca con `.slice(0, 10)`: eso da el día UTC, uno de más de 18:00 a 23:59 en Costa Rica.
+- `toISOString()` y `getUTC*` solo donde el formato pide UTC: la `fecha` de `datos.json`, `lastBackup` y la fecha y hora de las entradas del ZIP (`backup/zip.ts`).
+- Las pruebas fijan el reloj (`fijarDia(año, mes, día)` de `tests/helpers.ts`, mediodía local, solo `Date`; `vi.useRealTimers()` al final) en vez de usar el reloj real: con datos de fechas fijas, el reloj real rompe la prueba el día que llega esa fecha, y cerca de medianoche «hoy» cambia a mitad de la prueba.
+- Vitest corre siempre con la hora de Costa Rica: `tests/zona-horaria.ts` (globalSetup en `vite.config.ts`) pone `TZ=America/Costa_Rica` antes de crear los workers, también en el CI (que está en UTC), y `tests/zona-horaria.test.ts` falla si no se aplicó (offset distinto de 360).
 
 Cobertura: el tope de 90 % (sentencias, ramas, funciones y líneas) es solo para la lógica de datos, `src/{db,backup,model,lib,photos}` en conjunto, y para `restore.ts`, `export.ts`, `intake.ts` e `idb.ts` por separado. Las pantallas no llevan tope: las cubren los e2e, que no cuentan en la cobertura de Vitest.
 

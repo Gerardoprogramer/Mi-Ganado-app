@@ -2,7 +2,7 @@
 // Recibir fotos de la cámara o la galería, desde los campos de archivo de index.html: al borrador del
 // animal nuevo o a un animal ya guardado, con la fecha de cada una y los mensajes si alguna falla.
 // La foto no se recodifica (jsdom no tiene canvas): las que se llaman «heic» fallan como en Android.
-import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const repo = vi.hoisted(() => ({ falla: false }));
 vi.mock("../src/photos/process", async (orig) => {
@@ -27,7 +27,7 @@ vi.mock("../src/db/repo", async (orig) => {
 
 import { ir, montarApp } from "./a11y-entorno";
 import { hayTrabajo } from "../src/lib/ocupado";
-import { filas, hastaQue } from "./helpers";
+import { fijarDia, filas, hastaQue } from "./helpers";
 import { ui } from "../src/state";
 import { today } from "../src/lib/dates";
 import { initPhotoInputs } from "../src/photos/intake";
@@ -59,6 +59,11 @@ beforeAll(async () => {
   await montarApp();
   initPhotoInputs();
 });
+// «Hoy» fijo: la prueba compara con today() y no depende del reloj real (ni de la medianoche).
+beforeEach(() => {
+  fijarDia(2026, 12, 15);
+});
+afterEach(() => vi.useRealTimers());
 beforeEach(async () => {
   await montarApp();
   cerrarHojas();

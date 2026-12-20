@@ -65,6 +65,8 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     environment: "node",
     setupFiles: ["tests/setup.ts"],
+    // Hora de Costa Rica en todas las pruebas, también en el CI (que corre en UTC).
+    globalSetup: ["tests/zona-horaria.ts"],
     // Sin esto Vitest entrega vacío el CSS, también con ?raw (tests/estilos.test.ts lo lee).
     css: true,
     // npm run test:coverage. El tope es solo para la lógica de datos (en conjunto y en los archivos
