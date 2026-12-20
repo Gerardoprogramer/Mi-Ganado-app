@@ -179,14 +179,20 @@ test("Cuentas → Reportes: por mes, ventas, alquileres y ganancia por animal, c
     await expect(app.locator("h2")).toHaveText(["Resultado por mes", "Alquileres"]);
     await expect(app.locator(".resumen.mes h3")).toHaveText(["Febrero de 2026"]);
     await app.getByRole("button", { name: "Volver a Cuentas" }).click();
+    // El hash cambia antes de que Cuentas se dibuje: se espera su título, no la URL.
+    await expect(titulo(page)).toHaveText("Cuentas");
     await expect(page).toHaveURL(/#cuentas$/);
     await expect(app.getByLabel("Desde")).toHaveValue("2026-02-01");
-    await expect(page.locator(".resumen")).toContainText("Ingresos" + colones(50000));
+    await expect(app.getByRole("region", { name: "Resumen", exact: true })).toContainText(
+      "Ingresos" + colones(50000),
+    );
   });
 
   await test.step("con la letra al máximo en 320 px, nada se sale de la pantalla", async () => {
     await app.getByRole("button", { name: "Este año" }).click();
     await app.getByRole("link", { name: "Reportes del período" }).click();
+    // Se mide Reportes, no Cuentas: primero que esté dibujada.
+    await expect(titulo(page)).toHaveText("Reportes");
     await page.setViewportSize({ width: 320, height: 740 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "53px";

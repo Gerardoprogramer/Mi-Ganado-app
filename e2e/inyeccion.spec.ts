@@ -193,6 +193,8 @@ for (const sinCSP of [false, true]) {
           await revisar(page, "pantalla de un potrero alquilado", dialogos);
           await fp.getByRole("button", { name: "Guardar" }).click();
           await expect(page).toHaveURL(/#potreros$/);
+          // revisar() mira el DOM de ese momento: primero que Potreros esté dibujada.
+          await expect(titulo(page)).toHaveText("Potreros");
           await revisar(page, "Potreros con uno alquilado", dialogos);
           await pestana(page, "Pendientes");
           await revisar(page, "Pendientes con alquiler", dialogos);
@@ -343,6 +345,7 @@ for (const sinCSP of [false, true]) {
           // La línea de la venta abre la ficha: «Detalle (salida)» es el comprador.
           await ficha.locator(".lista-revisar a.row").first().click();
           await expect(page).toHaveURL(/#animal-/);
+          await expect(page.locator(".acts-ficha")).toBeVisible();
           await revisar(page, "ficha de animal vendido en una venta", dialogos);
           await seVeTalCual(
             page,
@@ -359,6 +362,7 @@ for (const sinCSP of [false, true]) {
           // Reportes del mes: la venta (comprador), el alquiler (potrero) y la ganancia (arete).
           await page.getByRole("link", { name: "Reportes del período" }).click();
           await expect(page).toHaveURL(/#reportes$/);
+          await expect(titulo(page)).toHaveText("Reportes");
           await revisar(page, "Reportes", dialogos);
           await seVeTalCual(page, "Reportes", "Comprador", c("comprador"));
           await seVeTalCual(page, "Reportes", "Potrero alquilado", c("potreroNuevo"));

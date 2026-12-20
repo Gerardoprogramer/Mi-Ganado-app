@@ -164,6 +164,8 @@ test("vacunar a los 3 de un potrero con recordatorio, verlo en fichas y Pendient
       document.documentElement.style.fontSize = "53px";
     });
     await app.getByRole("link", { name: /^Registrar a todos/ }).click();
+    // Se mide el paso 1, no el potrero: primero que esté dibujado.
+    await expect(app.locator(".top .sub")).toHaveText("Paso 1 de 3: Elegir animales");
     await cabeEnPantalla(page, "paso 1");
     await app.getByRole("button", { name: "Siguiente: qué registrar" }).first().click();
     await app.getByText("En unos días").click();

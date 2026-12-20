@@ -92,7 +92,9 @@ test("venta de 3 animales: elegir, pesos y precios, revisar, guardar, ver en Cue
     const venta = app.locator(".lista-movs .row").filter({ hasText: "Venta de animales" });
     await expect(venta).toContainText("3 animales · Subasta Upala");
     await expect(venta).toContainText("₡1\u00a0544\u00a0976");
-    await expect(page.locator(".resumen")).toContainText("Ingresos₡1\u00a0544\u00a0976");
+    await expect(app.getByRole("region", { name: "Resumen", exact: true })).toContainText(
+      "Ingresos₡1\u00a0544\u00a0976",
+    );
     // Vendido: en la lista sale con el filtro «Vendidos».
     await page.goto("./#");
     await page.getByRole("button", { name: "Vendidos" }).click();

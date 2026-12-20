@@ -134,7 +134,9 @@ test("potrero alquilado → pago en Pendientes → pagar → gasto en Cuentas (p
       .filter({ hasText: "El Bajo" });
     await expect(bajo).toContainText("1 cabeza");
     await expect(bajo).toContainText(colones(12000));
-    await expect(page.locator(".resumen")).toContainText("Gastos" + colones(totalLoma + 12000));
+    await expect(page.getByRole("region", { name: "Resumen", exact: true })).toContainText(
+      "Gastos" + colones(totalLoma + 12000),
+    );
   });
 
   await test.step("con pagos, el potrero no se borra: dice por qué y qué hacer", async () => {
