@@ -45,6 +45,9 @@ export default defineConfig({
         // Todo lo que la app necesita para abrir sin internet.
         globPatterns: ["**/*.{js,css,html,png}"],
         navigateFallback: "index.html",
+        // AVISOS-TERCEROS.txt no entra al precache (no es js, css, html ni png) y al abrirlo se pide al
+        // servidor: sin esto, el service worker respondería con la app en vez del archivo.
+        navigateFallbackDenylist: [/^\/AVISOS-TERCEROS\.txt$/],
         cleanupOutdatedCaches: true,
         skipWaiting: false,
         clientsClaim: true,

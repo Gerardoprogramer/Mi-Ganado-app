@@ -157,4 +157,4 @@ El detalle de cada tabla, del formato del respaldo y de las reglas está en [CLA
 
 El código es de licencia [MIT](LICENSE): Copyright (c) 2026 Gerardo Martínez. Se puede usar, copiar y modificar, siempre que se conserve ese aviso.
 
-La app publicada incluye código de terceros, también MIT: el service worker (`sw.js` y `workbox-*.js`) lo genera Workbox, Copyright 2018 Google LLC. Las herramientas de desarrollo no se publican con la app.
+La app publicada incluye código de terceros, también MIT: el service worker (`sw.js` y `workbox-*.js`) lo genera Workbox (Copyright 2018 Google LLC), y Vite agrega al inicio del JS un polyfill de `modulepreload` (Copyright (c) 2019-present, VoidZero Inc. and Vite contributors). Sus avisos y licencias completos están en [`public/AVISOS-TERCEROS.txt`](public/AVISOS-TERCEROS.txt), que se publica tal cual en https://ganado.gerardomartinez.dev/AVISOS-TERCEROS.txt. Ese archivo no entra al precache del service worker (no es js, css, html ni png) y el service worker lo deja pasar al servidor en vez de responder con la app. Las herramientas de desarrollo no se publican con la app.
