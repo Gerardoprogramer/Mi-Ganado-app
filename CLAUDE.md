@@ -34,8 +34,9 @@ Proyecto Vite + TypeScript (`strict`), sin framework de interfaz. Las vistas arm
 
 ```
 index.html              esqueleto: meta, main#app (la única región «main»), #tabs, inputs de archivo, #toast
-README.md               para personas: qué es, instalar en iPhone y Android, respaldos, desarrollar, publicar, decisiones
-public/                 íconos y sw-transicion.js (se copian tal cual a dist/)
+README.md               para personas: qué es, instalar en iPhone y Android, respaldos, desarrollar, publicar, decisiones, licencia
+LICENSE                 MIT, Copyright (c) 2026 Gerardo Martínez (también "license" en package.json). El sw.js publicado lleva Workbox (MIT, Google): lo dice el README
+public/                 íconos, sw-transicion.js y AVISOS-TERCEROS.txt (avisos MIT de Workbox y del polyfill de Vite que van en dist/; si entra otro código de terceros a dist/, se agrega ahí) (se copian tal cual a dist/)
 src/
   main.ts               arranque: abre la base, carga, primer render, registra el SW
   pwa.ts                registro de sw.js, versión nueva (revisar, Actualizar) y borrado de la caché vieja "mi-ganado-v1"
@@ -89,7 +90,7 @@ netlify.toml            build, carpeta dist, Node 22 y cabeceras de caché
 - Patrón general: cada cambio escribe en IndexedDB, actualiza `S` (a menudo con `loadAll()`) y llama a `requestRender(true)` (`true` = conservar el scroll). Los módulos no importan el router: `router.ts` registra `render` con `onRender`.
 - Fotos: completa 1400 px (JPEG 0.78) en la tabla `full`; miniatura 360 px (JPEG 0.7) en `photos`. Cada imagen se suelta al terminar (`close()`, `revokeObjectURL`, canvas a 0×0: Safari tiene tope de memoria para canvas). Si de varias fotos alguna no se puede abrir (por ejemplo HEIC en Chrome de Android), se guardan las demás y se dice cuántas fallaron.
 - Manifiesto: `manifest.ts`, que `vite.config.ts` escribe como `manifest.json` (`id: "/"`, nombre, colores `#2f6b3a` y `#f5f1e6`, `standalone`, vertical, íconos 192 y 512 `any` y uno `maskable` aparte con el dibujo dentro del círculo seguro). No cambiar el `id`: Android vería otra app.
-- Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`. Versión nueva (modo `prompt`, sin `skipWaiting`):
+- Service worker: `sw.js` generado por Workbox (`generateSW`). Pre-cachea index.html, JS, CSS, íconos y manifiesto; sin conexión, toda navegación responde con `index.html`, salvo `/AVISOS-TERCEROS.txt` (`navigateFallbackDenylist`: se pide al servidor; no está en el precache). Versión nueva (modo `prompt`, sin `skipWaiting`):
   - se revisa al abrir y al volver a la app (como mucho cada hora); se descarga y queda esperando;
   - aviso «Hay una versión nueva de Mi Ganado» con **Más tarde** y **Actualizar**. Actualizar manda `SKIP_WAITING` y recarga una vez cuando la versión nueva ya manda;
   - nunca se recarga sola. El aviso no sale con un respaldo, una restauración o fotos en curso (`lib/ocupado.ts`), con una hoja abierta, el visor, el formulario de animal, la pantalla de venta o la de registrar a varios;

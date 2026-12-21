@@ -47,3 +47,33 @@ test("abierta una vez con internet, abre y guarda sin señal", async ({
   await context.setOffline(false);
   expect(errores, "Errores de JavaScript en la página").toEqual([]);
 });
+
+test("los avisos de terceros se sirven como texto aunque el service worker mande, y no entran al precache", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === "webkit",
+    "WebKit: la caché del service worker no pasa por la ruta de prueba",
+  );
+  await abrirApp(page);
+  await pestana(page, "Respaldo");
+  await expect(page.getByText("✓ Lista para usar sin internet.")).toBeVisible({ timeout: 30_000 });
+  // Con el service worker al mando: abrir el archivo da el texto, no la app (navigateFallbackDenylist).
+  const r = await page.goto("./AVISOS-TERCEROS.txt");
+  expect(r!.headers()["content-type"]).toMatch(/^text\/plain/);
+  await expect(page.locator("body")).toContainText("Copyright 2018 Google LLC");
+  await expect(page.locator("body")).toContainText("VoidZero Inc. and Vite contributors");
+  // No está en el precache: la app sin internet sigue igual que antes.
+  const enCache = await page.evaluate(async () => {
+    const urls: string[] = [];
+    for (const k of await caches.keys())
+      for (const q of await (await caches.open(k)).keys()) urls.push(q.url);
+    return urls;
+  });
+  expect(enCache.some((u) => u.includes("index.html"))).toBe(true);
+  expect(enCache.some((u) => u.includes("AVISOS-TERCEROS"))).toBe(false);
+  // Otra dirección cualquiera sigue abriendo la app (el respaldo de navegación no cambió).
+  await page.goto("./cualquier-cosa");
+  await expect(page.getByRole("heading", { level: 1, name: "Mi Ganado" })).toBeVisible();
+});
