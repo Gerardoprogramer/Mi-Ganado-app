@@ -34,7 +34,8 @@ Proyecto Vite + TypeScript (`strict`), sin framework de interfaz. Las vistas arm
 
 ```
 index.html              esqueleto: meta, main#app (la única región «main»), #tabs, inputs de archivo, #toast
-README.md               para personas: qué es, instalar en iPhone y Android, respaldos, desarrollar, publicar, decisiones
+README.md               para personas: qué es, instalar en iPhone y Android, respaldos, desarrollar, publicar, decisiones, licencia
+LICENSE                 MIT, Copyright (c) 2026 Gerardo Martínez (también "license" en package.json). El sw.js publicado lleva Workbox (MIT, Google): lo dice el README
 public/                 íconos y sw-transicion.js (se copian tal cual a dist/)
 src/
   main.ts               arranque: abre la base, carga, primer render, registra el SW
