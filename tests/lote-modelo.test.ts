@@ -153,17 +153,17 @@ describe("elegir animales", () => {
 });
 
 describe("qué registrar (paso 2)", () => {
-  test("los tipos de esta versión: salud, peso y notas, sin cambio de potrero, monta ni parto", () => {
+  test("los tipos: salud, peso, cambio de potrero y notas, sin monta ni parto", () => {
     expect([...TIPOS_LOTE]).toEqual([
       "Vacuna",
       "Inyección / medicina",
       "Desparasitación",
       "Tratamiento",
       "Peso",
+      "Cambio de potrero",
       "Nota",
     ]);
-    for (const t of ["Cambio de potrero", "Servicio / monta", "Parto", ""])
-      expect(esTipoLote(t)).toBe(false);
+    for (const t of ["Servicio / monta", "Parto", ""]) expect(esTipoLote(t)).toBe(false);
   });
   test("todo bien: sin errores", () => {
     expect(revisarDatos(listo())).toEqual({});

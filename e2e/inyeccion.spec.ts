@@ -281,6 +281,17 @@ for (const sinCSP of [false, true]) {
           await ficha.getByRole("button", { name: "Siguiente: revisar" }).click();
           await revisar(page, "registrar a varios · revisar pesos", dialogos);
           await seVeTalCual(page, "registrar a varios · revisar pesos", "Nombre", c("nombre"));
+          // Cambio de potrero: los potreros en la lista del destino y en «Qué cambia».
+          await ficha.getByRole("button", { name: "Volver al paso anterior" }).click();
+          await ficha.getByText("Cambio de potrero", { exact: true }).click();
+          await ficha.getByLabel("A qué potrero van").selectOption({ label: "Sin potrero" });
+          await revisar(page, "registrar a varios · cambio de potrero", dialogos);
+          await ficha.getByRole("button", { name: "Siguiente: revisar" }).click();
+          await revisar(page, "registrar a varios · revisar cambio de potrero", dialogos);
+          await expect(
+            ficha.locator(".efecto-cambio p"),
+            "[registrar a varios · revisar cambio de potrero] el potrero no sale tal cual",
+          ).toContainText("Salen de " + c("potreroNuevo") + " (");
           await page.goto("./#");
           await tocarEnHoja(page, "Salir");
         });

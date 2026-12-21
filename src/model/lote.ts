@@ -4,26 +4,43 @@
 // Cada animal recibe un registro normal de `events` (y su recordatorio en `reminders`): la ficha, el
 // historial y Pendientes los ven igual que uno hecho a mano. El último grupo queda en meta "ultimoLote"
 // (no va en el respaldo) para poder deshacerlo.
+// Un cambio de potrero en grupo es un «Cambio de potrero» normal por animal: el alquiler lo cobra igual
+// que uno hecho en la ficha. Los que ya están en el potrero de destino en esa fecha se saltan.
 import { addDays, parse, ymd } from "../lib/dates";
 import { cortar, norm } from "../lib/text";
 import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
 import { MAX_REPETIR_DIAS } from "./constants";
 import { leerPeso } from "./ventas";
-import type { Animal, Evento, Fecha, Recordatorio, Sexo, UltimoLote } from "./types";
+import { resolverPotrero } from "./potreros";
+import type {
+  Animal,
+  Evento,
+  Fecha,
+  PagoAlquiler,
+  Potrero,
+  Recordatorio,
+  Sexo,
+  UltimoLote,
+} from "./types";
 
 export type { UltimoLote };
 
-/** Tipos que se registran a varios en esta versión (el cambio de potrero viene después). */
+/** Tipos que se registran a varios (Servicio / monta y Parto, no: son de un animal). */
 export const TIPOS_LOTE = [
   "Vacuna",
   "Inyección / medicina",
   "Desparasitación",
   "Tratamiento",
   "Peso",
+  "Cambio de potrero",
   "Nota",
 ] as const;
 /** El tipo con un peso distinto por animal (y sin recordatorio). */
 export const PESO = "Peso";
+/** El tipo que lleva a todos a un potrero (y sin recordatorio). Igual a CAMBIO_POTRERO de db/repo.ts. */
+export const CAMBIO = "Cambio de potrero";
+/** Tipos sin recordatorio en el grupo. */
+export const sinRecordatorio = (tipo: string) => tipo === PESO || tipo === CAMBIO;
 export type TipoLote = (typeof TIPOS_LOTE)[number];
 export const esTipoLote = (t: string): t is TipoLote =>
   (TIPOS_LOTE as readonly string[]).includes(t);
@@ -38,6 +55,9 @@ export interface FiltroLote {
 export const SIN_POTRERO = "~sin";
 
 export type ModoRecordatorio = "no" | "dias" | "fecha";
+
+/** Valor del potrero de destino cuando se escribe uno (nuevo o que ya existe con otras mayúsculas). */
+export const POTRERO_ESCRITO = "~escrito";
 
 /** Lo que se va escribiendo en #registrar, tal cual, hasta guardar o salir. */
 export interface BorradorLote {
@@ -54,6 +74,17 @@ export interface BorradorLote {
   fechaRec: string;
   /** Peso escrito para cada animal, tal cual (solo cuenta con el tipo Peso). */
   pesos: Record<string, string>;
+  /**
+   * Cambio de potrero: a dónde van. "" sin elegir, SIN_POTRERO, POTRERO_ESCRITO (el nombre va en
+   * `potreroTexto`) o el id de un potrero.
+   */
+  destino: string;
+  potreroTexto: string;
+  /**
+   * El potrero nuevo que se escribió, hecho una sola vez por nombre: guardar dos veces no crea dos
+   * potreros iguales.
+   */
+  potreroNuevo: Potrero | null;
   /**
    * Ids del registro y del recordatorio de cada animal, hechos una sola vez: si «Guardar» corre dos
    * veces, la segunda escribe las mismas filas encima y no repite nada.
@@ -76,6 +107,9 @@ export function borradorLote(hoy: string, ids: string[] = [], potrero = ""): Bor
     dias: "",
     fechaRec: "",
     pesos: {},
+    destino: "",
+    potreroTexto: "",
+    potreroNuevo: null,
     claves: {},
     tocado: false,
   };
@@ -182,6 +216,8 @@ export interface ErroresLote {
   detalle?: string;
   dias?: string;
   fechaRec?: string;
+  destino?: string;
+  potreroTexto?: string;
 }
 /** Revisa el paso 2. */
 export function revisarDatos(b: BorradorLote): ErroresLote {
@@ -190,8 +226,15 @@ export function revisarDatos(b: BorradorLote): ErroresLote {
   if (!esFechaValida(b.fecha)) e.fecha = "Elige la fecha del registro.";
   if (b.detalle.trim().length > LIMITES.evento.detalle) e.detalle = "El detalle es muy largo.";
   if (b.tipo === "Nota" && !b.detalle.trim()) e.detalle = "Escribe la nota.";
-  // El peso no lleva recordatorio: lo que diga esa parte (escondida) no cuenta.
-  if (b.tipo === PESO) return e;
+  if (b.tipo === CAMBIO) {
+    const t = b.potreroTexto.trim();
+    if (!b.destino) e.destino = "Elige a qué potrero van.";
+    else if (b.destino === POTRERO_ESCRITO && !t) e.potreroTexto = "Escribe el nombre del potrero.";
+    else if (b.destino === POTRERO_ESCRITO && t.length > LIMITES.potrero.nombre)
+      e.potreroTexto = "El nombre es muy largo.";
+  }
+  // El peso y el cambio de potrero no llevan recordatorio: lo que diga esa parte (escondida) no cuenta.
+  if (sinRecordatorio(b.tipo)) return e;
   if (b.recordatorio === "dias") {
     const t = b.dias.trim();
     const n = /^\d+$/.test(t) ? Number(t) : NaN;
@@ -209,7 +252,7 @@ export const sinErrores = (e: ErroresLote) => Object.keys(e).length === 0;
 
 /** Fecha del recordatorio de cada animal, o null si no lleva (o si el paso 2 tiene errores). */
 export function fechaRecordatorio(b: BorradorLote): Fecha | null {
-  if (!sinErrores(revisarDatos(b)) || b.tipo === PESO) return null;
+  if (!sinErrores(revisarDatos(b)) || sinRecordatorio(b.tipo)) return null;
   if (b.recordatorio === "dias") return addDays(b.fecha, Number(b.dias.trim()));
   if (b.recordatorio === "fecha") return b.fechaRec;
   return null;
@@ -235,8 +278,10 @@ export function armarLote(
   animals: Animal[],
   ahora: number,
   nuevoId: () => string,
+  datos?: DatosCambio,
 ): UltimoLote {
   if (!sinErrores(revisarDatos(b))) throw new Error("registro en grupo con errores");
+  if (b.tipo === CAMBIO) return armarCambio(b, animals, ahora, nuevoId, datos);
   const p = b.tipo === PESO ? revisarPesos(b, animals) : null;
   if (p && (p.errores.length || !p.con.size)) throw new Error("registro en grupo con errores");
   const ids = p ? [...p.con.keys()] : elegidosEnFinca(b, animals);
@@ -277,10 +322,31 @@ export function revisarLote(l: UltimoLote) {
   };
   if (!l.eventos.length) mal("sin registros");
   if (!esTipoLote(l.tipo) || !esFechaValida(l.fecha)) mal("tipo o fecha");
+  const cambio = l.tipo === CAMBIO,
+    destino = l.eventos[0].potreroId;
+  if (cambio) {
+    if (l.recordatorios.length) mal("recordatorio");
+    const antes = l.potrerosAntes;
+    if (!antes || typeof antes !== "object") mal("potreros de antes");
+    for (const e of l.eventos) if (typeof antes![e.animalId] !== "string") mal("potreros de antes");
+    const p = l.potrero;
+    if (p) {
+      const n = p.nombre;
+      if (
+        p.id !== destino ||
+        p.archivado ||
+        !n ||
+        n !== n.trim() ||
+        n.length > LIMITES.potrero.nombre
+      )
+        mal("potrero");
+    }
+  } else if (l.potrerosAntes !== undefined || l.potrero) mal("potreros");
   const animales = new Set<string>();
   for (const e of l.eventos) {
     if (e.tipo !== l.tipo || e.fecha !== l.fecha) mal("registro distinto");
-    if (e.detalle.length > LIMITES.evento.detalle || e.potreroId) mal("registro");
+    if (e.detalle.length > LIMITES.evento.detalle) mal("registro");
+    if (cambio ? e.potreroId !== destino : e.potreroId) mal("registro");
     if (l.tipo === PESO) {
       const d = leerPeso(e.peso).decimas;
       if (d === undefined || e.peso !== pesoGuardado(d)) mal("peso");
@@ -413,4 +479,185 @@ export function ultimosPesos(events: Evento[]) {
     if (d !== undefined) r.set(e.animalId, { decimas: d, fecha: e.fecha, creado: e.creado });
   }
   return r;
+}
+
+// Cambio de potrero: todos los elegidos a un mismo potrero, con un «Cambio de potrero» normal cada uno.
+
+/** Lo que el cambio de potrero necesita de la base además de los animales. */
+export interface DatosCambio {
+  events: Evento[];
+  potreros: Potrero[];
+  pagos: PagoAlquiler[];
+}
+
+/** Los «Cambio de potrero» de cada animal, por fecha y hora de creación (de una pasada). */
+export function cambiosPorAnimal(events: Evento[]) {
+  const m = new Map<string, Evento[]>();
+  for (const e of events) {
+    if (e.tipo !== CAMBIO) continue;
+    const l = m.get(e.animalId);
+    if (l) l.push(e);
+    else m.set(e.animalId, [e]);
+  }
+  for (const l of m.values())
+    l.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.creado - y.creado);
+  return m;
+}
+
+/**
+ * En qué potrero estaba el animal ese día según su historial: el del último cambio con fecha hasta ese
+ * día (un cambio nuevo de ese día va después de todos, por su hora de creación). Sin ningún cambio, el
+ * de su ficha. Si todos sus cambios son de después, no se sabe: null.
+ */
+export function potreroEnFecha(a: Animal, cambios: Evento[] | undefined, fecha: string) {
+  if (!cambios?.length) return a.potreroId;
+  let p: string | null = null;
+  for (const e of cambios) if (e.fecha <= fecha) p = e.potreroId;
+  return p;
+}
+
+/** A dónde van: el id ("" es «Sin potrero»), el potrero, y la fila que hay que guardar si es nuevo o estaba archivado. */
+export interface Destino {
+  id: string;
+  potrero: Potrero | null;
+  guardar: Potrero | null;
+  nuevo: boolean;
+  archivado: boolean;
+}
+/**
+ * El potrero de destino del borrador, o null si falta o ya no existe. Uno escrito usa el de nombre
+ * exacto, si no uno que solo cambie en mayúsculas o tildes, como el formulario; si no, uno nuevo, el
+ * mismo cada vez para el mismo nombre (queda en el borrador).
+ */
+export function destinoDe(
+  b: BorradorLote,
+  potreros: Potrero[],
+  ahora: number,
+  nuevoId: () => string,
+): Destino | null {
+  if (b.destino === SIN_POTRERO)
+    return { id: "", potrero: null, guardar: null, nuevo: false, archivado: false };
+  if (b.destino === POTRERO_ESCRITO) {
+    const nombre = b.potreroTexto.trim();
+    if (!nombre || nombre.length > LIMITES.potrero.nombre) return null;
+    const r = resolverPotrero(nombre, potreros, ahora);
+    const ya = potreros.find((p) => p.id === r.id);
+    if (ya)
+      return { id: ya.id, potrero: ya, guardar: r.nuevo, nuevo: false, archivado: ya.archivado };
+    if (b.potreroNuevo?.nombre !== nombre)
+      b.potreroNuevo = { id: nuevoId(), creado: ahora, nombre, tipo: "propio", archivado: false };
+    const p = b.potreroNuevo;
+    return { id: p.id, potrero: p, guardar: p, nuevo: true, archivado: false };
+  }
+  const p = potreros.find((x) => x.id === b.destino);
+  if (!p) return null;
+  return {
+    id: p.id,
+    potrero: p,
+    guardar: p.archivado ? { ...p, archivado: false } : null,
+    nuevo: false,
+    archivado: p.archivado,
+  };
+}
+
+/** Lo que haría el cambio de potrero con los datos de ahora (para Revisar y para guardar). */
+export interface RevisionCambio {
+  destino: Destino;
+  /** Animales que cambian, en el orden de los elegidos. */
+  mueven: string[];
+  /** Animales que ese día ya estaban en el potrero de destino: se saltan. */
+  saltan: string[];
+  /** De dónde salen los que cambian: id del potrero ("" sin potrero, null sin historial a esa fecha) y cuántos, de más a menos. */
+  salen: { potreroId: string | null; n: number }[];
+  /** De los que cambian, cuántos tienen un cambio de potrero con fecha posterior: siguen en ese. */
+  posteriores: number;
+  /** Potreros (de donde salen o el destino) con pagos de alquiler que cubren esa fecha o días después. */
+  pagados: string[];
+  /** La fecha cae antes del «desde» o después del «hasta» del alquiler del destino. */
+  fueraDeRango: "" | "antes" | "despues";
+}
+export function revisarCambio(
+  b: BorradorLote,
+  animals: Animal[],
+  datos: DatosCambio,
+  ahora: number,
+  nuevoId: () => string,
+): RevisionCambio | null {
+  const destino = destinoDe(b, datos.potreros, ahora, nuevoId);
+  if (!destino || !esFechaValida(b.fecha)) return null;
+  const porId = new Map(animals.map((a) => [a.id, a])),
+    cambios = cambiosPorAnimal(datos.events);
+  const r: RevisionCambio = {
+    destino,
+    mueven: [],
+    saltan: [],
+    salen: [],
+    posteriores: 0,
+    pagados: [],
+    fueraDeRango: "",
+  };
+  const salen = new Map<string | null, number>();
+  for (const id of elegidosEnFinca(b, animals)) {
+    const cs = cambios.get(id),
+      donde = potreroEnFecha(porId.get(id)!, cs, b.fecha);
+    if (donde === destino.id) {
+      r.saltan.push(id);
+      continue;
+    }
+    r.mueven.push(id);
+    salen.set(donde, (salen.get(donde) ?? 0) + 1);
+    if (cs?.some((e) => e.fecha > b.fecha)) r.posteriores++;
+  }
+  r.salen = [...salen].map(([potreroId, n]) => ({ potreroId, n })).sort((x, y) => y.n - x.n);
+  const tocados = new Set<string>(r.salen.map((x) => x.potreroId ?? "").filter(Boolean));
+  if (destino.id && r.mueven.length) tocados.add(destino.id);
+  const conPago = new Set(
+    datos.pagos.filter((pg) => pg.periodoHasta > b.fecha).map((pg) => pg.potreroId),
+  );
+  r.pagados = [...tocados].filter((id) => conPago.has(id));
+  const d = destino.potrero;
+  if (d?.tipo === "alquilado") {
+    if (b.fecha < d.desde) r.fueraDeRango = "antes";
+    else if (d.hasta && b.fecha > d.hasta) r.fueraDeRango = "despues";
+  }
+  return r;
+}
+
+/** Un «Cambio de potrero» por cada animal que cambia; lanza si no queda ninguno. */
+function armarCambio(
+  b: BorradorLote,
+  animals: Animal[],
+  ahora: number,
+  nuevoId: () => string,
+  datos: DatosCambio | undefined,
+): UltimoLote {
+  if (!datos) throw new Error("cambio de potrero sin datos");
+  const r = revisarCambio(b, animals, datos, ahora, nuevoId);
+  if (!r) throw new Error("registro en grupo con errores");
+  if (!r.mueven.length) throw new Error("registro en grupo sin animales");
+  const porId = new Map(animals.map((a) => [a.id, a]));
+  const detalle = b.detalle.trim(),
+    potrerosAntes: Record<string, string> = {};
+  const eventos = r.mueven.map((id): Evento => {
+    potrerosAntes[id] = porId.get(id)!.potreroId;
+    return {
+      id: claveDe(b, id, nuevoId).ev,
+      animalId: id,
+      tipo: CAMBIO,
+      fecha: b.fecha,
+      detalle,
+      peso: "",
+      potreroId: r.destino.id,
+      creado: ahora,
+    };
+  });
+  return {
+    creado: ahora,
+    tipo: CAMBIO,
+    fecha: b.fecha,
+    eventos,
+    recordatorios: [],
+    potrerosAntes,
+    potrero: r.destino.guardar,
+  };
 }

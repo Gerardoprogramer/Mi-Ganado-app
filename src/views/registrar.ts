@@ -5,18 +5,24 @@
 // - En el paso 1, si el último grupo todavía se puede deshacer, una tarjeta lo ofrece.
 // - Con el tipo Peso, el paso 2 tiene un campo de peso por animal (armado como texto, de una pasada:
 //   con cientos de animales no se recorre la lista una vez por animal) y no ofrece recordatorio.
+// - Con Cambio de potrero, el paso 2 pide a qué potrero van (sin recordatorio) y Revisar dice de dónde
+//   salen, a dónde entran, quiénes se saltan porque ya están ahí y los avisos del alquiler.
 // Todo texto del usuario pasa por esc().
 import { fmt } from "../lib/dates";
 import { esc } from "../lib/dom";
-import { plural } from "../lib/text";
+import { plural, uid } from "../lib/text";
 import { MAX_REPETIR_DIAS } from "../model/constants";
 import { nombreA, nombrePotrero } from "../model/queries";
 import { formatoPeso, pesoParaLector } from "../model/ventas";
 import { ordenarPotreros } from "../model/potreros";
 import {
+  CAMBIO,
   elegidosEnFinca,
   fechaRecordatorio,
   PESO,
+  POTRERO_ESCRITO,
+  revisarCambio,
+  sinRecordatorio,
   planDeshacer,
   revisarPesos,
   ultimosPesos,
@@ -27,9 +33,11 @@ import {
   visibles,
   yaRegistrados,
   type BorradorLote,
+  type Destino,
   type PlanDeshacer,
+  type RevisionCambio,
 } from "../model/lote";
-import type { Animal, UltimoLote } from "../model/types";
+import type { Animal, Potrero, UltimoLote } from "../model/types";
 import { LIMITES } from "../backup/validar";
 import { detallesUsados, REPETIR } from "../sheets/event";
 import { S } from "../state";
@@ -129,9 +137,21 @@ function filtrosHTML(b: BorradorLote) {
   );
 }
 
-/** «Vacuna · 10 mar 2026 · 20 animales» del último grupo. */
+/** Nombre del potrero de destino de un cambio guardado («Sin potrero» si es a ninguno). */
+const destinoGuardado = (l: UltimoLote) => {
+  const id = l.eventos[0]?.potreroId ?? "";
+  return id
+    ? nombrePotrero(id) || l.potrero?.nombre || "un potrero que ya no existe"
+    : "Sin potrero";
+};
+/** «Vacuna del 10 mar 2026, a 20 animales» del último grupo («Cambio de potrero a La Loma del…»). */
 const descripcionLote = (l: UltimoLote, n: number) =>
-  esc(l.tipo) + " del " + esc(fmt(l.fecha)) + ", a " + plural(n, "animal", "animales");
+  esc(l.tipo) +
+  (l.tipo === CAMBIO ? " a " + esc(destinoGuardado(l)) : "") +
+  " del " +
+  esc(fmt(l.fecha)) +
+  ", a " +
+  plural(n, "animal", "animales");
 
 function deshacerHTML(p: PlanDeshacer | null, l: UltimoLote | null) {
   if (!p || !l) return "";
@@ -147,6 +167,28 @@ function deshacerHTML(p: PlanDeshacer | null, l: UltimoLote | null) {
 
 /** Texto de la confirmación de «Deshacer». */
 export function confirmarDeshacer(p: PlanDeshacer, l: UltimoLote) {
+  if (l.tipo === CAMBIO) {
+    const n = p.eventos.length,
+      e = p.editados;
+    return (
+      "¿Deshacer el cambio de potrero en grupo? Se " +
+      (n === 1 ? "borra 1 cambio" : "borran " + n + " cambios") +
+      " a " +
+      destinoGuardado(l) +
+      " del " +
+      fmt(l.fecha) +
+      " y " +
+      (n === 1 ? "ese animal vuelve" : "esos animales vuelven") +
+      " al potrero que dice su historial." +
+      (e
+        ? " " +
+          (e === 1
+            ? "1 cambio que editaste después se queda, y ese animal sigue donde dice su historial."
+            : e +
+              " cambios que editaste después se quedan, y esos animales siguen donde dice su historial.")
+        : "")
+    );
+  }
   return (
     "¿Deshacer el registro en grupo? Se " +
     (p.eventos.length === 1 ? "borra 1 registro" : "borran " + p.eventos.length + " registros") +
@@ -295,6 +337,45 @@ export function pesosHTML(b: BorradorLote) {
   );
 }
 
+/** «alquilado, por días», «alquilado, cabezas presentes» o «propio». */
+export const clasePotrero = (p: Potrero, conModo = false) =>
+  p.tipo === "alquilado"
+    ? "alquilado" + (conModo ? (p.modo === "prorrateo" ? ", por días" : ", cabezas presentes") : "")
+    : "propio";
+
+/** A qué potrero van (solo con Cambio de potrero): uno de la lista, «Sin potrero» u otro escrito. */
+function destinoHTML(b: BorradorLote) {
+  const activos = ordenarPotreros(S.potreros.filter((p) => !p.archivado));
+  return (
+    '<div id="r-potw"' +
+    (b.tipo === CAMBIO ? "" : " hidden") +
+    '><div class="fld"><label for="r-destino">A qué potrero van</label><select id="r-destino">' +
+    opcion("", b.destino, "Elige el potrero") +
+    activos
+      .map((p) =>
+        opcion(p.id, b.destino, p.nombre + (p.tipo === "alquilado" ? " (alquilado)" : "")),
+      )
+      .join("") +
+    opcion(SIN_POTRERO, b.destino, "Sin potrero") +
+    opcion(POTRERO_ESCRITO, b.destino, "Escribir otro potrero") +
+    "</select></div>" +
+    errorDe("r-destino") +
+    '<div id="r-escritow"' +
+    (b.destino === POTRERO_ESCRITO ? "" : " hidden") +
+    '><div class="fld"><label for="r-potnuevo">Nombre del potrero</label><input id="r-potnuevo" autocomplete="off" maxlength="' +
+    LIMITES.potrero.nombre +
+    '" list="r-pots" aria-describedby="r-potnuevo-ayuda" value="' +
+    esc(b.potreroTexto) +
+    '"><datalist id="r-pots">' +
+    ordenarPotreros(S.potreros)
+      .map((p) => '<option value="' + esc(p.nombre) + '"></option>')
+      .join("") +
+    '</datalist><p class="hoja-sub" id="r-potnuevo-ayuda">Si ya hay uno con ese nombre (aunque cambien mayúsculas o tildes), se usa ese.</p></div>' +
+    errorDe("r-potnuevo") +
+    "</div></div>"
+  );
+}
+
 function paso2(b: BorradorLote) {
   const n = elegidosEnFinca(b, S.animals).length,
     peso = b.tipo === PESO;
@@ -323,11 +404,12 @@ function paso2(b: BorradorLote) {
     sugerenciasLoteHTML(b.tipo) +
     "</div></div>" +
     errorDe("r-det") +
+    destinoHTML(b) +
     '<div id="r-pesosw"' +
     (peso ? ">" + pesosHTML(b) : " hidden>") +
     "</div>" +
     '<div id="r-recw"' +
-    (peso ? " hidden" : "") +
+    (sinRecordatorio(b.tipo) ? " hidden" : "") +
     '><fieldset class="cats modo"><legend>Recordatorio para cada animal</legend><div class="chips">' +
     radio("r-rec", "no", b.recordatorio, "Sin recordatorio") +
     radio("r-rec", "dias", b.recordatorio, "En unos días") +
@@ -382,8 +464,161 @@ const filaRevisarHTML = (a: Animal, decimas?: number) =>
   esc(nombreA(a)) +
   '">Quitar</button></div>';
 
+/** Nombre de un potrero de donde salen: «Sin potrero», o sin historial en esa fecha. */
+function origenTexto(id: string | null) {
+  if (id === null) return "sin potrero conocido en esa fecha";
+  if (!id) return "Sin potrero";
+  const p = S.potreros.find((x) => x.id === id);
+  return p ? p.nombre + " (" + clasePotrero(p) + ")" : "un potrero que ya no existe";
+}
+/** «La Loma (alquilado, por días)», o «Sin potrero». */
+const destinoTexto = (d: Destino) =>
+  d.potrero ? d.potrero.nombre + " (" + clasePotrero(d.potrero, true) + ")" : "Sin potrero";
+
+/** «Salen de A (alquilado): 12 · de B (propio): 8 → Entran a C (alquilado, por días)». */
+export const efectoCambio = (r: RevisionCambio) =>
+  "Salen " +
+  r.salen.map((x) => "de " + origenTexto(x.potreroId) + ": " + x.n).join(" · ") +
+  " → " +
+  (r.destino.id ? "Entran a " + destinoTexto(r.destino) : "Quedan sin potrero");
+
+/** Avisos del cambio: solo avisan, no impiden guardar. */
+function avisosCambio(r: RevisionCambio, fecha: string) {
+  const d = r.destino.potrero,
+    avisos: string[] = [];
+  if (r.destino.nuevo && d) avisos.push(d.nombre + " es un potrero nuevo: se crea al guardar.");
+  if (r.destino.archivado && d) avisos.push(d.nombre + " estaba archivado: vuelve a usarse.");
+  if (d?.tipo === "alquilado" && r.fueraDeRango === "antes")
+    avisos.push(
+      "La fecha es antes de que empiece el alquiler de " +
+        d.nombre +
+        " (desde el " +
+        fmt(d.desde) +
+        "): esos días no se cobran.",
+    );
+  if (d?.tipo === "alquilado" && r.fueraDeRango === "despues")
+    avisos.push(
+      "La fecha es después de que termina el alquiler de " +
+        d.nombre +
+        " (hasta el " +
+        fmt(d.hasta) +
+        "): esos días no se cobran.",
+    );
+  if (r.pagados.length)
+    avisos.push(
+      "La fecha cae en un período ya pagado de " +
+        r.pagados.map((id) => nombrePotrero(id)).join(" y ") +
+        ": lo pagado no cambia. En Cuentas, ese pago dirá «Con el historial de hoy daría…».",
+    );
+  if (r.posteriores)
+    avisos.push(
+      (r.posteriores === 1
+        ? "1 de estos animales tiene"
+        : r.posteriores + " de estos animales tienen") +
+        " un cambio de potrero con fecha después del " +
+        fmt(fecha) +
+        ": " +
+        (r.posteriores === 1 ? "sigue" : "siguen") +
+        " en el potrero de ese cambio.",
+    );
+  return avisos.map((t) => '<p class="aviso-fijo">' + esc(t) + "</p>").join("");
+}
+
+/** Los que se saltan porque ese día ya estaban en el destino. */
+function saltanHTML(r: RevisionCambio, fecha: string, abierto: boolean) {
+  const n = r.saltan.length;
+  if (!n) return "";
+  const m = porId();
+  return (
+    '<details class="cumplidos lote-saltan"' +
+    (abierto ? " open" : "") +
+    "><summary>" +
+    (r.destino.id
+      ? plural(n, "ya estaba", "ya estaban") + " en " + esc(r.destino.potrero!.nombre)
+      : plural(n, "ya estaba", "ya estaban") + " sin potrero") +
+    " el " +
+    esc(fmt(fecha)) +
+    ": no se " +
+    (n === 1 ? "registra" : "registran") +
+    '</summary><div class="card lista-revisar">' +
+    r.saltan
+      .map(
+        (id) =>
+          '<div class="row"><span class="grow"><span class="tp">' +
+          esc(nombreA(m.get(id)!)) +
+          "</span></span></div>",
+      )
+      .join("") +
+    "</div></details>"
+  );
+}
+
+function paso3Cambio(b: BorradorLote, enFinca: string[]) {
+  const r = revisarCambio(
+    b,
+    S.animals,
+    { events: S.events, potreros: S.potreros, pagos: S.pagosAlquiler },
+    Date.now(),
+    uid,
+  );
+  if (!r)
+    return (
+      '<div class="empty"><h2>Falta a qué potrero van</h2><p>Vuelve al paso 2 y elige el potrero.</p></div>' +
+      '<button type="button" class="btn primary block" data-act="reg-paso" data-v="2">Elegir el potrero</button>'
+    );
+  const n = r.mueven.length,
+    detalle = b.detalle.trim(),
+    fuera = b.ids.length - enFinca.length,
+    m = porId();
+  if (!n)
+    return (
+      '<div class="empty"><h2>Nadie cambia de potrero</h2><p>' +
+      (enFinca.length === 1 ? "El animal elegido ya estaba" : "Los elegidos ya estaban") +
+      (r.destino.id ? " en " + esc(r.destino.potrero!.nombre) : " sin potrero") +
+      " el " +
+      esc(fmt(b.fecha)) +
+      ".</p></div>" +
+      saltanHTML(r, b.fecha, true) +
+      '<button type="button" class="btn primary block" data-act="reg-paso" data-v="2">Cambiar el potrero o la fecha</button>'
+    );
+  return (
+    '<div class="card panel resumen-lote"><dl>' +
+    "<dt>Se registra</dt><dd>" +
+    esc(CAMBIO) +
+    (detalle ? '<span class="dt">' + esc(detalle) + "</span>" : "") +
+    "</dd><dt>Fecha</dt><dd>" +
+    esc(fmt(b.fecha)) +
+    "</dd><dt>Van a</dt><dd>" +
+    esc(destinoTexto(r.destino)) +
+    "</dd><dt>A cuántos</dt><dd>" +
+    plural(n, "animal", "animales") +
+    "</dd></dl></div>" +
+    '<div class="card panel efecto-cambio"><h2>Qué cambia</h2><p>' +
+    esc(efectoCambio(r)) +
+    "</p></div>" +
+    avisosCambio(r, b.fecha) +
+    (fuera
+      ? '<p class="aviso-fijo">' +
+        (fuera === 1
+          ? "1 animal elegido ya no está en la finca: no se le registra."
+          : fuera + " animales elegidos ya no están en la finca: no se les registra.") +
+        "</p>"
+      : "") +
+    saltanHTML(r, b.fecha, false) +
+    '<details class="cumplidos lote-animales"><summary>Ver los ' +
+    plural(n, "animal", "animales") +
+    ' que cambian</summary><div class="card lista-revisar">' +
+    r.mueven.map((id) => filaRevisarHTML(m.get(id)!)).join("") +
+    "</div></details>" +
+    '<button type="button" class="btn primary block" data-act="reg-guardar">Guardar ' +
+    plural(n, "cambio de potrero", "cambios de potrero") +
+    "</button>"
+  );
+}
+
 function paso3(b: BorradorLote) {
   const enFinca = elegidosEnFinca(b, S.animals);
+  if (b.tipo === CAMBIO && enFinca.length) return paso3Cambio(b, enFinca);
   const peso = b.tipo === PESO;
   const p = peso ? revisarPesos(b, S.animals) : null;
   const ids = p ? [...p.con.keys()] : enFinca;

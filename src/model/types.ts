@@ -243,6 +243,13 @@ export interface UltimoLote {
   fecha: Fecha;
   eventos: Evento[];
   recordatorios: Recordatorio[];
+  /**
+   * Solo en un cambio de potrero: el potrero que tenía cada animal en su ficha antes del grupo. Al
+   * deshacer, el que se queda sin ningún «Cambio de potrero» en el historial vuelve a este.
+   */
+  potrerosAntes?: Record<string, string>;
+  /** Solo en un cambio de potrero: el potrero de destino que se creó o se volvió a usar (archivado), o null. */
+  potrero?: Potrero | null;
 }
 
 export interface Tablas {
