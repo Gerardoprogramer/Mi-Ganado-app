@@ -1,0 +1,28 @@
+{
+  "app": "mi-ganado",
+  "version": 1,
+  "fecha": "2026-12-21T18:00:00.000Z",
+  "animals": [
+    {
+      "id": "e801",
+      "creado": 1767290400000,
+      "portadaId": null,
+      "arete": "801",
+      "nombre": "Prueba entrada",
+      "areteOficial": "",
+      "sexo": "H",
+      "raza": "Brahman",
+      "nacimiento": "",
+      "madre": "",
+      "padre": "",
+      "potrero": "La Loma",
+      "estado": "finca",
+      "estadoFecha": "",
+      "estadoNota": "",
+      "notas": "Anotada el 1 ene 2026 en La Loma, sin «Cambio de potrero»: sin fecha de entrada."
+    }
+  ],
+  "events": [],
+  "reminders": [],
+  "photos": []
+}

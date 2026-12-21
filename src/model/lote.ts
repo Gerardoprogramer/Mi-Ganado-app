@@ -12,10 +12,12 @@ import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
 import { MAX_REPETIR_DIAS } from "./constants";
 import { leerPeso } from "./ventas";
 import { resolverPotrero } from "./potreros";
+import { contexto, DETALLE_ENTRADA, entradaAlSalir, eventoEntrada } from "./alquiler";
 import type {
   Animal,
   Evento,
   Fecha,
+  Movimiento,
   PagoAlquiler,
   Potrero,
   Recordatorio,
@@ -86,10 +88,11 @@ export interface BorradorLote {
    */
   potreroNuevo: Potrero | null;
   /**
-   * Ids del registro y del recordatorio de cada animal, hechos una sola vez: si «Guardar» corre dos
-   * veces, la segunda escribe las mismas filas encima y no repite nada.
+   * Ids del registro y del recordatorio de cada animal (y de su entrada anotada al salir, si lleva),
+   * hechos una sola vez: si «Guardar» corre dos veces, la segunda escribe las mismas filas encima y no
+   * repite nada.
    */
-  claves: Record<string, { ev: string; rem: string }>;
+  claves: Record<string, { ev: string; rem: string; ent?: string }>;
   /** El usuario ya cambió algo: salir pregunta antes. Elegir el potrero al entrar no cuenta. */
   tocado: boolean;
 }
@@ -329,6 +332,24 @@ export function revisarLote(l: UltimoLote) {
     const antes = l.potrerosAntes;
     if (!antes || typeof antes !== "object") mal("potreros de antes");
     for (const e of l.eventos) if (typeof antes![e.animalId] !== "string") mal("potreros de antes");
+    // Una entrada por animal que cambia: al potrero de donde sale (el de su ficha), antes de la salida.
+    const mueven = new Set(l.eventos.map((e) => e.animalId)),
+      conEntrada = new Set<string>();
+    for (const x of l.entradas ?? []) {
+      if (!mueven.has(x.animalId) || conEntrada.has(x.animalId)) mal("entrada");
+      conEntrada.add(x.animalId);
+      if (
+        x.tipo !== CAMBIO ||
+        !x.potreroId ||
+        x.potreroId !== antes![x.animalId] ||
+        x.potreroId === destino ||
+        !esFechaValida(x.fecha) ||
+        x.fecha >= l.fecha ||
+        x.detalle !== DETALLE_ENTRADA ||
+        x.peso
+      )
+        mal("entrada");
+    }
     const p = l.potrero;
     if (p) {
       const n = p.nombre;
@@ -341,7 +362,7 @@ export function revisarLote(l: UltimoLote) {
       )
         mal("potrero");
     }
-  } else if (l.potrerosAntes !== undefined || l.potrero) mal("potreros");
+  } else if (l.potrerosAntes !== undefined || l.potrero || l.entradas) mal("potreros");
   const animales = new Set<string>();
   for (const e of l.eventos) {
     if (e.tipo !== l.tipo || e.fecha !== l.fecha) mal("registro distinto");
@@ -385,6 +406,11 @@ export function mismaFila(a: object, b: object) {
 export interface PlanDeshacer {
   /** Registros que siguen tal como se guardaron: se borran. */
   eventos: string[];
+  /**
+   * Entradas anotadas al salir que se borran: las que siguen iguales, de los animales cuya salida se
+   * borra. Si la salida se queda (se editó), su entrada también.
+   */
+  entradas: string[];
   /** Recordatorios sin hacer y sin cambios: se borran. */
   recordatorios: string[];
   /** Registros que se cambiaron después: se quedan. */
@@ -400,11 +426,26 @@ export function planDeshacer(
   if (!l) return null;
   const evs = new Map(events.map((e) => [e.id, e])),
     rems = new Map(reminders.map((r) => [r.id, r]));
-  const p: PlanDeshacer = { eventos: [], recordatorios: [], editados: 0, recordatoriosQuedan: 0 };
+  const p: PlanDeshacer = {
+    eventos: [],
+    entradas: [],
+    recordatorios: [],
+    editados: 0,
+    recordatoriosQuedan: 0,
+  };
+  const salen = new Set<string>();
   for (const e of l.eventos) {
     const ahora = evs.get(e.id);
     if (!ahora) continue;
-    if (mismaFila(ahora, e)) p.eventos.push(e.id);
+    if (mismaFila(ahora, e)) {
+      p.eventos.push(e.id);
+      salen.add(e.animalId);
+    } else p.editados++;
+  }
+  for (const e of l.entradas ?? []) {
+    const ahora = evs.get(e.id);
+    if (!ahora || !salen.has(e.animalId)) continue;
+    if (mismaFila(ahora, e)) p.entradas.push(e.id);
     else p.editados++;
   }
   for (const r of l.recordatorios) {
@@ -488,6 +529,8 @@ export interface DatosCambio {
   events: Evento[];
   potreros: Potrero[];
   pagos: PagoAlquiler[];
+  /** Para la fecha de compra del animal sin fecha de entrada (la entrada anotada al salir). */
+  movimientos?: Movimiento[];
 }
 
 /** Los «Cambio de potrero» de cada animal, por fecha y hora de creación (de una pasada). */
@@ -575,6 +618,11 @@ export interface RevisionCambio {
   pagados: string[];
   /** La fecha cae antes del «desde» o después del «hasta» del alquiler del destino. */
   fueraDeRango: "" | "antes" | "despues";
+  /**
+   * De los que cambian, los que salen de un potrero alquilado al que nunca tuvieron un cambio de
+   * entrada: se les anota la entrada (`entradaAlSalir`), en el orden de los elegidos.
+   */
+  entradas: { animalId: string; potreroId: string; fecha: string }[];
 }
 export function revisarCambio(
   b: BorradorLote,
@@ -595,8 +643,12 @@ export function revisarCambio(
     posteriores: 0,
     pagados: [],
     fueraDeRango: "",
+    entradas: [],
   };
   const salen = new Map<string | null, number>();
+  // El contexto del alquiler (cambios, compras) se arma solo si alguno sale de un alquilado.
+  const alquilados = new Set(datos.potreros.filter((p) => p.tipo === "alquilado").map((p) => p.id));
+  let ctx: ReturnType<typeof contexto> | null = null;
   for (const id of elegidosEnFinca(b, animals)) {
     const cs = cambios.get(id),
       donde = potreroEnFecha(porId.get(id)!, cs, b.fecha);
@@ -606,6 +658,12 @@ export function revisarCambio(
     }
     r.mueven.push(id);
     salen.set(donde, (salen.get(donde) ?? 0) + 1);
+    const a = porId.get(id)!;
+    if (alquilados.has(a.potreroId)) {
+      ctx ??= contexto(animals, datos.events, datos.movimientos ?? []);
+      const x = entradaAlSalir(a, destino.id, b.fecha, datos.potreros, ctx);
+      if (x) r.entradas.push({ animalId: id, potreroId: x.potrero.id, fecha: x.fecha });
+    }
     if (cs?.some((e) => e.fecha > b.fecha)) r.posteriores++;
   }
   r.salen = [...salen].map(([potreroId, n]) => ({ potreroId, n })).sort((x, y) => y.n - x.n);
@@ -651,6 +709,11 @@ function armarCambio(
       creado: ahora,
     };
   });
+  const entradas = r.entradas.map((x) => {
+    const k = claveDe(b, x.animalId, nuevoId);
+    k.ent ??= nuevoId();
+    return eventoEntrada(x.animalId, x, k.ent, ahora);
+  });
   return {
     creado: ahora,
     tipo: CAMBIO,
@@ -659,5 +722,6 @@ function armarCambio(
     recordatorios: [],
     potrerosAntes,
     potrero: r.destino.guardar,
+    ...(entradas.length ? { entradas } : {}),
   };
 }

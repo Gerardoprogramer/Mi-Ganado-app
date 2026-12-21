@@ -4,7 +4,14 @@
 // cambio, ida y vuelta el mismo día, destino archivado, y deshacer que devuelve el potrero y el cobro.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { enTransaccion, put } from "../src/db/idb";
-import { AnimalNoDisponible, deshacerLote, guardarLote, guardarRegistro } from "../src/db/repo";
+import {
+  AnimalNoDisponible,
+  deshacerLote,
+  entradaDe,
+  guardarLote,
+  guardarRegistro,
+} from "../src/db/repo";
+import { byId } from "../src/model/queries";
 import {
   armarLote,
   borradorLote,
@@ -12,7 +19,15 @@ import {
   revisarCambio,
   type BorradorLote,
 } from "../src/model/lote";
-import { calcular, contexto, datosDe, esAlquilado, periodos } from "../src/model/alquiler";
+import {
+  calcular,
+  contexto,
+  datosDe,
+  DETALLE_ENTRADA,
+  esAlquilado,
+  eventoEntrada,
+  periodos,
+} from "../src/model/alquiler";
 import { loadAll, S } from "../src/state";
 import { baseNueva, filas, fijarDia } from "./helpers";
 import type { Animal, Evento, Potrero, UltimoLote } from "../src/model/types";
@@ -63,7 +78,12 @@ const cambio = (id: string, animalId: string, fecha: string, potreroId: string):
 });
 let n = 0;
 const nuevoId = () => "x" + ++n;
-const datos = () => ({ events: S.events, potreros: S.potreros, pagos: S.pagosAlquiler });
+const datos = () => ({
+  events: S.events,
+  potreros: S.potreros,
+  pagos: S.pagosAlquiler,
+  movimientos: S.movimientos,
+});
 const borrador = (ids: string[], o: Partial<BorradorLote> = {}): BorradorLote => ({
   ...borradorLote("2026-02-20", ids),
   tipo: "Cambio de potrero",
@@ -125,12 +145,24 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** Guarda los mismos registros uno por uno, como en la hoja de registro de cada ficha. */
+/**
+ * Guarda los mismos registros uno por uno, como en la hoja de registro de cada ficha: con la entrada
+ * anotada al salir que la hoja calcula para ese animal (`entradaDe`), si hace falta.
+ */
 async function animalPorAnimal(l: UltimoLote) {
   if (l.potrero) await put("potreros", l.potrero);
   await loadAll();
   for (const e of l.eventos) {
-    await guardarRegistro(e, null);
+    const x = entradaDe(byId(e.animalId), e.potreroId, e.fecha);
+    const ent = x
+      ? eventoEntrada(
+          e.animalId,
+          { potreroId: x.potrero.id, fecha: x.fecha },
+          "uno-" + e.id,
+          e.creado,
+        )
+      : null;
+    await guardarRegistro(e, null, undefined, null, ent);
     await loadAll();
   }
 }
@@ -139,12 +171,26 @@ test("guardar: un cambio por animal y el potrero de cada uno según su historial
   const l = armar(borrador(["a1", "a2", "b1", "s1", "a4"]));
   await guardarLote(l);
   await loadAll();
-  expect(S.events.filter((e) => e.creado === 1000).map((e) => [e.animalId, e.potreroId])).toEqual([
+  const salidas = S.events.filter((e) => e.creado === 1000 && e.detalle !== DETALLE_ENTRADA);
+  expect(salidas.map((e) => [e.animalId, e.potreroId])).toEqual([
     ["a1", "C"],
     ["a2", "C"],
     ["b1", "C"],
     ["s1", "C"],
     ["a4", "C"],
+  ]);
+  // a2 estaba en A (alquilado) sin fecha de entrada: se le anota la entrada desde el «desde» de A.
+  expect(S.events.filter((e) => e.detalle === DETALLE_ENTRADA)).toEqual([
+    {
+      id: l.entradas![0].id,
+      animalId: "a2",
+      tipo: "Cambio de potrero",
+      fecha: "2026-01-05",
+      detalle: DETALLE_ENTRADA,
+      peso: "",
+      potreroId: "A",
+      creado: 1000,
+    },
   ]);
   // a4 tiene un cambio a B el 1 mar (después del 20 feb): sigue en B.
   expect(potrerosDeAnimales()).toEqual({ a1: "C", a2: "C", b1: "C", s1: "C", a4: "B" });
@@ -275,7 +321,7 @@ test("deshacer devuelve el potrero de cada animal y el cobro de antes; lo editad
   await put("events", { ...eb1, detalle: "Con el toro" });
   await loadAll();
   const r = await deshacerLote();
-  expect(r).toEqual({ eventos: 4, recordatorios: 0 });
+  expect(r).toEqual({ eventos: 4, recordatorios: 0, entradas: 1 });
   await loadAll();
   // a2 y s1 no tienen otro cambio: vuelven al potrero que tenían (A y ninguno).
   expect(potrerosDeAnimales()).toEqual({ ...antes.potreros, b1: "C" });

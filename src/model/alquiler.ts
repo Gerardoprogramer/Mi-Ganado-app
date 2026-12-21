@@ -183,6 +183,52 @@ export function estancias(a: Animal, potreroId: string, desde: string, c: Contex
   return { tramos, sinEntrada, sinSalida: sinSalida && tramos.length > 0 };
 }
 
+/** Detalle del «Cambio de potrero» de entrada que la app anota cuando un animal sin fecha de entrada sale. */
+export const DETALLE_ENTRADA = "Entrada anotada al salir (no tenía fecha)";
+/** La entrada que hay que anotar al salir: a qué potrero y desde cuándo. */
+export interface EntradaAlSalir {
+  potrero: PotreroAlquilado;
+  fecha: string;
+}
+/**
+ * El animal sale el día `fecha` hacia `destinoId` ("" es «Sin potrero»). Si sale de un potrero
+ * alquilado (archivado también) al que nunca tuvo un «Cambio de potrero» de entrada, se cobraba
+ * «sin fecha de entrada» desde un día; al salir, sin una entrada anotada, esos días se perderían
+ * (el cálculo ya no lo ve en ese potrero). Devuelve esa entrada, con el mismo día desde el que se
+ * cobraba, o null si no hace falta: no sale de un alquilado, ya tiene entrada, o ese día no es
+ * anterior a la salida (no estuvo ningún día).
+ */
+export function entradaAlSalir(
+  a: Animal,
+  destinoId: string,
+  fecha: string,
+  potreros: Potrero[],
+  c: Contexto,
+): EntradaAlSalir | null {
+  const origen = a.potreroId;
+  if (!origen || origen === destinoId) return null;
+  const p = potreros.find((x) => x.id === origen);
+  if (!esAlquilado(p)) return null;
+  const e = estancias(a, origen, p.desde, c);
+  return e.sinEntrada !== null && e.sinEntrada < fecha ? { potrero: p, fecha: e.sinEntrada } : null;
+}
+/** El «Cambio de potrero» normal que anota esa entrada (editable en el historial como cualquier otro). */
+export const eventoEntrada = (
+  animalId: string,
+  x: { potreroId: string; fecha: string },
+  id: string,
+  creado: number,
+): Evento => ({
+  id,
+  animalId,
+  tipo: CAMBIO_POTRERO,
+  fecha: x.fecha,
+  detalle: DETALLE_ENTRADA,
+  peso: "",
+  potreroId: x.potreroId,
+  creado,
+});
+
 // Períodos.
 
 /** Un período del alquiler y en qué está. */

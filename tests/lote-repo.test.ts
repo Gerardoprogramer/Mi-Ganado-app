@@ -108,7 +108,7 @@ test("deshacer borra lo que sigue igual; lo editado y los recordatorios hechos s
   await db.del("events", l.eventos[2].id);
   await put("reminders", { ...l.recordatorios[0], hecho: true, hechoFecha: "2026-03-11" });
   await put("reminders", { ...l.recordatorios[0], id: "mio", texto: "Mío" });
-  expect(await deshacerLote()).toEqual({ eventos: 1, recordatorios: 2 });
+  expect(await deshacerLote()).toEqual({ eventos: 1, recordatorios: 2, entradas: 0 });
   expect((await filas("events")).map((e) => e.detalle)).toEqual(["Aftosa y rabia"]);
   expect((await filas("reminders")).map((r) => r.id).sort()).toEqual(
     [l.recordatorios[0].id, "mio"].sort(),
@@ -189,7 +189,7 @@ test("pesos distintos: solo los que tienen peso reciben su registro, sin recorda
   expect(await filas("reminders")).toEqual([]);
   // Un peso corregido después se queda al deshacer.
   await put("events", { ...l.eventos[1], peso: "381" });
-  expect(await deshacerLote()).toEqual({ eventos: 1, recordatorios: 0 });
+  expect(await deshacerLote()).toEqual({ eventos: 1, recordatorios: 0, entradas: 0 });
   expect((await filas("events")).map((e) => e.peso)).toEqual(["381"]);
 });
 
@@ -224,7 +224,7 @@ test("2000 animales: armar el paso de pesos, guardar y deshacer, con tiempo máx
   expect(await filas("events")).toHaveLength(1800);
   expect(msGuardar, "armar y guardar 1800 registros").toBeLessThan(3000);
   t = performance.now();
-  expect(await deshacerLote()).toEqual({ eventos: 1800, recordatorios: 0 });
+  expect(await deshacerLote()).toEqual({ eventos: 1800, recordatorios: 0, entradas: 0 });
   expect(performance.now() - t, "deshacer 1800 registros").toBeLessThan(3000);
   expect(await filas("events")).toEqual([]);
 });

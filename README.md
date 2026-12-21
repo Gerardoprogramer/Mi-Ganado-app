@@ -17,7 +17,7 @@ App para llevar el control del hato desde el celular, pensada para productores g
   - historial de vacunas, pesos, partos, cambios de potrero y demás;
   - recordatorios.
 - **Registrar a varios:** la misma vacuna, desparasitación, tratamiento o nota a muchos animales de una vez, o el peso de cada uno (un campo por animal, con el último peso a mano para usarlo si se quiere), o pasarlos a otro potrero (Revisar dice de dónde salen, a dónde entran y si toca un alquiler ya pagado) (todos los de un potrero, o elegidos con búsqueda y filtros de potrero, sexo y raza), con un recordatorio para cada uno si se quiere. El último grupo se puede deshacer.
-- **Potreros:** propios o alquilados. Un potrero alquilado lleva tarifa por cabeza al mes, cobrada por «Cabezas presentes» o «Por días».
+- **Potreros:** propios o alquilados. Un potrero alquilado lleva tarifa por cabeza al mes, cobrada por «Cabezas presentes» o «Por días». Si un animal sin fecha de entrada sale de un potrero alquilado, la app anota su entrada (el día desde el que ya se cobraba, con el detalle «Entrada anotada al salir (no tenía fecha)»): lo avisa antes de guardar y se puede corregir en su historial. Así los días que estuvo ahí se siguen cobrando.
 - **Pendientes:** recordatorios y pagos de alquiler, en Vencidos, Hoy, Próximos 7 días y Más adelante.
 - **Cuentas:**
   - gastos e ingresos por mes, año o rango, con «Ganancia» o «Pérdida» siempre en palabras;
@@ -145,6 +145,7 @@ El detalle de cada tabla, del formato del respaldo y de las reglas está en [CLA
   - respeta el tamaño de letra del sistema;
   - funciona con VoiceOver.
 - **Español de Costa Rica**, con tuteo y vocabulario ganadero.
+- **La app no inventa fechas a escondidas.** La entrada que se anota al sacar de un potrero alquilado a un animal sin fecha de entrada usa la misma fecha desde la que ya se cobraba, se ve antes de guardar y queda en el historial. No se anota en tres casos (ver CLAUDE.md): un cambio *hacia* ese mismo potrero, editar un registro que ya existía, y un potrero que se vuelve alquilado después de que el animal salió.
 
 ## Cómo continuar
 

@@ -162,6 +162,38 @@ Datos: 3 animales en finca en «Norte» (601, 602, 603, creados hoy con ese potr
 - [ ] Texto más grande al máximo en el iPhone más angosto: el paso 2 con «Nombre del potrero» y Revisar con «Qué cambia» y los avisos caben sin salirse por la derecha.
 - [ ] VoiceOver: «A qué potrero van», botón emergente; el error se lee con su campo; en Revisar, «Qué cambia» es un encabezado.
 
+### Entrada anotada al salir (animal sin fecha de entrada)
+
+Datos: Respaldo → restaurar `tests/fixtures/prueba-entrada-v1.json` con «Reemplazar todo» (en un celular de prueba: borra lo que haya). Queda el animal 801 («Prueba entrada»), anotado el 1 ene 2026 en «La Loma», sin ningún «Cambio de potrero». Potreros → La Loma → Alquilado: tarifa 9000, día de pago 5, «Por días», desde el 5 ene 2026 → Guardar. Si ofrece «Pagos al día hasta», bórralo y toca «Guardar» otra vez.
+
+Cuentas para comprobar con calculadora (períodos del 5 al 4 del mes siguiente):
+
+- 5 ene → 4 feb: 31 de 31 días → 9000 × 31 / 31 = **₡9000**.
+- 5 feb → 4 mar: sale el 1 mar, cuenta del 5 al 28 feb = 24 de 28 días → 9000 × 24 / 28 = 7714,29 → **₡7714**.
+- 5 mar → 4 abr: ya no está → **₡0**.
+- Cabezas presentes: el 5 feb estaba → **₡9000**; el 5 mar ya no → **₡0**.
+
+- [ ] Antes de mover: Pendientes → La Loma, «días del 5 ene 2026 al 4 feb 2026» ₡9000 y «días del 5 feb 2026 al 4 mar 2026» ₡9000, y la marca «sin fecha de entrada, se contó desde el 5 ene 2026» en 801.
+- [ ] Ficha de 801 → Nuevo registro → «Cambio de potrero», «Nuevo potrero» vacío (Sin potrero), fecha 1 mar 2026: antes de guardar se ve «No tenía fecha de entrada a La Loma: se anota que entró el 5 ene 2026 (desde ese día ya se cobraba), con el detalle «Entrada anotada al salir (no tenía fecha)». Si sabes la fecha real, corrígela en su historial.».
+- [ ] En esa hoja, escribir «La Loma» en «Nuevo potrero»: el aviso desaparece (es un cambio hacia el mismo potrero). Cambiar la fecha al 5 ene 2026: también desaparece (no hay días antes de la salida). Volver a vacío y 1 mar → el aviso vuelve.
+- [ ] Guardar: el historial muestra dos «Cambio de potrero»: «→ La Loma» del 5 ene 2026 con «Entrada anotada al salir (no tenía fecha)», y el del 1 mar. La ficha dice sin potrero.
+- [ ] Pendientes con calculadora: **₡9000** (5 ene–4 feb), **₡7714** (5 feb–4 mar), **₡0** o sin cobro (5 mar–4 abr). Ya no dice «sin fecha de entrada».
+- [ ] La entrada se edita como cualquier registro: tocarla, cambiar la fecha al 20 ene 2026 → Guardar. Pendientes: 5 ene–4 feb pasa a 9000 × 16 / 31 = 4645,16 → **₡4645**.
+- [ ] Cabezas presentes: restaurar otra vez el archivo, poner La Loma por «Cabezas presentes» y repetir la salida del 1 mar desde la hoja: **₡9000** (vence 5 feb) y **₡0** (vence 5 mar).
+- [ ] Un pago ya hecho no cambia: restaurar otra vez, pagar en Pendientes el de 5 ene–4 feb (₡9000) y después hacer la salida del 1 mar. El pago y su gasto en Cuentas siguen en ₡9000 y Cuentas **no** dice «Con el historial de hoy daría…».
+- [ ] Formulario: restaurar otra vez, Editar 801 → en «Potrero actual» escribir otro potrero (o borrarlo): bajo el campo sale el mismo aviso (la salida es de hoy). Volver a escribir «La Loma»: desaparece. Guardar con otro potrero: queda la entrada del 5 ene en el historial.
+- [ ] En grupo: restaurar otra vez → Registrar a varios → marcar 801 → «Cambio de potrero» a «Sin potrero», fecha 1 mar 2026 → Revisar: «Entradas que se anotan», «1 animal no tenía fecha de entrada a La Loma…» y en la fila de 801 «Entró a La Loma el 5 ene 2026». Guardar → Pendientes ₡9000 y ₡7714.
+- [ ] Guardar dos veces seguidas (doble toque en «Guardar 1 cambio de potrero»): una sola entrada en el historial.
+- [ ] Deshacer ese grupo: la pregunta dice «También se borra 1 entrada anotada al salir.»; el mensaje «Se deshizo: 1 cambio de potrero borrado y 1 entrada anotada al salir, cada animal volvió a su potrero». 801 vuelve a La Loma, Pendientes otra vez ₡9000 y ₡9000 y «sin fecha de entrada».
+- [ ] «Algo cambió»: con Revisar abierto en el grupo, abrir la app en otra pestaña de Safari (misma dirección: comparten los datos) y anotarle a 801 un «Cambio de potrero» a La Loma del 10 ene. Volver y tocar Guardar: «Algo cambió: vuelve a Revisar. No se guardó nada.»; Revisar ya no muestra la entrada.
+- [ ] Texto más grande al máximo en el iPhone más angosto: el aviso de la hoja, el del formulario y «Entradas que se anotan» caben sin salirse por la derecha. VoiceOver lee el aviso de la hoja y del formulario al aparecer.
+
+Casos que **no** se cubren (a propósito; la corrección es anotar a mano el «Cambio de potrero» de entrada en el historial):
+
+- [ ] (1) Un cambio **hacia** el mismo potrero: 801 en La Loma sin fecha de entrada → hoja «Cambio de potrero» a «La Loma» con fecha de hoy: no hay aviso ni entrada, y La Loma deja de cobrar los días de antes (solo cuenta desde hoy).
+- [ ] (2) Editar un registro que ya existe: una «Nota» de 801 cambiada a «Cambio de potrero» hacia otro potrero no muestra aviso ni anota entrada; solo un registro nuevo lo hace.
+- [ ] (3) Un potrero que se vuelve alquilado después de que el animal salió: con La Loma **propia**, sacar a 801 el 1 mar (no hay aviso: no era alquilada); después volver La Loma alquilada desde el 5 ene: 801 no cuenta en La Loma.
+
 ## Pendientes
 
 - [ ] Grupos Vencidos / Hoy / Próximos 7 días / Más adelante; número rojo en la pestaña (suma los pagos de alquiler vencidos).

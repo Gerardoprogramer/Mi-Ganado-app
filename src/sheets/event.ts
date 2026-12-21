@@ -4,9 +4,11 @@ import { cortar, norm, uid } from "../lib/text";
 import { TIPOS, MAX_PESO, MAX_REPETIR_DIAS } from "../model/constants";
 import { LIMITES } from "../backup/validar";
 import { RANGO_FECHA } from "../views/form";
-import { borrarRegistro, guardarRegistro } from "../db/repo";
+import { borrarRegistro, entradaDe, guardarRegistro } from "../db/repo";
+import { eventoEntrada } from "../model/alquiler";
+import { textoEntrada } from "../views/common";
 import { S, recargarDatos, requestRender } from "../state";
-import { nombrePotrero } from "../model/queries";
+import { byId, nombrePotrero } from "../model/queries";
 import { ordenarPotreros, resolverPotrero } from "../model/potreros";
 import { sheet, closeSheet, confirmBox, fondo, alEnviar } from "../ui/sheet";
 import { toast, avisarFallo, escuchar } from "../ui/toast";
@@ -74,7 +76,9 @@ export function eventSheetHTML(e: DatosRegistro, pots: string[], editando: boole
     esc(e.potrero) +
     '"><datalist id="e-pots">' +
     pots.map((p) => '<option value="' + esc(p) + '">').join("") +
-    "</datalist></div>" +
+    "</datalist>" +
+    (editando ? "" : '<p class="aviso-fijo" id="e-entrada" aria-live="polite" hidden></p>') +
+    "</div>" +
     '<div class="fld"><label for="e-det">Detalle</label><textarea id="e-det" name="detalle" maxlength="' +
     LIMITES.evento.detalle +
     '" placeholder="Producto, dosis, observaciones…">' +
@@ -111,6 +115,22 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
     f = $<HTMLFormElement>("form", s),
     sel = $<HTMLSelectElement>("#e-tipo", s);
   const sug = s.querySelector<HTMLElement>("#e-sug");
+  /** La entrada que se anota si este cambio nuevo saca al animal de un alquilado sin entrada. */
+  const entrada = (tipo: string, texto: string, fecha: string) =>
+    ev || !animalId || tipo !== "Cambio de potrero" || !fecha
+      ? null
+      : entradaDe(byId(animalId), resolverPotrero(texto, S.potreros).id, fecha);
+  const aviso = s.querySelector<HTMLElement>("#e-entrada");
+  const avisoEntrada = () => {
+    if (!aviso) return;
+    const x = entrada(
+      sel.value,
+      $<HTMLInputElement>("#e-pot", s).value,
+      $<HTMLInputElement>("#e-fecha", s).value,
+    );
+    aviso.hidden = !x;
+    aviso.textContent = x ? textoEntrada(x.potrero.nombre, x.fecha) : "";
+  };
   const upd = () => {
     $("#e-pesow", s).hidden = sel.value !== "Peso";
     $("#e-potw", s).hidden = sel.value !== "Cambio de potrero";
@@ -119,9 +139,12 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
       sug.innerHTML = sugerenciasHTML(ds);
       sug.hidden = !ds.length;
     }
+    avisoEntrada();
   };
   upd();
   sel.addEventListener("change", upd);
+  $("#e-pot", s).addEventListener("input", avisoEntrada);
+  $("#e-fecha", s).addEventListener("change", avisoEntrada);
   escuchar(s, "click", async (x) => {
     const b = closestFrom(x, "[data-x]");
     if (!b) return;
@@ -169,9 +192,14 @@ export function eventSheet(animalId: string | null, ev?: Evento) {
             creado: Date.now(),
           }
         : null;
+    // Si sale de un alquilado sin fecha de entrada, la entrada que se mostró arriba va con él.
+    const x = entrada(d.tipo, d.potrero, d.fecha);
+    const ent = x
+      ? eventoEntrada(animalId!, { potreroId: x.potrero.id, fecha: x.fecha }, uid(), rec.creado)
+      : null;
     // Registro, recordatorio y potrero del animal (sigue al cambio de potrero más reciente) en una sola transacción.
     try {
-      await guardarRegistro(rec, rem, ev?.tipo, pot.nuevo);
+      await guardarRegistro(rec, rem, ev?.tipo, pot.nuevo, ent);
     } catch (e) {
       avisarFallo(e, "No se pudo guardar. No se cambió nada: vuelve a intentar.");
       return;
