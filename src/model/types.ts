@@ -250,6 +250,12 @@ export interface UltimoLote {
   potrerosAntes?: Record<string, string>;
   /** Solo en un cambio de potrero: el potrero de destino que se creó o se volvió a usar (archivado), o null. */
   potrero?: Potrero | null;
+  /**
+   * Solo en un cambio de potrero: las entradas anotadas al salir (un «Cambio de potrero» con fecha
+   * anterior al potrero de donde sale el animal, que era alquilado y sin entrada). Deshacer las borra
+   * junto con la salida de cada animal.
+   */
+  entradas?: Evento[];
 }
 
 export interface Tablas {

@@ -42,6 +42,7 @@ import { LIMITES } from "../backup/validar";
 import { detallesUsados, REPETIR } from "../sheets/event";
 import { S } from "../state";
 import { RANGO_FECHA } from "./form";
+import { DETALLE_ENTRADA } from "../model/alquiler";
 
 const PASOS = ["Elegir animales", "Qué registrar", "Revisar y guardar"];
 
@@ -180,6 +181,12 @@ export function confirmarDeshacer(p: PlanDeshacer, l: UltimoLote) {
       " y " +
       (n === 1 ? "ese animal vuelve" : "esos animales vuelven") +
       " al potrero que dice su historial." +
+      (p.entradas.length
+        ? " También se " +
+          (p.entradas.length === 1
+            ? "borra 1 entrada anotada al salir."
+            : "borran " + p.entradas.length + " entradas anotadas al salir.")
+        : "") +
       (e
         ? " " +
           (e === 1
@@ -524,6 +531,42 @@ function avisosCambio(r: RevisionCambio, fecha: string) {
   return avisos.map((t) => '<p class="aviso-fijo">' + esc(t) + "</p>").join("");
 }
 
+/**
+ * Las entradas que se anotan al salir (animales sin fecha de entrada a un potrero alquilado): siempre a
+ * la vista antes de guardar, con la fecha de cada uno.
+ */
+function entradasHTML(r: RevisionCambio) {
+  const n = r.entradas.length;
+  if (!n) return "";
+  const m = porId(),
+    pots = [...new Set(r.entradas.map((x) => x.potreroId))].map((id) => nombrePotrero(id));
+  return (
+    '<div class="card panel entradas-lote"><h2>Entradas que se anotan</h2><p>' +
+    (n === 1 ? "1 animal no tenía" : n + " animales no tenían") +
+    " fecha de entrada a " +
+    esc(pots.join(" ni a ")) +
+    ": se " +
+    (n === 1 ? "anota su entrada" : "anota la entrada de cada uno") +
+    " el día desde el que ya se cobraba, con el detalle «" +
+    esc(DETALLE_ENTRADA) +
+    "». Así los días que estuvo ahí se siguen cobrando. Si sabes la fecha real, corrígela en su historial.</p>" +
+    '<div class="lista-revisar">' +
+    r.entradas
+      .map(
+        (x) =>
+          '<div class="row"><span class="grow"><span class="tp">' +
+          esc(nombreA(m.get(x.animalId)!)) +
+          '</span><span class="dt">Entró a ' +
+          esc(nombrePotrero(x.potreroId)) +
+          " el " +
+          esc(fmt(x.fecha)) +
+          "</span></span></div>",
+      )
+      .join("") +
+    "</div></div>"
+  );
+}
+
 /** Los que se saltan porque ese día ya estaban en el destino. */
 function saltanHTML(r: RevisionCambio, fecha: string, abierto: boolean) {
   const n = r.saltan.length;
@@ -557,7 +600,7 @@ function paso3Cambio(b: BorradorLote, enFinca: string[]) {
   const r = revisarCambio(
     b,
     S.animals,
-    { events: S.events, potreros: S.potreros, pagos: S.pagosAlquiler },
+    { events: S.events, potreros: S.potreros, pagos: S.pagosAlquiler, movimientos: S.movimientos },
     Date.now(),
     uid,
   );
@@ -597,6 +640,7 @@ function paso3Cambio(b: BorradorLote, enFinca: string[]) {
     esc(efectoCambio(r)) +
     "</p></div>" +
     avisosCambio(r, b.fecha) +
+    entradasHTML(r) +
     (fuera
       ? '<p class="aviso-fijo">' +
         (fuera === 1

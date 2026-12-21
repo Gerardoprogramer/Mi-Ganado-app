@@ -321,6 +321,7 @@ describe("deshacer el último grupo", () => {
     ];
     expect(planDeshacer(l, events, reminders)).toEqual({
       eventos: [l.eventos[0].id],
+      entradas: [],
       recordatorios: [l.recordatorios[0].id],
       editados: 1,
       recordatoriosQuedan: 2,

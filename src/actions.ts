@@ -36,7 +36,13 @@ import { confirmBox } from "./ui/sheet";
 import { toast, avisarFallo, avisoError, escuchar } from "./ui/toast";
 import { ajustesExtra, respaldoListoHTML } from "./views/ajustes";
 import { cambiarTecladoNumeros, irAlUnico, renderList } from "./views/list";
-import { marcarFaltaIdentificacion, limpiarFaltaIdentificacion } from "./views/form";
+import {
+  avisoEntradaFormulario,
+  entradaDelFormulario,
+  marcarFaltaIdentificacion,
+  limpiarFaltaIdentificacion,
+} from "./views/form";
+import { eventoEntrada } from "./model/alquiler";
 
 /** Mensaje cuando se quiere borrar un animal que está en una venta. */
 const ventaImpideBorrar = (fecha: string) =>
@@ -301,6 +307,10 @@ export function initActions() {
       renderList();
     }
     limpiarFaltaIdentificacion(el);
+    if (el.id === "f-pot") {
+      const id = currentId();
+      avisoEntradaFormulario(id ? byId(id) : null, el.value);
+    }
     if (el.id === "f-precio" && el.getAttribute("aria-invalid")) {
       el.removeAttribute("aria-invalid");
       el.removeAttribute("aria-describedby");
@@ -423,9 +433,19 @@ export function initActions() {
       try {
         // El potrero escrito: uno que ya existe o uno nuevo. Si cambió, va con su «Cambio de potrero» de hoy.
         const pot = potreroAlGuardar(a, old, d.potrero, S.potreros, S.events);
+        // Si sale de un alquilado sin fecha de entrada, la entrada del aviso de «Potrero actual» va con él.
+        const x = pot.evento ? entradaDelFormulario(old, d.potrero) : null;
         a.potreroId = pot.potreroId;
         g = await guardarAnimal(a, !old && ui.draft ? ui.draft.photos : [], {
           ...pot,
+          entrada: x
+            ? eventoEntrada(
+                a.id,
+                { potreroId: x.potrero.id, fecha: x.fecha },
+                uid(),
+                pot.evento!.creado,
+              )
+            : null,
           compra,
           borrarCompra: !compra && !!compraAntes,
         });

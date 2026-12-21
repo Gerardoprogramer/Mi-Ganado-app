@@ -20,6 +20,8 @@ import { esUltimoLote, mismaFila, revisarLote } from "../model/lote";
 import {
   ALQUILER_MIN,
   CAT_ALQUILER,
+  contexto,
+  entradaAlSalir,
   esAlquilado,
   gastoDeAlquiler,
   problemaDePago,
@@ -61,6 +63,8 @@ export function filasFotos(animalId: string, fotos: FotoNueva[]) {
 export interface ExtrasAnimal {
   potrero?: Potrero | null;
   evento?: Evento | null;
+  /** La entrada anotada al salir (`entradaDe`), si el cambio de potrero saca al animal de un alquilado sin entrada. */
+  entrada?: Evento | null;
   compra?: Movimiento | null;
   borrarCompra?: boolean;
 }
@@ -92,6 +96,7 @@ export async function guardarAnimal(a: Animal, fotos: FotoNueva[] = [], extras: 
   await enTransaccion(["animals", "photos", "full", "potreros", "events", "movimientos"], (w) => {
     if (extras.potrero) w.put("potreros", extras.potrero);
     if (extras.evento) w.put("events", extras.evento);
+    if (extras.entrada) w.put("events", extras.entrada);
     if (c) w.put("movimientos", c);
     else if (extras.borrarCompra) w.del("movimientos", idCompra(a.id));
     w.put("animals", guardado);
@@ -136,6 +141,17 @@ export function potreroAlGuardar(
   };
   const segun = potreroSegunHistorial(a.id, [...events, evento]);
   return { potreroId: segun ?? r.id, potrero: r.nuevo, evento };
+}
+
+/**
+ * La entrada que hay que anotar si el animal sale con un «Cambio de potrero» nuevo hacia `destinoId`
+ * con fecha `fecha` (formulario y hoja de registro), con los datos de S: la misma que se muestra antes
+ * de guardar. Null si no hace falta (ver `entradaAlSalir`).
+ */
+export function entradaDe(a: Animal | null | undefined, destinoId: string, fecha: string) {
+  if (!a) return null;
+  const evs = S.events.filter((e) => e.animalId === a.id);
+  return entradaAlSalir(a, destinoId, fecha, S.potreros, contexto([a], evs, S.movimientos));
 }
 
 /**
@@ -298,19 +314,22 @@ export function borrarFoto(a: Animal, fotoId: string) {
 /**
  * Guarda un registro (nuevo o editado), el recordatorio de "repetir" si hay, el potrero nuevo que se
  * escribió en el registro, y el potrero del animal si cambia por un "Cambio de potrero" (antes o después de editar).
+ * `entrada`: la entrada anotada al salir (`entradaDe`), solo con un cambio nuevo; va en la misma transacción.
  */
 export function guardarRegistro(
   rec: Evento,
   rem: Recordatorio | null,
   tipoAnterior?: string,
   potreroNuevo?: Potrero | null,
+  entrada?: Evento | null,
 ) {
+  const nuevos = entrada ? [rec, entrada] : [rec];
   const a = esCambioPotrero(rec.tipo, tipoAnterior)
-    ? conPotrero(rec.animalId, [...S.events.filter((e) => e.id !== rec.id), rec])
+    ? conPotrero(rec.animalId, [...S.events.filter((e) => e.id !== rec.id), ...nuevos])
     : null;
   return enTransaccion(["events", "reminders", "animals", "potreros"], (w) => {
     if (potreroNuevo) w.put("potreros", potreroNuevo);
-    w.put("events", rec);
+    for (const e of nuevos) w.put("events", e);
     if (rem) w.put("reminders", rem);
     if (a) w.put("animals", a);
   });
@@ -757,6 +776,14 @@ export function borrarVenta(id: string) {
 // Registrar a varios: el grupo entero en una sola transacción, y deshacer el último.
 
 /**
+ * Entre Revisar y Guardar cambió algo que decide una entrada anotada al salir (el animal ya tiene una
+ * entrada a ese potrero, o ya no está en él): no se guarda nada y hay que volver a Revisar.
+ */
+export class AlgoCambio extends Error {
+  override name = "AlgoCambio";
+}
+
+/**
  * Guarda un «Registrar a varios»: un registro (y su recordatorio, si lleva) por animal, y el grupo en
  * meta "ultimoLote" para poder deshacerlo. Los animales se leen en la base, dentro de la misma
  * transacción: si alguno ya no está en finca (se vendió, murió o se borró mientras se armaba), falla
@@ -764,6 +791,9 @@ export function borrarVenta(id: string) {
  * Un cambio de potrero guarda también el potrero de destino si es nuevo o estaba archivado, y pone en
  * cada animal el potrero que dice su historial ya con el cambio (leído en la base, como sincronizarPotrero):
  * si tenía un cambio con fecha posterior, sigue en ese.
+ * Con entradas anotadas al salir, cada una se revisa en la base antes de escribir: el animal sigue en ese
+ * potrero y sin ningún cambio hacia él (si no, AlgoCambio y no cambia nada). Si la salida de ese animal
+ * ya está guardada (guardar dos veces), no se revisa: se escriben las mismas filas.
  */
 export function guardarLote(l: UltimoLote) {
   return new Promise<void>((res, rej) => {
@@ -786,16 +816,33 @@ export function guardarLote(l: UltimoLote) {
         /* ya terminó */
       }
     };
+    const entradas = new Map((l.entradas ?? []).map((x) => [x.animalId, x]));
     try {
       if (l.potrero) tx.objectStore("potreros").put(l.potrero);
       for (const e of l.eventos) {
         const g = tx.objectStore("animals").get(e.animalId);
+        let a: Animal | undefined;
         g.onsuccess = () => {
-          const a = g.result as Animal | undefined;
+          a = g.result as Animal | undefined;
           if (!a || a.estado !== "finca") return fallo(new AnimalNoDisponible(e.animalId));
-          if (cambio) potreroSegunBase(tx, a, e.id, e);
+          if (cambio) potreroSegunBase(tx, a, [e.id], e);
         };
+        const ent = entradas.get(e.animalId);
+        if (ent) {
+          // Se lee antes de escribir la salida y la entrada: es el historial que había.
+          const h = tx.objectStore("events").index("animalId").getAll(e.animalId);
+          h.onsuccess = () => {
+            const evs = h.result as Evento[];
+            if (!a || evs.some((x) => x.id === e.id)) return;
+            if (
+              a.potreroId !== ent.potreroId ||
+              evs.some((x) => x.tipo === CAMBIO_POTRERO && x.potreroId === ent.potreroId)
+            )
+              fallo(new AlgoCambio(e.animalId));
+          };
+        }
         tx.objectStore("events").put(e);
+        if (ent) tx.objectStore("events").put(ent);
       }
       for (const r of l.recordatorios) tx.objectStore("reminders").put(r);
       tx.objectStore("meta").put({ k: "ultimoLote", v: l });
@@ -805,19 +852,19 @@ export function guardarLote(l: UltimoLote) {
   });
 }
 /**
- * Pone en el animal el potrero de su historial en la base, sin el registro `sin` y con `con` si hay
+ * Pone en el animal el potrero de su historial en la base, sin los registros `sin` y con `con` si hay
  * (dentro de la transacción `tx`). Si no queda ningún cambio de potrero, el potrero `siNo`, o el que tiene.
  */
 function potreroSegunBase(
   tx: IDBTransaction,
   a: Animal,
-  sin: string,
+  sin: string[],
   con: Evento | null,
   siNo: string = a.potreroId,
 ) {
   const r = tx.objectStore("events").index("animalId").getAll(a.id);
   r.onsuccess = () => {
-    const evs = (r.result as Evento[]).filter((x) => x.id !== sin);
+    const evs = (r.result as Evento[]).filter((x) => !sin.includes(x.id));
     if (con) evs.push(con);
     const p = potreroSegunHistorial(a.id, evs) ?? siNo;
     if (p !== a.potreroId) tx.objectStore("animals").put({ ...a, potreroId: p });
@@ -828,12 +875,13 @@ function potreroSegunBase(
  * como se guardaron y sus recordatorios sin hacer y sin cambios (lo cambiado después se queda), y quita
  * el grupo de meta. Lo revisa en la base, no en memoria. Devuelve cuántos registros y recordatorios borró.
  * En un cambio de potrero, cada animal al que se le borró el cambio vuelve al potrero que dice su
- * historial; si ya no le queda ningún cambio, al que tenía antes del grupo.
+ * historial; si ya no le queda ningún cambio, al que tenía antes del grupo. Su entrada anotada al salir
+ * se borra con la salida si sigue igual (`entradas` cuenta cuántas); si la salida se queda, la entrada también.
  */
 export function deshacerLote() {
-  return new Promise<{ eventos: number; recordatorios: number }>((res, rej) => {
+  return new Promise<{ eventos: number; recordatorios: number; entradas: number }>((res, rej) => {
     const tx = db!.transaction(["events", "reminders", "meta", "animals"], "readwrite");
-    const n = { eventos: 0, recordatorios: 0 };
+    const n = { eventos: 0, recordatorios: 0, entradas: 0 };
     let motivo: unknown = null;
     tx.oncomplete = () => res(n);
     tx.onabort = () => rej(motivo ?? tx.error ?? new Error("transacción cancelada"));
@@ -851,7 +899,8 @@ export function deshacerLote() {
         const fila = m.result as { k: string; v: unknown } | undefined;
         if (!fila || !esUltimoLote(fila.v)) return fallo(new Error("no hay grupo que deshacer"));
         const l = fila.v;
-        const devolverPotrero = (animalId: string, sin: string) => {
+        const entradas = new Map((l.entradas ?? []).map((x) => [x.animalId, x]));
+        const devolverPotrero = (animalId: string, sin: string[]) => {
           const g = tx.objectStore("animals").get(animalId);
           g.onsuccess = () => {
             const a = g.result as Animal | undefined;
@@ -867,7 +916,19 @@ export function deshacerLote() {
             tx.objectStore(tabla).delete(x.id);
             if (tabla === "events") n.eventos++;
             else n.recordatorios++;
-            if (tabla === "events" && l.tipo === CAMBIO_POTRERO) devolverPotrero(x.animalId, x.id);
+            if (tabla !== "events" || l.tipo !== CAMBIO_POTRERO) return;
+            const ent = entradas.get(x.animalId);
+            if (!ent) return devolverPotrero(x.animalId, [x.id]);
+            // La entrada se borra junto con su salida, solo si sigue igual.
+            const ge = tx.objectStore("events").get(ent.id);
+            ge.onsuccess = () => {
+              const igual = !!ge.result && mismaFila(ge.result as Evento, ent);
+              if (igual) {
+                tx.objectStore("events").delete(ent.id);
+                n.entradas++;
+              }
+              devolverPotrero(x.animalId, igual ? [x.id, ent.id] : [x.id]);
+            };
           };
         };
         for (const e of l.eventos) borrarSiIgual("events", e);

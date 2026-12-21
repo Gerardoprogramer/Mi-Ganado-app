@@ -25,7 +25,7 @@ import {
 } from "./model/lote";
 import { byId, nombreA, nombrePotrero } from "./model/queries";
 import { pesoParaCampo, ultimoPeso } from "./model/ventas";
-import { AnimalNoDisponible, deshacerLote, guardarLote } from "./db/repo";
+import { AlgoCambio, AnimalNoDisponible, deshacerLote, guardarLote } from "./db/repo";
 import { S, ui, recargarDatos, requestRender } from "./state";
 import { go } from "./nav";
 import { confirmBox } from "./ui/sheet";
@@ -245,6 +245,7 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
           events: S.events,
           potreros: S.potreros,
           pagos: S.pagosAlquiler,
+          movimientos: S.movimientos,
         });
         try {
           await guardarLote(l);
@@ -255,6 +256,11 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
               (a ? "El animal " + nombreA(a) : "Un animal elegido") +
                 " ya no está en la finca. Quítalo y vuelve a guardar. No se guardó nada.",
             );
+          } else if (x instanceof AlgoCambio) {
+            // Revisar se vuelve a dibujar con los datos de ahora.
+            await recargarDatos();
+            requestRender(true);
+            avisoError("Algo cambió: vuelve a Revisar. No se guardó nada.");
           } else avisarFallo(x, "No se pudieron guardar los registros. No se guardó nada.");
           return true;
         }
@@ -286,7 +292,7 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
         p = planDeshacer(l, S.events, S.reminders);
       if (!l || !p) return true;
       if (!(await confirmBox(confirmarDeshacer(p, l), "Deshacer", true))) return true;
-      let n: { eventos: number; recordatorios: number };
+      let n: { eventos: number; recordatorios: number; entradas: number };
       try {
         n = await deshacerLote();
       } catch (x) {
@@ -298,6 +304,10 @@ export async function accionRegistrar(act: string | undefined, t: HTMLElement) {
           "Se deshizo: " +
             (l.tipo === CAMBIO
               ? plural(n.eventos, "cambio de potrero borrado", "cambios de potrero borrados") +
+                (n.entradas
+                  ? " y " +
+                    plural(n.entradas, "entrada anotada al salir", "entradas anotadas al salir")
+                  : "") +
                 ", cada animal volvió a su potrero"
               : plural(n.eventos, "registro borrado", "registros borrados")) +
             (n.recordatorios

@@ -2,6 +2,20 @@ import type { Recordatorio } from "../model/types";
 import { today, fmt, daysDiff } from "../lib/dates";
 import { esc } from "../lib/dom";
 import { byId, nombreA } from "../model/queries";
+import { DETALLE_ENTRADA } from "../model/alquiler";
+
+/**
+ * Aviso de la entrada anotada al salir (formulario y hoja de registro): se ve antes de guardar.
+ * `potrero` es el nombre del potrero alquilado de donde sale; `fecha`, desde cuándo ya se cobraba.
+ */
+export const textoEntrada = (potrero: string, fecha: string) =>
+  "No tenía fecha de entrada a " +
+  potrero +
+  ": se anota que entró el " +
+  fmt(fecha) +
+  " (desde ese día ya se cobraba), con el detalle «" +
+  DETALLE_ENTRADA +
+  "». Si sabes la fecha real, corrígela en su historial.";
 
 export function fechaTag(f: string) {
   const d = daysDiff(f, today());

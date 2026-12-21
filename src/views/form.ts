@@ -4,7 +4,9 @@ import { esc } from "../lib/dom";
 import { RAZAS, MAX_EDAD_MESES } from "../model/constants";
 import { FECHA_MAX, FECHA_MIN, LIMITES } from "../backup/validar";
 import { byId, nombrePotrero } from "../model/queries";
-import { ordenarPotreros } from "../model/potreros";
+import { ordenarPotreros, resolverPotrero } from "../model/potreros";
+import { entradaDe } from "../db/repo";
+import { textoEntrada } from "./common";
 import { compraDe, ventaDe } from "../model/ventas";
 import { fmt, today } from "../lib/dates";
 import { S, ui } from "../state";
@@ -45,6 +47,23 @@ export function limpiarFaltaIdentificacion(el: Element) {
 }
 /** maxlength de un campo del animal: el mismo tope que acepta el respaldo. */
 const tope = (c: keyof typeof LIMITES.animal) => ' maxlength="' + LIMITES.animal[c] + '"';
+/**
+ * La entrada que se anota si, al guardar el formulario, el animal `a` (como está guardado) sale con
+ * el potrero escrito `texto` de un alquilado al que nunca tuvo entrada (la salida es de hoy).
+ */
+export function entradaDelFormulario(a: Animal | null | undefined, texto: string) {
+  if (!a) return null;
+  const r = resolverPotrero(texto, S.potreros);
+  return r.id === a.potreroId ? null : entradaDe(a, r.id, today());
+}
+/** Muestra u oculta el aviso de la entrada bajo «Potrero actual», según lo escrito. */
+export function avisoEntradaFormulario(a: Animal | null | undefined, texto: string) {
+  const p = document.querySelector<HTMLElement>("#f-entrada");
+  if (!p) return;
+  const x = entradaDelFormulario(a, texto);
+  p.hidden = !x;
+  p.textContent = x ? textoEntrada(x.potrero.nombre, x.fecha) : "";
+}
 /** Rango de los campos de fecha. */
 export const RANGO_FECHA = ' min="' + FECHA_MIN + '" max="' + FECHA_MAX + '"';
 export function viewForm(id: string | null) {
@@ -123,7 +142,9 @@ export function viewForm(id: string | null) {
     esc(nombrePotrero(v.potreroId ?? "")) +
     '" placeholder="Ej. Potrero norte"><datalist id="pots">' +
     pots.map((p) => '<option value="' + esc(p) + '">').join("") +
-    "</datalist></div>" +
+    "</datalist>" +
+    (a ? '<p class="aviso-fijo" id="f-entrada" aria-live="polite" hidden></p>' : "") +
+    "</div>" +
     origenHTML(v.origen ?? "", compra?.monto ?? null, compra?.fecha ?? today()) +
     (venta
       ? '<div class="fld"><span class="flb">Estado</span><p class="nota-venta" id="f-venta">Vendido en la venta del ' +
